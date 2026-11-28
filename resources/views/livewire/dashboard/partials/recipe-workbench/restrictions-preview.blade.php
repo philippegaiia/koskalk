@@ -26,7 +26,7 @@
  <div class="overflow-x-auto">
  <table class="min-w-full divide-y divide-[var(--color-line)] text-sm">
  <caption class="sr-only">{{ __('workbench.output.restrictions.title') }}</caption>
- <thead class="bg-[var(--color-panel)] text-left text-xs font-semibold tracking-[0.14em] text-[var(--color-ink-soft)] uppercase">
+ <thead class="bg-[var(--color-field-muted)] text-left text-xs font-semibold tracking-[0.14em] text-[var(--color-ink-soft)] uppercase">
  <tr>
  <th scope="col" class="px-5 py-3">{{ __('workbench.output.restrictions.substance') }}</th>
  <th scope="col" class="px-5 py-3">{{ __('workbench.output.restrictions.rule') }}</th>
@@ -36,9 +36,9 @@
  <th scope="col" class="px-5 py-3">{{ __('workbench.output.common.sources') }}</th>
  </tr>
  </thead>
- <tbody class="divide-y divide-[var(--color-line)] bg-[var(--color-panel)]">
- <template x-for="row in restrictionRows" :key="`${row.substance_id}-${row.rule_type}`">
- <tr>
+ <tbody class="divide-y divide-[var(--color-line)] bg-white">
+ <template x-for="(row, index) in restrictionRows" :key="`${row.substance_id}-${row.rule_type}`">
+ <tr :class="index % 2 === 1 ? 'sk-row-stripe' : ''">
  <td class="px-5 py-2 align-top">
  <p class="font-medium text-[var(--color-ink-strong)]" x-text="row.substance_name"></p>
  <p class="mt-1 text-xs text-[var(--color-ink-soft)]" x-text="row.entity_type"></p>

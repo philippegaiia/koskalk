@@ -119,7 +119,7 @@
  <col class="w-40">
  <col>
  </colgroup>
- <thead class="text-left text-xs font-semibold text-[var(--color-ink-soft)]">
+ <thead class="bg-[var(--color-field-muted)] text-left text-xs font-semibold text-[var(--color-ink-soft)]">
  <tr>
  <th scope="col" class="px-4 py-3 text-center">#</th>
  <th scope="col" class="px-4 py-3">{{ __('workbench.output.common.label') }}</th>
@@ -130,7 +130,7 @@
  </thead>
  <tbody class="divide-y divide-[var(--color-line)]">
  <template x-for="(row, index) in curedSoapIngredientRows" :key="row.label">
- <tr>
+ <tr :class="index % 2 === 1 ? 'sk-row-stripe' : ''">
  <td class="numeric px-4 py-2 align-middle text-center text-xs text-[var(--color-ink-soft)]" x-text="index + 1"></td>
  <td class="px-4 py-2 align-middle font-medium text-[var(--color-ink-strong)]" x-text="row.display_label || row.label"></td>
  <td class="px-4 py-2 align-middle text-[var(--color-ink-soft)]" x-text="outputRowKindLabel(row)"></td>
@@ -179,7 +179,7 @@
  <col class="w-40">
  <col class="w-40">
  </colgroup>
- <thead class="text-left text-xs font-semibold text-[var(--color-ink-soft)]">
+ <thead class="bg-[var(--color-field-muted)] text-left text-xs font-semibold text-[var(--color-ink-soft)]">
  <tr>
  <th scope="col" class="px-4 py-3 text-center">#</th>
  <th scope="col" class="px-4 py-3">{{ __('workbench.output.common.ingredient') }}</th>
@@ -190,7 +190,7 @@
  </thead>
  <tbody class="divide-y divide-[var(--color-line)]">
  <template x-for="(row, index) in incorporatedSoapIngredientRows" :key="row.label">
- <tr>
+ <tr :class="index % 2 === 1 ? 'sk-row-stripe' : ''">
  <td class="numeric px-4 py-2 text-center text-xs text-[var(--color-ink-soft)]" x-text="index + 1"></td>
  <td class="px-4 py-2">
  <p class="flex items-center gap-1 font-medium text-[var(--color-ink-strong)]">

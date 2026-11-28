@@ -476,6 +476,14 @@
         border-bottom: 0;
     }
 
+    /* Same light stripe as .sk-table, for workbench rows rendered by an Alpine
+       x-for, where nth-child would also count the <template>. Rows opt in by
+       index; grid cells that paint their own background read --sk-row-bg. */
+    .sk-row-stripe {
+        --sk-row-bg: color-mix(in oklab, var(--color-panel) 50%, var(--color-surface) 50%);
+        background-color: var(--sk-row-bg);
+    }
+
     .sk-table-sort-button {
         display: inline-flex;
         align-items: center;

@@ -235,7 +235,7 @@
  <div class="overflow-x-auto">
  <table class="min-w-full divide-y divide-[var(--color-line)] text-sm">
  <caption class="sr-only">{{ __('workbench.output.declarations.title') }}</caption>
- <thead class="bg-[var(--color-panel)] text-left text-xs font-semibold tracking-[0.14em] text-[var(--color-ink-soft)] uppercase">
+ <thead class="bg-[var(--color-field-muted)] text-left text-xs font-semibold tracking-[0.14em] text-[var(--color-ink-soft)] uppercase">
  <tr>
  <th scope="col" class="px-4 py-3">{{ __('workbench.output.common.label') }}</th>
  <th scope="col" class="px-4 py-3">{{ __('workbench.output.common.sources') }}</th>
@@ -246,8 +246,8 @@
  </tr>
  </thead>
  <tbody class="divide-y divide-[var(--color-line)] bg-white text-[var(--color-ink-soft)]">
- <template x-for="row in curedSoapDeclarationRows" :key="row.label">
- <tr>
+ <template x-for="(row, index) in curedSoapDeclarationRows" :key="row.label">
+ <tr :class="index % 2 === 1 ? 'sk-row-stripe' : ''">
  <td class="px-4 py-2 font-medium text-[var(--color-ink-strong)]" x-text="row.label"></td>
  <td class="min-w-[10rem] px-4 py-2">
  <template x-for="(source, idx) in row.source_ingredients" :key="idx">

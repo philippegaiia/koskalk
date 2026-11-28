@@ -12,5 +12,8 @@ Soap and cosmetic data rows share sk-formula-table-* vertical padding and name/I
 ## Keep catalogue, costing and composition data rows compact
 Shared sk-table body cells use 8px top/bottom padding, covering ingredients and packaging without per-table overrides. Both costing grids and their subtotal cells also use 8px vertical padding, and so do the Composition & labeling tables (output-tab, ingredient-list-preview, restrictions-preview) body and total cells (py-2). Keep table headings (py-3) and form-input padding independent.
 
+## Stripe workbench data rows by index
+The cured composition, ingredients-as-added, declarations, restrictions and both costing grids alternate rows with `:class="index % 2 === 1 ? 'sk-row-stripe' : ''"` on the x-for row, the same light stripe as .sk-table, under a --color-field-muted header. Do not use nth-child for these rows: the Alpine <template> counts as a child. Costing grid cells paint their own background, so they use bg-[var(--sk-row-bg,white)] instead of bg-white; totals and subtotals keep their own fill.
+
 ## Keep composition rows single-line
 The cured composition table shows the INCI label alone; the Sources column already names the formula ingredients, so do not repeat them as a second line under the label. Sources render as one comma-separated, truncated line with the full list in the title tooltip, keeping the per-source user-owned dot.

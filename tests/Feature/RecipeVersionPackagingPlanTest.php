@@ -22,6 +22,7 @@ use App\Services\RecipeWorkbenchPayloadNormalizer;
 use App\Services\RecipeWorkbenchService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
@@ -496,9 +497,20 @@ it('tells the workbench which sizes saved history or production still use', func
         'status' => ProductionRunStatus::Scheduled,
     ]);
 
-    $usage = collect($service->currentVersionPayload($recipe)['productSizes'])->pluck('usage', 'key');
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    try {
+        $usage = collect($service->currentVersionPayload($recipe)['productSizes'])->pluck('usage', 'key');
+        $usageQueries = collect(DB::getQueryLog())->pluck('query')->filter(fn (string $query): bool => str_contains($query, '"product_size_id"')
+            && (str_contains($query, '"recipe_version_product_sizes"') || str_contains($query, '"production_runs"')
+                || str_contains($query, '"production_batches"') || str_contains($query, '"stock_lots"')));
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
 
-    expect($usage[$produced]['in_use'])->toBeTrue()
+    expect($usageQueries)->toHaveCount(1)
+        ->and($usage[$produced]['in_use'])->toBeTrue()
         ->and($usage[$produced]['saved_versions'])->toBeGreaterThan(0)
         ->and($usage[$produced]['production_runs'])->toBe(1)
         ->and($usage[$draftOnly])->toBe([

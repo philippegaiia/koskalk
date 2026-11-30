@@ -15,7 +15,7 @@ class FormulaShareController extends Controller
     {
         abort_unless(config('workspaces.formula_sharing.enabled', false), 404);
         $user = $users->resolve();
-        $workspace = $user === null ? null : $authorization->selectedWorkspace($user->fresh());
+        $workspace = $user === null ? null : $authorization->selectedWorkspace($user);
         abort_unless($workspace !== null, 404);
         Gate::forUser($user)->authorize('update', $workspace);
 
@@ -39,7 +39,6 @@ class FormulaShareController extends Controller
         $offer = FormulaShare::query()->where('public_id', $share)->firstOrFail();
         $actor = $users->resolve();
         abort_unless($actor !== null && $actor->can('view', $offer), 404);
-        Gate::forUser($actor)->authorize('view', $offer);
 
         return view('formula-shares.show', ['share' => $offer]);
     }

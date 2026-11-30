@@ -298,6 +298,24 @@ it('renders the formula workbench with one save path and lock controls', functio
     expect(substr_count($response->getContent(), 'sk-formula-sheet-link'))->toBe(1);
 });
 
+it('reveals the workbench navigation and panels after Alpine selects the active tab', function (): void {
+    [$user, $recipe] = createSavedRecipeVersion();
+
+    $response = $this->actingAs($user)->get(route('recipes.edit', ['recipe' => $recipe]))->assertSuccessful();
+    $document = new DOMDocument;
+    $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+    $xpath = new DOMXPath($document);
+    $navigation = $xpath->query('//*[@role="tablist" and .//*[@id="tab-formula"]]/ancestor::*[@x-cloak][1]')->item(0);
+    $panels = $xpath->query('//*[@role="tabpanel" and contains(@x-show, "activeWorkbenchTab")]');
+
+    expect($navigation)->not->toBeNull();
+    expect($xpath->query('.//button[@x-ref="exportMenuTrigger"]', $navigation)->length)->toBe(1);
+    expect($panels->length)->toBe(5);
+    foreach ($panels as $panel) {
+        expect($panel->hasAttribute('x-cloak'))->toBeTrue($panel->getAttribute('id'));
+    }
+});
+
 it('renders an existing formula workbench within its initial query budget', function () {
     [$user, $recipe] = createSavedRecipeVersion();
 
@@ -315,8 +333,26 @@ it('renders an existing formula workbench within its initial query budget', func
     DB::disableQueryLog();
 
     // Includes snapshot locks/revisions, fresh policy checks, the two organization catalogues with fresh workspace access and one Product sizes lookup; render reuses the mount result.
-    expect($queries->count() - $helpQueries->count())->toBeLessThanOrEqual(62)
+    expect($queries->count() - $helpQueries->count())->toBeLessThanOrEqual(55)
         ->and($helpQueries->count())->toBeLessThanOrEqual(2);
+});
+
+it('renders a sized Product sheet without looking up editable size usage', function (): void {
+    [$user, $recipe] = createSavedRecipeVersion();
+    ProductSize::factory()->for($recipe)->create(['name' => 'Retail bar']);
+    $this->actingAs($user);
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        $this->get(route('recipes.saved', $recipe))->assertSuccessful();
+        $sizeUsageQueries = collect(DB::getQueryLog())->pluck('query')->filter(fn (string $query): bool => str_contains($query, '"stock_lots"') && str_contains($query, '"product_size_id"'));
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    expect($sizeUsageQueries)->toBeEmpty();
 });
 
 it('keeps an inactive saved ingredient available in the formula workbench', function () {

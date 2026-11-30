@@ -6,7 +6,7 @@
     $tabBaseClass = 'sk-workbench-tab inline-flex shrink-0 items-center whitespace-nowrap px-0 py-3 text-left text-sm font-semibold';
 @endphp
 
-<div class="sk-workbench-navigation border-b border-[var(--color-line)]">
+<div x-cloak class="sk-workbench-navigation border-b border-[var(--color-line)]">
     {{-- Laptop-sized workbenches keep output actions beside compact, horizontally scrollable tabs. --}}
     <div class="flex min-w-0 flex-col gap-2 @5xl/workbench:flex-row @5xl/workbench:items-center">
     <div class="{{ $isPublicCalculator && ! ($isGuestCalculator ?? false) ? 'w-full' : 'relative min-w-0 max-w-full overflow-hidden flex-1' }}">

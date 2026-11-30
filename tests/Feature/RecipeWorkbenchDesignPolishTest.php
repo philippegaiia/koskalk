@@ -113,6 +113,12 @@ it('presents the workbench header as a quiet hierarchy with compact section navi
         ],
     ];
     $header = view('livewire.dashboard.partials.recipe-workbench.header', compact('workbench'))->render();
+    $headerDocument = HTMLDocument::createFromString($header, LIBXML_NOERROR);
+    $protectedHeader = $headerDocument->querySelector('section.sk-formula-header[x-cloak]');
+    expect($protectedHeader)->not->toBeNull()
+        ->and(trim($protectedHeader->querySelector('nav a')->textContent))->toBe(__('navigation.items.formulas'))
+        ->and(trim($protectedHeader->querySelector('.sk-formula-actions button[x-show]')->textContent))->toBe(__('workbench.header.duplicate_product'));
+
     $navigation = view('livewire.dashboard.partials.recipe-workbench.navigation', compact('workbench'))->render();
     $publicNavigation = view('livewire.dashboard.partials.recipe-workbench.navigation', [
         'isPublicCalculator' => true,

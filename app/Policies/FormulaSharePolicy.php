@@ -5,13 +5,23 @@ namespace App\Policies;
 use App\Enums\FormulaShareStatus;
 use App\Models\FormulaShare;
 use App\Models\User;
-use App\Services\WorkspaceAuthorization;
+use App\Policies\Concerns\HandlesWorkspaceAuthorization;
 
 class FormulaSharePolicy
 {
+    use HandlesWorkspaceAuthorization;
+
     public function view(User $user, FormulaShare $share): bool
     {
-        return $this->manages($user, $share, 'source_workspace_id') || $this->manages($user, $share, 'recipient_workspace_id');
+        if (! config('workspaces.formula_sharing.enabled', false)) {
+            return false;
+        }
+
+        $actor = User::withoutGlobalScopes()->find($user->id);
+        $fresh = $share->fresh();
+
+        return $actor !== null && $fresh !== null
+            && $this->canManageAnyWorkspace($actor, [$fresh->source_workspace_id, $fresh->recipient_workspace_id]);
     }
 
     public function accept(User $user, FormulaShare $share): bool
@@ -38,6 +48,6 @@ class FormulaSharePolicy
         $workspaceId = $share->fresh()?->{$workspaceField};
 
         return config('workspaces.formula_sharing.enabled', false) && $actor !== null && $workspaceId !== null
-            && app(WorkspaceAuthorization::class)->canManage($actor, $workspaceId);
+            && $this->canManageAnyWorkspace($actor, [$workspaceId]);
     }
 }

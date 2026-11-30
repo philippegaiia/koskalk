@@ -4,6 +4,7 @@
 
 @push('head')
     @filamentStyles
+    @livewireStyles
     @vite('resources/js/app.js')
 @endpush
 

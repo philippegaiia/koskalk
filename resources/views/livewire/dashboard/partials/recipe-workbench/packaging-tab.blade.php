@@ -8,7 +8,7 @@
     $declaredContentUnits = ['g', 'kg', 'ml', 'l', 'oz', 'lb', 'fl_oz'];
 @endphp
 
-<div x-show="activeWorkbenchTab === 'packaging'" role="tabpanel" aria-labelledby="tab-packaging" id="panel-packaging" class="space-y-6 pb-24">
+<div x-show="activeWorkbenchTab === 'packaging'" x-cloak role="tabpanel" aria-labelledby="tab-packaging" id="panel-packaging" class="space-y-6 pb-24">
  <section class="overflow-hidden sk-card" aria-labelledby="product-sizes-heading">
  <div class="border-b border-[var(--color-line)] px-5 py-4">
  <p class="sk-eyebrow">{{ __('workbench.packaging.sizes.title') }}</p>

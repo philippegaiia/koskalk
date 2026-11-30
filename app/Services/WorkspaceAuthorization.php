@@ -22,9 +22,20 @@ class WorkspaceAuthorization
 
     public function selectedWorkspace(User $user): ?Workspace
     {
-        $workspace = $user->company(fresh: true);
+        return $this->selectedWorkspaceWithRole($user)['workspace'] ?? null;
+    }
 
-        return $workspace !== null && $this->workspaceRole($user, $workspace) !== null ? $workspace : null;
+    /** @return array{workspace: Workspace, role: WorkspaceMemberRole}|null */
+    public function selectedWorkspaceWithRole(User $user): ?array
+    {
+        $workspace = $user->company(fresh: true);
+        if ($workspace === null) {
+            return null;
+        }
+
+        $role = $this->workspaceRole($user, $workspace);
+
+        return $role === null ? null : ['workspace' => $workspace, 'role' => $role];
     }
 
     public function canAccessWorkspace(User $user, Workspace $workspace): bool
@@ -59,7 +70,15 @@ class WorkspaceAuthorization
 
     public function canManage(User $user, int $workspaceId): bool
     {
-        return in_array($this->role($user, $workspaceId), [
+        return $this->canManageAny($user, [$workspaceId]);
+    }
+
+    /** @param list<int|null> $workspaceIds */
+    public function canManageAny(User $user, array $workspaceIds): bool
+    {
+        $workspace = $user->company(fresh: true);
+
+        return $workspace !== null && in_array($workspace->id, $workspaceIds, true) && in_array($this->workspaceRole($user, $workspace), [
             WorkspaceMemberRole::Owner,
             WorkspaceMemberRole::Admin,
         ], true);

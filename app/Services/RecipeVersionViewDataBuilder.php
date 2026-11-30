@@ -46,11 +46,16 @@ class RecipeVersionViewDataBuilder
      *     maximumScaleQuantity: string
      * }
      */
-    public function build(Recipe $recipe, RecipeVersion $version, mixed $requestedOilWeight = null, array $batchContext = []): array
-    {
+    public function build(
+        Recipe $recipe,
+        RecipeVersion $version,
+        mixed $requestedOilWeight = null,
+        array $batchContext = [],
+        bool $forSheetPage = false,
+    ): array {
         abort_unless((int) $version->recipe_id === (int) $recipe->id, 404);
         $version->setRelation('recipe', $recipe);
-        $savedSnapshot = $this->versionData->snapshotFromVersion($version);
+        $savedSnapshot = $this->versionData->snapshotFromVersion($version, includeProductSizeUsage: ! $forSheetPage);
         $version->packagingItems->loadMissing('packagingItem.currentPrice');
         $snapshot = $savedSnapshot;
 
@@ -95,8 +100,8 @@ class RecipeVersionViewDataBuilder
             'version_number' => (int) $version->version_number,
             'generated_at' => now()->format('Y-m-d H:i'),
         ];
-        $compositionExportData = $this->compositionExportDataBuilder->build($snapshot, $formulaDocument);
-        $costingExportData = is_array($costingData['projection'])
+        $compositionExportData = $forSheetPage ? null : $this->compositionExportDataBuilder->build($snapshot, $formulaDocument);
+        $costingExportData = ! $forSheetPage && is_array($costingData['projection'])
             ? $this->costingExportDataBuilder->build($formulaDocument, $costingData['projection'])
             : null;
 

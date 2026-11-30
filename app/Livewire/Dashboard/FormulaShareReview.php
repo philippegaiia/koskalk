@@ -50,17 +50,22 @@ class FormulaShareReview extends Component implements HasActions, HasForms
 
     public bool $confirmed = false;
 
+    private ?FormulaShare $initialOffer = null;
+
     public function mount(FormulaShare $share): void
     {
         $this->workspaceId = $this->workspace()->id;
         $this->sharePublicId = $share->public_id;
+        $this->initialOffer = $this->authorizedOffer();
         $this->form->fill([]);
-        $this->refreshPreview();
+        $this->buildPreview($this->initialOffer);
     }
 
     public function form(Schema $schema): Schema
     {
-        $this->offer();
+        if ($this->initialOffer === null) {
+            $this->offer();
+        }
         $fields = [];
         foreach ($this->display['ingredients'] ?? [] as $row) {
             if ($row['kind'] !== 'private') {
@@ -98,7 +103,11 @@ class FormulaShareReview extends Component implements HasActions, HasForms
 
     public function refreshPreview(): void
     {
-        $share = $this->offer();
+        $this->buildPreview($this->offer());
+    }
+
+    private function buildPreview(FormulaShare $share): void
+    {
         $this->resetErrorBag();
         $this->confirmed = false;
         $this->expectedHash = null;
@@ -152,9 +161,11 @@ class FormulaShareReview extends Component implements HasActions, HasForms
 
     public function render(): View
     {
-        $share = $this->offer();
+        $workspace = $this->workspace();
+        $share = $this->initialOffer ?? $this->authorizedOffer();
+        $this->initialOffer = null;
 
-        return view('livewire.dashboard.formula-share-review', ['summary' => app(FormulaSharePresenter::class)->summary($share, $this->workspace()), 'numberLocale' => $this->user()->number_locale,
+        return view('livewire.dashboard.formula-share-review', ['summary' => app(FormulaSharePresenter::class)->summary($share, $workspace), 'numberLocale' => $this->user()->number_locale,
             'contextualHelp' => app(ApplicationHelpTopics::class)->resolve('formula-share-review', app()->getLocale())]);
     }
 
@@ -173,6 +184,12 @@ class FormulaShareReview extends Component implements HasActions, HasForms
     private function offer(): FormulaShare
     {
         $this->workspace();
+
+        return $this->authorizedOffer();
+    }
+
+    private function authorizedOffer(): FormulaShare
+    {
         $share = FormulaShare::query()->where('public_id', $this->sharePublicId)->firstOrFail();
         Gate::forUser($this->user())->authorize('view', $share);
 

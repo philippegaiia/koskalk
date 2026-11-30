@@ -210,7 +210,7 @@ it('keeps workspace authorization query counts constant as recipe rows grow', fu
 
     $this->get(route('recipes.index'))->assertSuccessful();
 
-    expect($singleRecipeQueryCount)->toBeGreaterThan(0)
+    expect($singleRecipeQueryCount)->toBeLessThanOrEqual(15)
         ->and(count($workspaceQueries))->toBe($singleRecipeQueryCount);
 
 });

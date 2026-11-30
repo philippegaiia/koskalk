@@ -23,6 +23,7 @@ use App\Services\FormulaSharePreview;
 use App\Services\FormulaShareSnapshotBuilder;
 use App\Services\RecipeContentUpdater;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
@@ -44,6 +45,35 @@ it('requires authentication and restricts all sharing pages to the selected Work
     $this->actingAs($other->owner)->get(route('formula-shares.show', $fixture['share']))->assertNotFound();
     config(['workspaces.formula_sharing.enabled' => false]);
     $this->get(route('formula-shares.index'))->assertNotFound();
+});
+
+it('reuses the authorized offer during the initial review render', function (): void {
+    $fixture = FormulaSharingFixtures::offer();
+    $this->actingAs($fixture['recipient']->owner);
+
+    DB::enableQueryLog();
+    $this->get(route('formula-shares.show', $fixture['share']))->assertOk()->assertSee($fixture['recipe']->name);
+    $offerLookups = collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], 'from "formula_shares" where "public_id"'));
+    DB::disableQueryLog();
+
+    expect($offerLookups)->toHaveCount(2);
+});
+
+it('loads outbox recipients in a single query for the page', function (): void {
+    $fixture = FormulaSharingFixtures::offer();
+    $recipient = Workspace::factory()->create();
+    FormulaShare::factory()->create(['source_workspace_id' => $fixture['source']->id, 'recipient_workspace_id' => $recipient->id]);
+    $recipientIds = [$fixture['recipient']->id, $recipient->id];
+    $this->actingAs($fixture['owner']);
+
+    DB::enableQueryLog();
+    $this->get(route('formula-shares.index', ['direction' => 'outbox']))
+        ->assertOk()->assertSee($fixture['recipient']->name)->assertSee($recipient->name);
+    $recipientLookups = collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], 'from "workspaces" where "workspaces"."id"')
+        && (str_contains($query['query'], '"workspaces"."id" in (') || array_intersect($query['bindings'], $recipientIds) !== []));
+    DB::disableQueryLog();
+
+    expect($recipientLookups)->toHaveCount(1);
 });
 
 it('sends the persisted Saved formula with all optional content off by default', function (): void {

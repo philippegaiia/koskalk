@@ -5,7 +5,7 @@
     $contextualHelp = $contextualHelp ?? ['topics' => [], 'tabs' => []];
 @endphp
 
-<section class="{{ $isPublicCalculator ? 'pb-1' : 'sk-formula-header' }}">
+<section @unless ($isPublicCalculator) x-cloak @endunless class="{{ $isPublicCalculator ? 'pb-1' : 'sk-formula-header' }}">
     <div data-contextual-help-heading class="flex flex-wrap items-center gap-x-3 gap-y-1">
     @if ($isPublicCalculator)
         <div class="flex flex-wrap items-center gap-2">
@@ -72,7 +72,7 @@
                 @endif
 
                 @if ($recipePublicId && ($workbench['recipe']['can_duplicate'] ?? false))
-                    <button type="button" x-show="hasSavedRecipe" x-cloak @click="duplicateFormula()" :disabled="!canDuplicateFormula || isSaving" class="sk-btn sk-btn-outline">
+                    <button type="button" x-show="hasSavedRecipe" @click="duplicateFormula()" :disabled="!canDuplicateFormula || isSaving" class="sk-btn sk-btn-outline">
                         {{ __('workbench.header.duplicate_product') }}
                     </button>
                 @endif

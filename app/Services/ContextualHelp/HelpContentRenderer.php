@@ -18,9 +18,38 @@ final class HelpContentRenderer
     /** @return array{title: string, summary: string, body_html: ?string} */
     public function render(HelpTopicRevision $revision): array
     {
-        return Cache::remember('contextual-help:render:v1:'.$revision->public_id, now()->addDay(), fn (): array => $this->renderInput(
-            new HelpContentInput($revision->title, $revision->summary, $revision->body_markdown),
-        ));
+        return $this->renderMany([$revision])[$revision->public_id];
+    }
+
+    /**
+     * @param  list<HelpTopicRevision>  $revisions
+     * @return array<string, array{title: string, summary: string, body_html: ?string}>
+     */
+    public function renderMany(array $revisions): array
+    {
+        if ($revisions === []) {
+            return [];
+        }
+
+        $revisionsByCacheKey = collect($revisions)->keyBy(fn (HelpTopicRevision $revision): string => 'contextual-help:render:v1:'.$revision->public_id);
+        $cached = Cache::many($revisionsByCacheKey->keys()->all());
+        $cacheMisses = [];
+        $rendered = [];
+
+        foreach ($revisionsByCacheKey as $key => $revision) {
+            $content = $cached[$key] ?? null;
+            if ($content === null) {
+                $content = $this->renderInput(new HelpContentInput($revision->title, $revision->summary, $revision->body_markdown));
+                $cacheMisses[$key] = $content;
+            }
+            $rendered[$revision->public_id] = $content;
+        }
+
+        if ($cacheMisses !== []) {
+            Cache::putMany($cacheMisses, now()->addDay());
+        }
+
+        return $rendered;
     }
 
     /** @return array{title: string, summary: string, body_html: ?string} */

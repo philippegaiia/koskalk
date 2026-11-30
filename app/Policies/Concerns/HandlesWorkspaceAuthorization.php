@@ -16,10 +16,13 @@ trait HandlesWorkspaceAuthorization
 
     protected function canManageWorkspace(User $user, Workspace $workspace): bool
     {
-        return $this->workspaceHasRole($user, $workspace->id, [
-            WorkspaceMemberRole::Owner,
-            WorkspaceMemberRole::Admin,
-        ]);
+        return $this->canManageAnyWorkspace($user, [$workspace->id]);
+    }
+
+    /** @param list<int|null> $workspaceIds */
+    protected function canManageAnyWorkspace(User $user, array $workspaceIds): bool
+    {
+        return app(WorkspaceAuthorization::class)->canManageAny($user, $workspaceIds);
     }
 
     protected function canEditWorkspaceRecords(User $user, int $workspaceId): bool

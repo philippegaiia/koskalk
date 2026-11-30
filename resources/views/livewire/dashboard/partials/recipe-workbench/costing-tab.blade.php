@@ -1,4 +1,4 @@
-<div x-show="activeWorkbenchTab === 'costing'" role="tabpanel" aria-labelledby="tab-costing" id="panel-costing" class="space-y-6 pb-24">
+<div x-show="activeWorkbenchTab === 'costing'" x-cloak role="tabpanel" aria-labelledby="tab-costing" id="panel-costing" class="space-y-6 pb-24">
  <section class="sk-card p-5">
  <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
  <div>

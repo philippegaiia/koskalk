@@ -76,25 +76,29 @@ class ProductSizeResolver
                 ->join('recipe_version_costings', 'recipe_version_costings.id', '=', 'recipe_version_costing_size_yields.recipe_version_costing_id')
                 ->whereIn('recipe_version_costing_size_yields.product_size_id', $sizeIds)
                 ->where('recipe_version_costings.recipe_version_id', '!=', $version->id)
-                ->select('recipe_version_costing_size_yields.product_size_id', 'recipe_version_costings.recipe_version_id'))
-            ->get();
-        $savedVersions = $versionPairs->groupBy('product_size_id')
-            ->map(fn ($pairs): int => $pairs->pluck('recipe_version_id')->unique()->count());
-        $countsFor = fn (string $table) => DB::table($table)
+                ->select('recipe_version_costing_size_yields.product_size_id', 'recipe_version_costings.recipe_version_id'));
+        $countsFor = fn (string $table, string $usageType) => DB::table($table)
             ->whereIn('product_size_id', $sizeIds)
             ->groupBy('product_size_id')
-            ->selectRaw('product_size_id, count(*) as aggregate')
-            ->pluck('aggregate', 'product_size_id');
-        $productionRuns = $countsFor('production_runs');
-        $batchRecords = $countsFor('production_batches');
-        $stockLots = $countsFor('stock_lots');
+            ->selectRaw('product_size_id, ? as usage_type, count(*) as aggregate', [$usageType]);
+        $referenceCounts = DB::query()
+            ->fromSub($versionPairs, 'version_pairs')
+            ->groupBy('product_size_id')
+            ->selectRaw("product_size_id, 'saved_versions' as usage_type, count(*) as aggregate")
+            ->unionAll($countsFor('production_runs', 'production_runs'))
+            ->unionAll($countsFor('production_batches', 'batch_records'))
+            ->unionAll($countsFor('stock_lots', 'stock_lots'))
+            ->get()
+            ->groupBy('product_size_id')
+            ->map(fn ($counts) => $counts->pluck('aggregate', 'usage_type'));
 
-        return $sizes->mapWithKeys(function (ProductSize $size) use ($savedVersions, $productionRuns, $batchRecords, $stockLots): array {
+        return $sizes->mapWithKeys(function (ProductSize $size) use ($referenceCounts): array {
+            $counts = $referenceCounts->get($size->id);
             $usage = [
-                'saved_versions' => (int) ($savedVersions[$size->id] ?? 0),
-                'production_runs' => (int) ($productionRuns[$size->id] ?? 0),
-                'batch_records' => (int) ($batchRecords[$size->id] ?? 0),
-                'stock_lots' => (int) ($stockLots[$size->id] ?? 0),
+                'saved_versions' => (int) ($counts['saved_versions'] ?? 0),
+                'production_runs' => (int) ($counts['production_runs'] ?? 0),
+                'batch_records' => (int) ($counts['batch_records'] ?? 0),
+                'stock_lots' => (int) ($counts['stock_lots'] ?? 0),
             ];
 
             return [$size->id => ['in_use' => $size->sku !== null || array_sum($usage) > 0, ...$usage]];

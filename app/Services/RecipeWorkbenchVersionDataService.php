@@ -178,9 +178,9 @@ class RecipeWorkbenchVersionDataService
     }
 
     /** @return array{draft: array<string, mixed>, calculation: array<string, mixed>|null, labeling: array<string, mixed>, restrictions: array<string, mixed>} */
-    public function snapshotFromVersion(RecipeVersion $version): array
+    public function snapshotFromVersion(RecipeVersion $version, bool $includeProductSizeUsage = true): array
     {
-        return $this->snapshotForVersion($version->loadMissing($this->versionWorkbenchRelations()));
+        return $this->snapshotForVersion($version->loadMissing($this->versionWorkbenchRelations()), $includeProductSizeUsage);
     }
 
     /**
@@ -289,22 +289,23 @@ class RecipeWorkbenchVersionDataService
     /**
      * @return array<string, mixed>
      */
-    private function payloadForVersion(RecipeVersion $version): array
+    private function payloadForVersion(RecipeVersion $version, bool $includeProductSizeUsage = true): array
     {
         return $this->recipeWorkbenchVersionPayloadMapper->toWorkbenchPayload(
             $version,
             $this->recipeWorkbenchPhaseBlueprints->all($version->recipe?->productFamily),
             $this->catalogReviewState($version),
+            includeProductSizeUsage: $includeProductSizeUsage,
         );
     }
 
     /**
      * @return array{draft: array<string, mixed>, calculation: array<string, mixed>|null, labeling: array<string, mixed>, restrictions: array<string, mixed>}
      */
-    private function snapshotForVersion(RecipeVersion $version): array
+    private function snapshotForVersion(RecipeVersion $version, bool $includeProductSizeUsage = true): array
     {
         return $this->recipeWorkbenchPreviewService->snapshotFromPersistedWorkbenchDraft(
-            $this->payloadForVersion($version),
+            $this->payloadForVersion($version, $includeProductSizeUsage),
         );
     }
 

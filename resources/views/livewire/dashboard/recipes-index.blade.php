@@ -278,7 +278,7 @@
                                     <a href="{{ route('recipes.edit', $recipe) }}" wire:navigate @click="menuOpen = false" class="block rounded-lg px-3 py-3 text-sm text-[var(--color-ink)] hover:bg-[var(--color-panel-strong)]">
                                         {{ __('products.actions.open_workbench') }}
                                     </a>
-                                    @if ($recipe->latestPublishedVersion)
+                                    @if ($recipe->has_saved_formula)
                                         <a href="{{ route('recipes.saved', $recipe) }}" wire:navigate @click="menuOpen = false" class="block rounded-lg px-3 py-3 text-sm text-[var(--color-ink)] hover:bg-[var(--color-panel-strong)]">
                                             {{ __('products.actions.view_formula_production') }}
                                         </a>

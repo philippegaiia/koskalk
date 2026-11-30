@@ -8,6 +8,7 @@ use App\Models\ProductCategory;
 use App\Models\ProductCollection;
 use App\Models\ProductType;
 use App\Models\Recipe;
+use App\Models\Scopes\OwnedByCurrentTenantScope;
 use App\Services\ContextualHelp\ApplicationHelpTopics;
 use App\Services\CurrentAppUserResolver;
 use App\Services\WorkspaceAuthorization;
@@ -94,16 +95,16 @@ class RecipesIndex extends Component
                     ->mapWithKeys(fn (ProductCollection $collection): array => [$collection->id => $this->brandFilter === '' ? $collection->brand->name.' · '.$collection->name : $collection->name]);
             }
             $canCreateRecipe = $currentUser->can('create', Recipe::class);
-            $recipesQuery = Recipe::query()
+            // Use the same freshly scoped Products for pagination and filter options.
+            $visibleRecipes = Recipe::query()->applyScopes()->withoutGlobalScope(OwnedByCurrentTenantScope::class);
+            $recipesQuery = (clone $visibleRecipes)
                 ->with([
                     'productFamily',
                     'brand',
                     'productCollection',
-                    'productType.productCategory.productArea',
-                    'currentVersion',
-                    'latestPublishedVersion',
                     'mediaAssetUsages.mediaAsset',
                 ])
+                ->withExists('publishedVersions as has_saved_formula')
                 ->withCount('productionRuns');
 
             $this->scopeArchiveState($recipesQuery);
@@ -114,15 +115,6 @@ class RecipesIndex extends Component
             if ($this->collectionFilter !== '') {
                 $recipesQuery->where('product_collection_id', ctype_digit($this->collectionFilter) ? (int) $this->collectionFilter : -1);
             }
-
-            $availableProductTypes = ProductType::query()
-                ->with('productCategory.productArea')
-                ->whereIn('id', Recipe::query()->select('product_type_id'))
-                ->get();
-
-            $productAreaOptions = $this->productAreaOptions($availableProductTypes);
-            $productCategoryOptions = $this->productCategoryOptions($availableProductTypes, $selectedProductArea);
-            $productTypeOptions = $this->productTypeOptions($availableProductTypes, $selectedProductArea, $selectedProductCategory);
 
             if ($selectedProductArea !== '') {
                 $recipesQuery->whereHas(
@@ -166,9 +158,22 @@ class RecipesIndex extends Component
                 ->orderByDesc('id')
                 ->paginate($this->viewMode === 'list' ? $listPageSize : 12);
 
+            $pageProductTypeIds = $recipes->getCollection()->pluck('product_type_id')->filter()->unique()->all();
+            $availableProductTypes = ProductType::query()
+                ->with('productCategory.productArea')
+                ->where(fn (Builder $query) => $query
+                    ->whereIn('id', (clone $visibleRecipes)->select('product_type_id'))
+                    ->orWhereIntegerInRaw('id', $pageProductTypeIds))
+                ->get();
+            $productAreaOptions = $this->productAreaOptions($availableProductTypes);
+            $productCategoryOptions = $this->productCategoryOptions($availableProductTypes, $selectedProductArea);
+            $productTypeOptions = $this->productTypeOptions($availableProductTypes, $selectedProductArea, $selectedProductCategory);
+            $productTypesById = $availableProductTypes->keyBy('id');
+
             $recipeCount = $recipes->total();
             $workspacePermissions = [];
             foreach ($recipes as $recipe) {
+                $recipe->setRelation('productType', $productTypesById->get($recipe->product_type_id));
                 $permissionKey = $recipe->workspace_id === null
                     ? 'recipe:'.$recipe->id
                     : 'workspace:'.$recipe->workspace_id;

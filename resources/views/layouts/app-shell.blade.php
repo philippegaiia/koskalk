@@ -15,6 +15,36 @@
             :root {
                 color-scheme: light;
             }
+
+            @media (width < 1024px) {
+                [data-app-shell]:not([data-sidebar-open]) [data-sidebar] {
+                    translate: -100% 0;
+                    visibility: hidden;
+                }
+            }
+
+            @media (min-width: 1024px) {
+                [data-app-shell]:not([data-sidebar-open]) {
+                    --app-sidebar-width: 17rem;
+                    grid-template-columns: var(--app-sidebar-width) minmax(0, 1fr);
+                }
+
+                [data-sidebar-initially-collapsed]:not([data-sidebar-open]) {
+                    --app-sidebar-width: 0rem;
+                }
+
+                [data-sidebar-initially-collapsed]:not([data-sidebar-open]) [data-sidebar] {
+                    width: 0;
+                    padding: 0;
+                    opacity: 0;
+                    visibility: hidden;
+                }
+
+                [data-app-shell]:not([data-sidebar-open], [data-sidebar-initially-collapsed]) [data-sidebar-header-toggle] {
+                    opacity: 0;
+                    visibility: hidden;
+                }
+            }
         </style>
 
         <script>
@@ -34,14 +64,25 @@
         @php($appShellUser = auth()->user())
         @php($appShellAdminPanel = \Filament\Facades\Filament::getPanel('admin'))
         @php($appShellCompanySwitcherEnabled = config('workspaces.collaboration_enabled', false) && $appShellUser instanceof \App\Models\User)
-        @php($appShellCurrentCompany = $appShellCompanySwitcherEnabled ? app(\App\Services\WorkspaceAuthorization::class)->selectedWorkspace($appShellUser) : null)
-        @php($appShellCurrentRole = $appShellCurrentCompany?->roleFor($appShellUser))
+        @php($appShellSharingEnabled = config('workspaces.formula_sharing.enabled', false) && $appShellUser instanceof \App\Models\User)
+        @php($appShellWorkspaceAccess = ($appShellCompanySwitcherEnabled || $appShellSharingEnabled) ? app(\App\Services\WorkspaceAuthorization::class)->selectedWorkspaceWithRole($appShellUser) : null)
+        @php($appShellCurrentCompany = $appShellWorkspaceAccess['workspace'] ?? null)
+        @php($appShellCurrentRole = $appShellWorkspaceAccess['role'] ?? null)
 
         <div
             data-app-shell
-            data-sidebar-open="true"
             class="relative mx-auto min-h-dvh w-full max-w-[2100px] transition-[grid-template-columns] duration-150 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-stretch"
         >
+            <script>
+                try {
+                    if (localStorage.getItem('koskalk:sidebar-open') === 'false') {
+                        document.currentScript.parentElement.setAttribute('data-sidebar-initially-collapsed', '')
+                    }
+                } catch {
+                    // Use the default sidebar layout when storage is unavailable.
+                }
+            </script>
+
             <div data-sidebar-overlay data-sidebar-close aria-hidden="true" class="fixed inset-0 z-40 hidden bg-black/35 lg:hidden"></div>
 
             <aside
@@ -77,8 +118,8 @@
                     <h2 id="work-navigation-title" class="sk-eyebrow px-4 text-[var(--color-ink-sidebar-soft)]">{{ __('navigation.sections.work') }}</h2>
                     <a href="{{ route('dashboard') }}" wire:navigate data-sidebar-mobile-close @if (request()->routeIs('dashboard')) aria-current="page" @endif class="{{ request()->routeIs('dashboard') ? 'border-l-[var(--color-sidebar-active-text)] font-semibold text-[var(--color-sidebar-active-text)]' : 'border-l-transparent text-[var(--color-ink-sidebar-soft)] hover:bg-[var(--color-field-muted)] hover:text-[var(--color-ink-sidebar)]' }} border-l-2 rounded-r-md px-4 py-3 lg:py-2 lg:pointer-coarse:py-3 transition">{{ __('navigation.items.overview') }}</a>
                     <a href="{{ route('recipes.index') }}" wire:navigate data-sidebar-mobile-close @if (request()->routeIs('recipes.*')) aria-current="page" @endif class="{{ request()->routeIs('recipes.*') ? 'border-l-[var(--color-sidebar-active-text)] font-semibold text-[var(--color-sidebar-active-text)]' : 'border-l-transparent text-[var(--color-ink-sidebar-soft)] hover:bg-[var(--color-field-muted)] hover:text-[var(--color-ink-sidebar)]' }} border-l-2 rounded-r-md px-4 py-3 lg:py-2 lg:pointer-coarse:py-3 transition">{{ __('navigation.items.formulas') }}</a>
-                    @if (config('workspaces.formula_sharing.enabled', false) && $appShellUser instanceof \App\Models\User && ($sharingWorkspace = app(\App\Services\WorkspaceAuthorization::class)->selectedWorkspace($appShellUser)) !== null)
-                        @can('update', $sharingWorkspace)
+                    @if ($appShellSharingEnabled && $appShellCurrentCompany !== null)
+                        @can('update', $appShellCurrentCompany)
                             <a href="{{ route('formula-shares.index') }}" wire:navigate data-sidebar-mobile-close @if (request()->routeIs('formula-shares.*')) aria-current="page" @endif class="rounded-r-md px-4 py-3 text-[var(--color-ink-sidebar-soft)] transition hover:bg-[var(--color-field-muted)]">{{ __('sharing.title') }}</a>
                         @endcan
                     @endif
@@ -129,7 +170,7 @@
                                 data-sidebar-toggle
                                 data-sidebar-header-toggle
                                 aria-controls="app-sidebar"
-                                aria-expanded="true"
+                                aria-expanded="false"
                                 class="grid size-11 place-items-center rounded-lg bg-transparent text-[var(--color-ink-strong)] transition-[color,background-color,translate,scale,opacity] duration-150 ease-[cubic-bezier(0.2,0,0,1)] hover:bg-[var(--color-field-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-active)] active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100"
                             >
                                 <span class="sr-only">{{ __('navigation.menu.toggle') }}</span>

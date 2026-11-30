@@ -6,6 +6,7 @@ use App\Enums\ProductionOutputType;
 use App\Livewire\Concerns\InteractsWithFormulaSharingWorkspace;
 use App\Models\FormulaShare;
 use App\Models\Recipe;
+use App\Models\Workspace;
 use App\Services\ContextualHelp\ApplicationHelpTopics;
 use App\Services\FormulaSharePresenter;
 use Filament\Actions\Action;
@@ -35,9 +36,12 @@ class FormulaSharesIndex extends Component implements HasActions, HasForms
     #[Url]
     public int $perPage = 25;
 
+    private ?Workspace $initialWorkspace = null;
+
     public function mount(): void
     {
-        $this->workspaceId = $this->workspace()->id;
+        $this->initialWorkspace = $this->workspace();
+        $this->workspaceId = $this->initialWorkspace->id;
     }
 
     public function shareFormulaAction(): Action
@@ -100,15 +104,19 @@ class FormulaSharesIndex extends Component implements HasActions, HasForms
 
     public function render(): View
     {
-        $workspace = $this->workspace();
+        $workspace = $this->initialWorkspace ?? $this->workspace();
+        $this->initialWorkspace = null;
         if (! in_array($this->direction, ['inbox', 'outbox'], true) || ! in_array($this->perPage, [10, 25, 50, 100], true)) {
             $this->direction = 'inbox';
             $this->perPage = 25;
             $this->addError('sharing', __('sharing.validation.filter'));
         }
-        $offers = FormulaShare::query()->where($this->direction === 'inbox' ? 'recipient_workspace_id' : 'source_workspace_id', $workspace->id)
+        $incoming = $this->direction === 'inbox';
+        $offers = FormulaShare::query()->where($incoming ? 'recipient_workspace_id' : 'source_workspace_id', $workspace->id)
+            ->when(! $incoming, fn (Builder $query): Builder => $query->with('recipientWorkspace:id,name'))
             ->latest('id')->paginate($this->perPage);
-        $offers->through(fn (FormulaShare $share): array => app(FormulaSharePresenter::class)->summary($share, $workspace));
+        $presenter = app(FormulaSharePresenter::class);
+        $offers->through(fn (FormulaShare $share): array => $presenter->summary($share, $workspace, includeAcceptedProduct: false));
 
         return view('livewire.dashboard.formula-shares-index', ['offers' => $offers, 'workspaceAddress' => $workspace->public_id,
             'contextualHelp' => app(ApplicationHelpTopics::class)->resolve('formula-sharing', app()->getLocale())]);

@@ -31,7 +31,7 @@ final class HelpTopicResolver
         $topics = HelpTopic::query()->whereIn('key', $keys)->whereNull('archived_at')
             ->with(['locales' => fn ($query) => $query->whereIn('locale', array_unique(['en', $locale]))->with('publishedRevision')])
             ->get()->keyBy('key');
-        $result = [];
+        $published = [];
         foreach ($keys as $key) {
             $topic = $topics->get($key);
             $english = $topic?->locales->firstWhere('locale', 'en')?->publishedRevision;
@@ -40,10 +40,19 @@ final class HelpTopicResolver
             }
             $translated = $topic->locales->firstWhere('locale', $locale)?->publishedRevision;
             $revision = $locale !== 'en' && $translated?->source_english_revision_id === $english->id ? $translated : $english;
+            $published[$key] = [
+                'locale' => $revision->id === $english->id ? 'en' : $locale,
+                'revision' => $revision,
+            ];
+        }
+
+        $rendered = $this->renderer->renderMany(array_column($published, 'revision'));
+        $result = [];
+        foreach ($published as $key => ['locale' => $resolvedLocale, 'revision' => $revision]) {
             $result[$key] = [
                 'key' => $key,
-                'locale' => $revision->id === $english->id ? 'en' : $locale,
-                ...$this->renderer->render($revision),
+                'locale' => $resolvedLocale,
+                ...$rendered[$revision->public_id],
                 'revision' => $revision->public_id,
             ];
         }

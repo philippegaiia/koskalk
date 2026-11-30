@@ -30,9 +30,12 @@ class RecipeWorkbenchVersionPayloadMapper
         array $phaseBlueprints,
         array $catalogReview,
         array $ingredientCatalogById = [],
+        bool $includeProductSizeUsage = true,
     ): array {
         $productSizes = $this->productSizeResolver->forVersion($version)->keyBy('id');
-        $productSizeUsage = $this->productSizeResolver->usageForVersion($version, $productSizes->values());
+        $productSizeUsage = $includeProductSizeUsage
+            ? $this->productSizeResolver->usageForVersion($version, $productSizes->values())
+            : [];
         $phaseRows = collect($phaseBlueprints)
             ->keyBy('key')
             ->map(fn (array $phase): array => [$phase['key'] => []])

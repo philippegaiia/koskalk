@@ -5,7 +5,7 @@
     $canEditRecipe = $canEditRecipe ?? true;
 @endphp
 
-<div x-show="activeWorkbenchTab === 'formula'" role="tabpanel" aria-labelledby="tab-formula" id="panel-formula" class="space-y-6 pb-40 sm:pb-28">
+<div x-show="activeWorkbenchTab === 'formula'" x-cloak role="tabpanel" aria-labelledby="tab-formula" id="panel-formula" class="space-y-6 pb-40 sm:pb-28">
  @include('livewire.dashboard.partials.recipe-workbench.formula-settings')
 
  <fieldset @if (! $isPublicCalculator && ! $canEditRecipe) disabled @endif :disabled="!canWriteRecipe || (isSaving && !hasSavedRecipe)" :inert="isSaving && !hasSavedRecipe" :class="!canWriteRecipe ? 'opacity-75' : ''" class="space-y-6 transition">

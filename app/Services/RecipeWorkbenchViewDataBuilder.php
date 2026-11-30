@@ -48,6 +48,8 @@ class RecipeWorkbenchViewDataBuilder
         $defaultMassGrams = $productFamily->calculation_basis === 'total_formula' ? '100' : '1000';
         $outputWorkspace = $user?->company();
         $massDisplaySystem = $outputWorkspace?->mass_display_system ?? MassDisplaySystem::Metric;
+        $regulatoryRegimes = $this->regulatoryRegimes();
+        $defaultRegulatoryRegime = strtolower(trim((string) $outputWorkspace?->default_regulatory_regime));
 
         // Liquid soap shares the soap help topics: alkali, water, superfat, additions.
         $helpSurface = $productFamily->usesSoapCalculation() ? 'soap' : $productFamily->slug;
@@ -84,8 +86,10 @@ class RecipeWorkbenchViewDataBuilder
             'manufacturedIngredients' => $this->manufacturedIngredients($user),
             'ifraGuidance' => $ifraOptions,
             'ifraProductCategories' => $ifraOptions['all_categories'],
-            'regulatoryRegimes' => $this->regulatoryRegimes(),
-            'defaultRegulatoryRegime' => RegulatoryRegime::normalizeCode($user?->company()?->default_regulatory_regime),
+            'regulatoryRegimes' => $regulatoryRegimes,
+            'defaultRegulatoryRegime' => in_array($defaultRegulatoryRegime, array_column($regulatoryRegimes, 'code'), true)
+                ? $defaultRegulatoryRegime
+                : RegulatoryRegime::NONE_CODE,
             'defaultIfraProductCategoryId' => $ifraOptions['default_category_id'],
             'costing' => null,
             'costingLoaded' => false,
@@ -180,7 +184,7 @@ class RecipeWorkbenchViewDataBuilder
             ? (bool) $recipe->getAttribute('has_saved_formula')
             : ($recipe->relationLoaded('latestPublishedVersion')
                 ? $recipe->latestPublishedVersion !== null
-                : $recipe->latestPublishedVersion()->exists());
+                : $recipe->publishedVersions()->exists());
 
         return [
             'id' => $recipe->id,

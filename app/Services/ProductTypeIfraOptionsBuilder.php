@@ -32,7 +32,6 @@ final class ProductTypeIfraOptionsBuilder
             ->orderByDesc('notification_date')
             ->orderByDesc('id');
 
-        $latestNotifiedAmendment = (clone $notifiedAmendments)->first();
         $mappedAmendment = $productType instanceof ProductType
             ? (clone $notifiedAmendments)
                 ->whereHas(
@@ -43,7 +42,7 @@ final class ProductTypeIfraOptionsBuilder
                 )
                 ->first()
             : null;
-        $amendment = $mappedAmendment ?? $latestNotifiedAmendment;
+        $amendment = $mappedAmendment ?? $notifiedAmendments->first();
         $mappings = $this->mappings($productType, $amendment);
         $defaultMapping = $mappings->first(fn (ProductTypeIfraCategory $mapping): bool => $mapping->is_default);
 

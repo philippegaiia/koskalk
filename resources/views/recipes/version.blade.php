@@ -137,7 +137,7 @@
                                 <a x-ref="savedCsvExport" role="menuitem" href="{{ route('recipes.export.csv', $printQuery) }}" @keydown.arrow-down.prevent="$refs.savedExcelExport.focus()" @keydown.arrow-up.prevent="$refs.savedExcelExport.focus()" class="block min-h-11 rounded-lg px-3 py-2 text-sm font-medium text-[var(--color-ink-strong)] hover:bg-[var(--color-panel-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]">{{ __('formula_documents.actions.export_csv_option') }}</a>
                             </div>
                         </div>
-                        @if ($costingExportData !== null)
+                        @if (is_array($costingProjection))
                             <a href="{{ route('recipes.export.xlsx', $printQuery + ['kind' => 'costing']) }}" class="sk-btn sk-btn-outline min-h-11 gap-2 whitespace-nowrap">
                                 <x-action-icon name="download" />{{ __('formula_documents.actions.export_costing') }}
                             </a>

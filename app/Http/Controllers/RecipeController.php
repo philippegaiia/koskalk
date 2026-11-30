@@ -172,7 +172,7 @@ class RecipeController extends Controller
         ProductionSnapshotService $productionSnapshotService,
         bool $isHistorical,
     ): View {
-        $viewData = $recipeVersionViewDataBuilder->build($recipe, $version, $request->query('oil_weight'), $request->query());
+        $viewData = $recipeVersionViewDataBuilder->build($recipe, $version, $request->query('oil_weight'), $request->query(), forSheetPage: true);
         $canUpdateRecipe = $user !== null && $user->can('update', $recipe);
         $canDuplicateRecipe = $user !== null && $user->can('create', Recipe::class);
         $canRecordProduction = $canUpdateRecipe
@@ -217,8 +217,7 @@ class RecipeController extends Controller
             ...$viewData,
             'isHistorical' => $isHistorical,
             'canShareFormula' => ! $isHistorical && config('workspaces.formula_sharing.enabled', false)
-                && $user !== null && $user->can('share', $recipe)
-                && RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', false)->exists(),
+                && $viewData['recoverySnapshots'] !== [] && $user !== null && $user->can('share', $recipe),
             'canUpdateRecipe' => $canUpdateRecipe,
             'canRestoreVersion' => $canUpdateRecipe,
             'canDuplicateRecipe' => $canDuplicateRecipe,
@@ -828,7 +827,6 @@ class RecipeController extends Controller
     {
         $user = $currentAppUserResolver->resolve();
         $recipe = Recipe::withoutGlobalScopes()
-            ->withExists('publishedVersions as has_saved_formula')
             ->where('public_id', $recipePublicId)
             ->firstOrFail();
 

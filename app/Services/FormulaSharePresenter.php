@@ -48,17 +48,17 @@ class FormulaSharePresenter
     }
 
     /** @return array<string, mixed> */
-    public function summary(FormulaShare $share, Workspace $workspace): array
+    public function summary(FormulaShare $share, Workspace $workspace, bool $includeAcceptedProduct = true): array
     {
         $incoming = $share->recipient_workspace_id === $workspace->id;
         $status = $share->status === FormulaShareStatus::Pending && ! $share->isPending() ? FormulaShareStatus::Expired : $share->status;
-        $accepted = $incoming ? $share->acceptedRecipe : null;
+        $accepted = $incoming && $includeAcceptedProduct ? $share->acceptedRecipe : null;
 
         return [
             'public_id' => $share->public_id,
             'incoming' => $incoming,
             'sender' => $share->sender_workspace_name,
-            'recipient' => $share->recipientWorkspace?->name ?? __('sharing.removed_workspace'),
+            'recipient' => $incoming ? $workspace->name : ($share->recipientWorkspace?->name ?? __('sharing.removed_workspace')),
             'product_name' => data_get($share->snapshot, 'product.name') ?? __('sharing.removed_product'),
             'status' => $status->value,
             'expires_at' => $share->expires_at->toDateTimeString(),

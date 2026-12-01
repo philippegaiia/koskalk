@@ -675,10 +675,26 @@ it('uses the selected size yield and packaging for saved formula output', functi
         ->and(array_column($smallView['costingExportData']['packagingRows'], 'packaging'))->toBe(['Small box']);
 
     $route = ['recipe' => $recipe, 'version' => $saved, 'product_size' => $small];
-    $this->get(route('recipes.version', $route))
-        ->assertOk()
-        ->assertSee(__('workbench.costing.packaging.size', ['size' => 'Small']))
-        ->assertSee('30 EUR');
+    ProductSize::factory()->for($recipe)->create(['name' => 'New retail size']);
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    try {
+        $this->get(route('recipes.version', $route + ['batch_product_size' => $small, 'batch_units_produced' => 15]))
+            ->assertOk()
+            ->assertSee(__('workbench.costing.packaging.size', ['size' => 'Small']))
+            ->assertSee('30 EUR')
+            ->assertViewHas('productionPreview', fn (array $preview): bool => $preview['product_size_key'] === $small
+                && array_column($preview['packaging_rows'], 'name') === ['Small box'])
+            ->assertViewHas('productionSizes', fn ($sizes): bool => $sizes->pluck('public_id')->all() === [$large, $small]);
+        $sizeQueries = collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], 'from "product_sizes" where "recipe_id" ='));
+        $sapQueries = collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], 'from "ingredient_sap_profiles"'));
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+    expect($sizeQueries)->toHaveCount(1)
+        ->and($sapQueries)->toHaveCount(2);
+
     $this->get(route('recipes.print.recipe', $route + ['sections' => ['costing']]))
         ->assertOk()
         ->assertSee('Small box')

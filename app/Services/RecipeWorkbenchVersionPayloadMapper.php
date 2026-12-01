@@ -11,6 +11,7 @@ use App\Models\RecipeVersion;
 use App\Models\RecipeVersionPackagingItem;
 use App\Models\RegulatoryRegime;
 use App\SoapSap;
+use Illuminate\Database\Eloquent\Collection;
 
 class RecipeWorkbenchVersionPayloadMapper
 {
@@ -23,6 +24,7 @@ class RecipeWorkbenchVersionPayloadMapper
      * @param  array<int, array<string, mixed>>  $phaseBlueprints
      * @param  array<string, mixed>  $catalogReview
      * @param  array<int, array<string, mixed>>  $ingredientCatalogById
+     * @param  Collection<int, ProductSize>|null  $versionSizes
      * @return array<string, mixed>
      */
     public function toWorkbenchPayload(
@@ -31,8 +33,9 @@ class RecipeWorkbenchVersionPayloadMapper
         array $catalogReview,
         array $ingredientCatalogById = [],
         bool $includeProductSizeUsage = true,
+        ?Collection $versionSizes = null,
     ): array {
-        $productSizes = $this->productSizeResolver->forVersion($version)->keyBy('id');
+        $productSizes = ($versionSizes ?? $this->productSizeResolver->forVersion($version))->keyBy('id');
         $productSizeUsage = $includeProductSizeUsage
             ? $this->productSizeResolver->usageForVersion($version, $productSizes->values())
             : [];

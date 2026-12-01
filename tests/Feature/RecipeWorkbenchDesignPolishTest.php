@@ -1650,7 +1650,6 @@ it('organizes ingredient lists around generated and editable final outputs', fun
         ->toContain("__('workbench.output.lists.plain')")
         ->toContain("__('workbench.output.lists.final_inci')")
         ->toContain("__('workbench.output.lists.final_plain')")
-        ->toContain("t('output.lists.as_added')")
         ->toContain("__('workbench.output.lists.use_generated')")
         ->not->toContain('Use as final')
         ->not->toContain('Generated from the selected ingredient-list variant')

@@ -625,6 +625,48 @@ it('establishes editing protection after creation without reopening the workbenc
     expect($continued['editing']['recipe_revision'])->toBe($result['editing']['recipe_revision'] + 1);
 })->with(['save', 'publish']);
 
+it('returns a saved snapshot and revisions without rendering an already published formula', function (string $method): void {
+    $user = User::factory()->create();
+    $family = ProductFamily::factory()->create(['slug' => 'soap', 'name' => 'Soap']);
+    $ingredient = makeCarrierOilIngredient();
+    $draft = workbenchSoapDraftPayload($ingredient, name: 'Original formula');
+    $version = app(RecipeWorkbenchService::class)->save($user, $family, $draft);
+    $recipe = Recipe::withoutGlobalScopes()->findOrFail($version->recipe_id);
+    $this->actingAs($user);
+
+    $component = Livewire::test(RecipeWorkbench::class, ['recipe' => $recipe])
+        ->call('beginEditing', (string) Str::uuid())
+        ->call('publish', $draft)
+        ->assertRenderNotSkipped()
+        ->assertSee(__('workbench.header.product_sheet'));
+    $revision = $component->get('expectedRecipeRevision');
+
+    $component->call($method, workbenchSoapDraftPayload($ingredient, name: 'Changed formula'))
+        ->assertRenderSkipped()
+        ->assertReturned(fn (array $response): bool => $response['ok']
+            && $response['snapshot']['draft']['formulaName'] === 'Changed formula'
+            && $response['editing']['recipe_revision'] === $revision + 1)
+        ->assertSet('expectedRecipeRevision', $revision + 1);
+
+    $component->set('data.manufacturing_instructions', '<p>Prepare the mould.</p>')
+        ->call('publish', workbenchSoapDraftPayload($ingredient, name: 'Changed formula'))
+        ->assertRenderNotSkipped()
+        ->assertReturned(fn (array $response): bool => $response['ok']
+            && $response['snapshot']['draft']['manufacturingInstructions'] === '<p>Prepare the mould.</p>');
+
+    $component->update(calls: [
+        ['method' => $method, 'params' => [workbenchSoapDraftPayload($ingredient, name: 'Bundled save')]],
+        ['method' => 'saveRecipeContent', 'params' => []],
+    ])->assertRenderNotSkipped();
+
+    $mountedRevision = $component->get('expectedRecipeRevision');
+    $recipe->increment('edit_revision');
+    $component->call($method, workbenchSoapDraftPayload($ingredient, name: 'Stale edit'))
+        ->assertRenderNotSkipped()
+        ->assertHasErrors('edit_revision')
+        ->assertSet('expectedRecipeRevision', $mountedRevision);
+})->with(['save', 'publish']);
+
 it('stores instructions entered before the first draft on the new current version', function () {
     $user = User::factory()->create();
     ProductFamily::factory()->create([
@@ -1547,15 +1589,17 @@ it('saponifies part of the oils added after the reaction instead of listing free
         ->and($result['calculation']['lye']['post_reaction_saponified_fraction'])->toBe($fraction)
         ->and($result['calculation']['lye']['excess'])->toBe(['naoh_weight' => 0.0, 'koh_weight' => 0.0])
         ->and($rows)->not->toHaveKey('SODIUM HYDROXIDE')
-        ->and($rows)->not->toHaveKey('SODIUM SHEABUTTERATE')
-        ->and($rows['BUTYROSPERMUM PARKII BUTTER']['weight'])->toBeGreaterThan(100 * (1 - $fraction))
-        ->and($rows['OLEA EUROPAEA FRUIT OIL']['weight'])->toEqualWithDelta(1000 * (1 - $fraction), 0.001)
+        ->and($rows['SODIUM SHEABUTTERATE']['kind'])->toBe('saponified_oil')
+        ->and($rows['SODIUM SHEABUTTERATE']['weight'])->toBeGreaterThan(100 * $fraction)
+        ->and($rows['BUTYROSPERMUM PARKII BUTTER']['weight'])->toEqualWithDelta(100 * (1 - $fraction), 0.001)
+        ->and($rows['BUTYROSPERMUM PARKII BUTTER']['kind'])->toBe('theoretical_superfat')
+        ->and($rows)->not->toHaveKey('OLEA EUROPAEA FRUIT OIL')
         ->and(round($rows->sum('weight'), 2))->toBe(round($result['labeling']['basis']['formula_weight'], 2))
         ->and($plainList)->toStartWith('Saponified Oils of (Olive)')
         ->and($plainList)->toContain('Shea Butter')
         ->and($plainList)->not->toContain('Sodium hydroxide');
 })->with([
-    'negative superfat' => [-5.0, 0.95454545],
+    'negative superfat' => [-5.0, 0.5],
 ]);
 
 it('keeps oils added after the reaction as added when the superfat is positive', function () {
@@ -1659,8 +1703,9 @@ it('counts saponifiable oils inside compound additions for both the lye and the 
         ->and($result['calculation']['lye']['post_reaction_oils_weight'])->toBe(40.0)
         ->and($result['calculation']['lye']['excess']['naoh_weight'])->toEqualWithDelta((50 - 40) * 0.188 * 0.713, 0.0002)
         ->and($result['calculation']['lye']['post_reaction_saponified_fraction'])->toBe(1.0)
-        ->and($rows)->not->toHaveKey('SODIUM SHEABUTTERATE')
-        ->and($rows['BUTYROSPERMUM PARKII BUTTER']['weight'])->toBeGreaterThan(40)
+        ->and($rows['SODIUM SHEABUTTERATE']['weight'])->toBeGreaterThan(40)
+        ->and($rows)->not->toHaveKey('BUTYROSPERMUM PARKII BUTTER')
+        ->and($rows['KAOLIN']['weight'])->toBe(40.0)
         ->and($rows['SODIUM HYDROXIDE']['weight'])->toBe($result['calculation']['lye']['excess']['naoh_weight'])
         ->and(round($rows->sum('weight'), 2))->toBe(round($result['labeling']['basis']['formula_weight'], 2));
 });

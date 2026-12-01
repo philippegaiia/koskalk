@@ -7,6 +7,7 @@ use App\Models\Recipe;
 use App\Models\RecipeVersion;
 use App\Services\Production\ProductionSizeSelection;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection as BaseCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -14,6 +15,24 @@ class ProductSizeResolver
 {
     /** @return Collection<int, ProductSize> */
     public function forVersion(RecipeVersion $version, bool $costing = false, bool $preferPackaged = false): Collection
+    {
+        $packagedFirst = $costing || $preferPackaged;
+        [$sizes, $packagedSizeIds] = $this->resolveSizes($version, referencedOnly: $packagedFirst && ! $version->is_current);
+
+        return $packagedFirst ? $this->prioritizePackagedSizes($sizes, $packagedSizeIds) : $sizes;
+    }
+
+    /** @return array{draft: Collection<int, ProductSize>, costing: Collection<int, ProductSize>} */
+    public function forVersionAndCosting(RecipeVersion $version): array
+    {
+        [$sizes, $packagedSizeIds, $versionSizeIds] = $this->resolveSizes($version);
+        $costing = $version->is_current ? $sizes : $sizes->whereIn('id', $versionSizeIds);
+
+        return ['draft' => $sizes, 'costing' => $this->prioritizePackagedSizes($costing, $packagedSizeIds)];
+    }
+
+    /** @return array{Collection<int, ProductSize>, BaseCollection<int, int>, BaseCollection<int, int>} */
+    private function resolveSizes(RecipeVersion $version, bool $referencedOnly = false): array
     {
         $packagedSizeIds = $version->relationLoaded('packagingItems')
             ? $version->packagingItems->pluck('product_size_id')
@@ -30,8 +49,8 @@ class ProductSizeResolver
         }
 
         $sizes = ProductSize::query()->where('recipe_id', $version->recipe_id)
-            ->where(function ($query) use ($costing, $preferPackaged, $version, $versionSizeIds): void {
-                if (($costing || $preferPackaged) && ! $version->is_current) {
+            ->where(function ($query) use ($referencedOnly, $versionSizeIds): void {
+                if ($referencedOnly) {
                     $query->whereIn('id', $versionSizeIds);
 
                     return;
@@ -41,9 +60,17 @@ class ProductSizeResolver
             })
             ->orderBy('position')->orderBy('id')->get();
 
-        return $costing || $preferPackaged
-            ? $sizes->sortBy(fn (ProductSize $size): bool => ! $packagedSizeIds->contains($size->id))->values()
-            : $sizes;
+        return [$sizes, $packagedSizeIds, $versionSizeIds];
+    }
+
+    /**
+     * @param  Collection<int, ProductSize>  $sizes
+     * @param  BaseCollection<int, int>  $packagedSizeIds
+     * @return Collection<int, ProductSize>
+     */
+    private function prioritizePackagedSizes(Collection $sizes, BaseCollection $packagedSizeIds): Collection
+    {
+        return $sizes->sortBy(fn (ProductSize $size): bool => ! $packagedSizeIds->contains($size->id))->values();
     }
 
     /**
@@ -107,7 +134,12 @@ class ProductSizeResolver
 
     public function selectForProduction(RecipeVersion $version, mixed $key = null): ProductionSizeSelection
     {
-        $sizes = $this->forVersion($version, preferPackaged: true);
+        return $this->selectFromProductionSizes($this->forVersion($version, preferPackaged: true), $key);
+    }
+
+    /** @param Collection<int, ProductSize> $sizes */
+    public function selectFromProductionSizes(Collection $sizes, mixed $key = null): ProductionSizeSelection
+    {
         $default = $sizes->first();
 
         if ($key === null || $key === '') {

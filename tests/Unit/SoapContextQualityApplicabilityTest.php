@@ -135,16 +135,17 @@ it('saponifies no more than the whole oil when superfat is negative', function (
         ->and($neutral['lye']['excess'])->toBe(['naoh_weight' => 0.0, 'koh_weight' => 0.0]);
 });
 
-it('shares excess lye with post-reaction oils only below zero superfat', function () {
+it('allocates excess lye to post-reaction oils after the base oils react', function () {
     $service = new SoapCalculationService;
     $neutral = $service->calculate([soapTestOil()], ['superfat' => 0, 'lye_type' => 'naoh']);
 
     $absorbed = $service->calculate([soapTestOil()], ['superfat' => -5, 'lye_type' => 'naoh'], [
-        ['weight' => 100, 'koh_sap_value' => 0.2],
+        ['weight' => 50, 'koh_sap_value' => 0.16],
+        ['weight' => 50, 'koh_sap_value' => 0.24],
     ]);
 
-    expect($absorbed['lye']['post_reaction_saponified_fraction'])->toBe(0.95454545)
-        ->and($absorbed['lye']['saponified_fraction'])->toBe(0.95454545)
+    expect($absorbed['lye']['post_reaction_saponified_fraction'])->toBe(0.5)
+        ->and($absorbed['lye']['saponified_fraction'])->toBe(1.0)
         ->and($absorbed['lye']['effective_superfat_percentage'])->toBe(4.5455)
         ->and($absorbed['lye']['excess'])->toBe(['naoh_weight' => 0.0, 'koh_weight' => 0.0])
         ->and($absorbed['lye']['selected']['glycerine_weight'])

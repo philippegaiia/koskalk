@@ -223,13 +223,13 @@ class RecipeWorkbench extends Component implements HasActions, HasForms
     /** @return array<string, mixed> */
     public function save(array $draft, RecipeWorkbenchService $service, RecipeContentUpdater $content): array
     {
-        return $this->mutateRecipe(fn (): array => $this->performSave($draft, $service, $content));
+        return $this->persistFormula(fn (): array => $this->performSave($draft, $service, $content));
     }
 
     /** @return array<string, mixed> */
     public function publish(array $draft, RecipeWorkbenchService $service, RecipeContentUpdater $content): array
     {
-        return $this->mutateRecipe(fn (): array => $this->performPublish($draft, $service, $content));
+        return $this->persistFormula(fn (): array => $this->performPublish($draft, $service, $content));
     }
 
     /** @return array<string, mixed> */
@@ -287,6 +287,47 @@ class RecipeWorkbench extends Component implements HasActions, HasForms
         $this->expectedRecipeRevision = $state['recipe_revision'];
         $this->expectedVersionId = $state['current_version_id'];
         $this->expectedCostingRevision = $state['costing_revision'];
+    }
+
+    /**
+     * Keep the rendered form for routine saves after the Product sheet link exists.
+     * First publication, content changes and validation errors can change that HTML.
+     *
+     * @param  Closure(): array<string, mixed>  $action
+     * @return array<string, mixed>
+     */
+    private function persistFormula(Closure $action): array
+    {
+        if (count(request()->array('components')) !== 1
+            || count(request()->array('components.0.calls')) !== 1
+            || request()->array('components.0.updates') !== []) {
+            return $this->mutateRecipe($action);
+        }
+
+        $reuseRenderedView = false;
+        $result = $this->mutateRecipe(function () use ($action, &$reuseRenderedView): array {
+            $recipe = $this->currentRecipe();
+            $instructions = $recipe?->manufacturing_instructions;
+            $formState = $this->data;
+            $canKeepRenderedForm = $recipe instanceof Recipe
+                && $this->getErrorBag()->isEmpty()
+                && ! $this->hasPendingManufacturingAttachments()
+                && $recipe->publishedVersions()->exists();
+
+            $result = $action();
+            $reuseRenderedView = $canKeepRenderedForm
+                && $formState === $this->data
+                && is_array($result['snapshot'] ?? null)
+                && $instructions === data_get($result, 'snapshot.draft.manufacturingInstructions');
+
+            return $result;
+        });
+
+        if ($reuseRenderedView && ($result['ok'] ?? false)) {
+            $this->skipRender();
+        }
+
+        return $result;
     }
 
     /** @return array<string, mixed> */

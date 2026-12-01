@@ -2015,6 +2015,28 @@ it('accepts comma decimals throughout user soap chemistry fields', function () {
         ->and((float) $freshIngredient->fattyAcidEntries->first()->percentage)->toBe(80.2);
 });
 
+it('shows and clears the inherited KOH SAP range error before saving', function (): void {
+    $user = User::factory()->create();
+    $source = Ingredient::factory()->create([
+        'category' => IngredientCategory::Lipids,
+        'owner_type' => null,
+        'owner_id' => null,
+        'is_soap_saponification_trusted' => true,
+    ]);
+    IngredientSapProfile::factory()->create(['ingredient_id' => $source->id, 'koh_sap_value' => 0.188]);
+    $ingredient = app(UserIngredientAuthoringService::class)->duplicate($source, $user);
+    $field = 'data.sap_profile.koh_sap_value';
+
+    Livewire::actingAs($user)->test(IngredientEditor::class, ['ingredient' => $ingredient])
+        ->set($field, '0,200')
+        ->assertHasErrors([$field])
+        ->assertSeeText(__('ingredients.editor.validation.soap_koh_tolerance', ['tolerance' => 3]))
+        ->set($field, '190')
+        ->assertHasNoErrors([$field]);
+
+    expect((float) $ingredient->fresh('sapProfile')->sapProfile->koh_sap_value)->toBe(0.188);
+});
+
 it('derives the same NaOH SAP from decimal and professional KOH notation', function () {
     $this->seed(SupportedLocaleSeeder::class);
     $user = User::factory()->create(['locale' => 'fr', 'number_locale' => 'en_US']);

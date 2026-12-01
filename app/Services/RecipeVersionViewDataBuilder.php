@@ -55,7 +55,9 @@ class RecipeVersionViewDataBuilder
     ): array {
         abort_unless((int) $version->recipe_id === (int) $recipe->id, 404);
         $version->setRelation('recipe', $recipe);
-        $savedSnapshot = $this->versionData->snapshotFromVersion($version, includeProductSizeUsage: ! $forSheetPage);
+        $version->loadMissing('packagingItems.packagingItem');
+        $sizes = $this->productSizeResolver->forVersionAndCosting($version);
+        $savedSnapshot = $this->versionData->snapshotFromVersion($version, includeProductSizeUsage: ! $forSheetPage, versionSizes: $sizes['draft']);
         $version->packagingItems->loadMissing('packagingItem.currentPrice');
         $snapshot = $savedSnapshot;
 
@@ -78,7 +80,7 @@ class RecipeVersionViewDataBuilder
 
         $isCosmetic = $recipe->productFamily?->calculation_basis === 'total_formula';
         $normalizedBatchContext = $this->batchContext($batchContext, $selectedOilWeight);
-        $costingSizes = $this->productSizeResolver->forVersion($version, costing: true);
+        $costingSizes = $sizes['costing'];
         $defaultCostingSize = $costingSizes->first();
         $requestedSize = $batchContext['product_size'] ?? null;
         $costingSize = (is_string($requestedSize) ? $costingSizes->firstWhere('public_id', $requestedSize) : null)
@@ -109,6 +111,7 @@ class RecipeVersionViewDataBuilder
             'recipe' => $recipe,
             'version' => $version,
             'snapshot' => $snapshot,
+            ...($forSheetPage ? ['savedSnapshot' => $savedSnapshot] : []),
             'formulaDocument' => $formulaDocument,
             'compositionExportData' => $compositionExportData,
             'phaseSections' => $phaseSections,

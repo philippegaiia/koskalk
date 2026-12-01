@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Ingredient;
 use App\Models\User;
 use App\SoapSap;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -27,6 +28,7 @@ class RecipeWorkbenchPreviewService
      * liquid soap paste is neutralized before anything is added to it.
      *
      * @param  array<string, mixed>  $payload
+     * @param  Collection<int, Ingredient>|null  $ingredientsById
      * @return array<string, mixed>|null
      */
     public function previewSoapCalculation(
@@ -35,6 +37,7 @@ class RecipeWorkbenchPreviewService
         bool $validateLyeIngredients = true,
         bool $enforceSuperfatFloors = true,
         bool $includePostReactionOils = true,
+        ?Collection $ingredientsById = null,
     ): ?array {
         $rawLyeLiquidRows = data_get($payload, 'phase_items.lye_water', []);
         $rawLyeLiquidRows = is_array($rawLyeLiquidRows) ? $rawLyeLiquidRows : [];
@@ -57,7 +60,7 @@ class RecipeWorkbenchPreviewService
             return null;
         }
 
-        $ingredients = Ingredient::query()
+        $ingredients = $ingredientsById ?? Ingredient::query()
             ->with(['sapProfile', 'fattyAcidEntries.fattyAcid'])
             ->whereKey($oilRows->pluck('ingredient_id')->filter()->map(fn (mixed $id): int => (int) $id)->all())
             ->get()
@@ -130,6 +133,7 @@ class RecipeWorkbenchPreviewService
      * while the paste numbers stay available.
      *
      * @param  array<string, mixed>  $payload
+     * @param  Collection<int, Ingredient>|null  $ingredientsById
      * @return array<string, mixed>|null
      */
     public function previewLiquidSoapCalculation(
@@ -137,6 +141,7 @@ class RecipeWorkbenchPreviewService
         ?User $user = null,
         bool $validateLyeIngredients = true,
         bool $enforceSuperfatFloors = true,
+        ?Collection $ingredientsById = null,
     ): ?array {
         $calculation = $this->previewSoapCalculation(
             $payload,
@@ -144,6 +149,7 @@ class RecipeWorkbenchPreviewService
             $validateLyeIngredients,
             $enforceSuperfatFloors,
             includePostReactionOils: false,
+            ingredientsById: $ingredientsById,
         );
 
         if ($calculation === null) {
@@ -335,18 +341,20 @@ class RecipeWorkbenchPreviewService
 
     /**
      * @param  array<string, mixed>  $draft
+     * @param  Collection<int, Ingredient>|null  $ingredientsById
      * @return array{draft: array<string, mixed>, calculation: array<string, mixed>|null, labeling: array<string, mixed>, restrictions: array<string, mixed>}
      */
-    public function snapshotFromPersistedWorkbenchDraft(array $draft): array
+    public function snapshotFromPersistedWorkbenchDraft(array $draft, ?Collection $ingredientsById = null): array
     {
-        return $this->snapshot($draft, false);
+        return $this->snapshot($draft, false, $ingredientsById);
     }
 
     /**
      * @param  array<string, mixed>  $draft
+     * @param  Collection<int, Ingredient>|null  $ingredientsById
      * @return array{draft: array<string, mixed>, calculation: array<string, mixed>|null, labeling: array<string, mixed>, restrictions: array<string, mixed>}
      */
-    private function snapshot(array $draft, bool $validateLyeIngredients): array
+    private function snapshot(array $draft, bool $validateLyeIngredients, ?Collection $ingredientsById = null): array
     {
         $previewPayload = $this->recipeWorkbenchDraftPayloadMapper->toPreviewPayload($draft);
         // Saved versions are read with the rules they were saved under, so
@@ -357,11 +365,13 @@ class RecipeWorkbenchPreviewService
                 $previewPayload,
                 validateLyeIngredients: $validateLyeIngredients,
                 enforceSuperfatFloors: $validateLyeIngredients,
+                ingredientsById: $ingredientsById,
             )
             : $this->previewSoapCalculation(
                 $previewPayload,
                 validateLyeIngredients: $validateLyeIngredients,
                 enforceSuperfatFloors: $validateLyeIngredients,
+                ingredientsById: $ingredientsById,
             );
 
         return [

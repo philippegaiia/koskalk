@@ -553,6 +553,10 @@ return [
             'empty' => 'No declared allergens are currently appended to the generated list.',
         ],
         'lists' => [
+            'us_as_added' => 'As-added declaration',
+            'us_as_added_help' => 'Lists ingredients before reaction and expands prepared blends into their recorded components.',
+            'us_blend_review' => 'Review the recorded ingredients and amounts for :materials. For an infusion, check what remains in the oil after straining.',
+            'us_draft' => 'U.S. ingredient declaration draft',
             'title' => 'Ingredient lists', 'help' => 'Choose a list, then copy it or edit a final version.', 'inci' => 'INCI ingredient list', 'copy' => 'Copy list', 'use_generated' => 'Use generated', 'format' => 'Ingredient list format', 'as_added' => 'Ingredients as added', 'saponified' => 'Saponified oils + superfat', 'generated_empty' => 'The generated ingredient list will appear when the formula has enough data.', 'final_inci' => 'Final INCI list', 'clear' => 'Clear', 'outdated' => 'Formula changed after this list was saved.', 'plain' => 'Plain-language ingredient list', 'plain_help' => 'Common names, highest amount first.', 'plain_empty' => 'No plain-language list is available yet.', 'final_plain' => 'Final plain-language list', 'cosmetic_generated_help' => 'Ingredients as added, ordered for the selected label market, with required declarations.', 'soap_as_added_help' => 'Ingredients before saponification, with required allergens.', 'soap_saponified_help' => 'Saponified oil names with the estimated unsaponified oils.',
         ],
         'declarations' => [

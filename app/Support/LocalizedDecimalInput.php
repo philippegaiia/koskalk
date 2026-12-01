@@ -18,7 +18,7 @@ class LocalizedDecimalInput extends TextInput
             ->inputMode('decimal')
             ->rule('numeric')
             ->mutateStateForValidationUsing(
-                static fn (mixed $state): mixed => static::normalizedDecimalState($state),
+                static fn (mixed $state): mixed => blank($state) ? null : (NumberLocale::normalizeDecimalString($state) ?? $state),
             )
             ->dehydrateStateUsing(
                 static fn (mixed $state): mixed => static::normalizedDecimalState($state),

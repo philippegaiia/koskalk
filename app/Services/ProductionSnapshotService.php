@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Models\ProductionBatch;
+use App\Models\ProductSize;
 use App\Models\Recipe;
 use App\Models\RecipeVersion;
 use App\Models\User;
 use App\Models\Workspace;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -19,10 +21,18 @@ class ProductionSnapshotService
 
     /**
      * @param  array<string, mixed>  $input
+     * @param  Collection<int, ProductSize>|null  $productionSizes
+     * @param  array{draft: array<string, mixed>, calculation: array<string, mixed>|null, labeling: array<string, mixed>, restrictions: array<string, mixed>}|null  $savedSnapshot
      * @return array<string, mixed>
      */
-    public function preview(Recipe $recipe, RecipeVersion $version, User $user, array $input): array
-    {
+    public function preview(
+        Recipe $recipe,
+        RecipeVersion $version,
+        User $user,
+        array $input,
+        ?Collection $productionSizes = null,
+        ?array $savedSnapshot = null,
+    ): array {
         $batchBasisValue = $this->positiveFloat($input['batch_basis'] ?? null)
             ?? $this->canonicalFormulaDisplayMass($version)
             ?? $this->positiveFloat($version->batch_size)
@@ -37,6 +47,8 @@ class ProductionSnapshotService
                 batchBasisValue: $batchBasisValue,
                 unitsProduced: $unitsProduced,
                 productSizeKey: $input['product_size_key'] ?? null,
+                productionSizes: $productionSizes,
+                savedSnapshot: $savedSnapshot,
             ),
             'batch_basis_label' => $this->batchBasisLabel($recipe),
             'batch_basis_value' => $batchBasisValue,

@@ -19,7 +19,8 @@ class IngredientFormulaContextResolver
      *     weight: float,
      *     ingredient: Ingredient|null,
      *     ingredient_name: string,
-     *     is_user_owned: bool
+     *     is_user_owned: bool,
+     *     prepared_material_name?: string
      * }>
      */
     public function resolve(array $payload, array $relations = []): array
@@ -45,16 +46,22 @@ class IngredientFormulaContextResolver
                     ? null
                     : $this->ingredientById($ingredientId, $relations);
 
-                $contexts = [
-                    ...$contexts,
-                    ...$this->expandedContexts(
-                        $phaseKey,
-                        $this->rowWeight($row, $payload),
-                        $ingredient,
-                        $ingredient?->display_name ?? trim((string) ($row['name'] ?? '')),
-                        $relations,
-                    ),
-                ];
+                $expanded = $this->expandedContexts(
+                    $phaseKey,
+                    $this->rowWeight($row, $payload),
+                    $ingredient,
+                    $ingredient?->display_name ?? trim((string) ($row['name'] ?? '')),
+                    $relations,
+                );
+
+                if ($expanded !== [] && $ingredient instanceof Ingredient && $ingredient->components->isNotEmpty()) {
+                    $expanded = array_map(fn (array $context): array => [
+                        ...$context,
+                        'prepared_material_name' => $ingredient->display_name,
+                    ], $expanded);
+                }
+
+                $contexts = [...$contexts, ...$expanded];
             }
         }
 

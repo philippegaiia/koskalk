@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Models\Ingredient;
+use App\Models\ProductSize;
 use App\Models\Recipe;
 use App\Models\RecipeItem;
 use App\Models\RecipePhase;
 use App\Models\RecipeVersion;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -177,10 +179,13 @@ class RecipeWorkbenchVersionDataService
             : null;
     }
 
-    /** @return array{draft: array<string, mixed>, calculation: array<string, mixed>|null, labeling: array<string, mixed>, restrictions: array<string, mixed>} */
-    public function snapshotFromVersion(RecipeVersion $version, bool $includeProductSizeUsage = true): array
+    /**
+     * @param  Collection<int, ProductSize>|null  $versionSizes
+     * @return array{draft: array<string, mixed>, calculation: array<string, mixed>|null, labeling: array<string, mixed>, restrictions: array<string, mixed>}
+     */
+    public function snapshotFromVersion(RecipeVersion $version, bool $includeProductSizeUsage = true, ?Collection $versionSizes = null): array
     {
-        return $this->snapshotForVersion($version->loadMissing($this->versionWorkbenchRelations()), $includeProductSizeUsage);
+        return $this->snapshotForVersion($version->loadMissing($this->versionWorkbenchRelations()), $includeProductSizeUsage, $versionSizes);
     }
 
     /**
@@ -287,25 +292,35 @@ class RecipeWorkbenchVersionDataService
     }
 
     /**
+     * @param  Collection<int, ProductSize>|null  $versionSizes
      * @return array<string, mixed>
      */
-    private function payloadForVersion(RecipeVersion $version, bool $includeProductSizeUsage = true): array
+    private function payloadForVersion(RecipeVersion $version, bool $includeProductSizeUsage = true, ?Collection $versionSizes = null): array
     {
         return $this->recipeWorkbenchVersionPayloadMapper->toWorkbenchPayload(
             $version,
             $this->recipeWorkbenchPhaseBlueprints->all($version->recipe?->productFamily),
             $this->catalogReviewState($version),
             includeProductSizeUsage: $includeProductSizeUsage,
+            versionSizes: $versionSizes,
         );
     }
 
     /**
+     * @param  Collection<int, ProductSize>|null  $versionSizes
      * @return array{draft: array<string, mixed>, calculation: array<string, mixed>|null, labeling: array<string, mixed>, restrictions: array<string, mixed>}
      */
-    private function snapshotForVersion(RecipeVersion $version, bool $includeProductSizeUsage = true): array
+    private function snapshotForVersion(RecipeVersion $version, bool $includeProductSizeUsage = true, ?Collection $versionSizes = null): array
     {
+        $ingredientsById = $version->phases
+            ->flatMap(fn (RecipePhase $phase) => $phase->items)
+            ->pluck('ingredient')
+            ->filter()
+            ->keyBy('id');
+
         return $this->recipeWorkbenchPreviewService->snapshotFromPersistedWorkbenchDraft(
-            $this->payloadForVersion($version, $includeProductSizeUsage),
+            $this->payloadForVersion($version, $includeProductSizeUsage, $versionSizes),
+            $ingredientsById,
         );
     }
 

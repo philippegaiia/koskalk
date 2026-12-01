@@ -1051,7 +1051,10 @@ it('offers a read-only view action on the ingredient admin table', function () {
     Livewire::test(ListIngredients::class)
         ->loadTable()
         ->assertActionExists(TestAction::make('view')->table($ingredient))
-        ->assertActionExists(TestAction::make('edit')->table($ingredient));
+        ->assertActionHasUrl(
+            TestAction::make('edit')->table($ingredient),
+            IngredientResource::getUrl('edit', ['record' => $ingredient], panel: 'admin'),
+        );
 });
 
 it('does not render the classification helper in the ingredient view action', function (): void {
@@ -1066,11 +1069,6 @@ it('does not render the classification helper in the ingredient view action', fu
     Livewire::test(ListIngredients::class)
         ->loadTable()
         ->mountAction(TestAction::make('view')->table($ingredient))
-        ->assertMountedActionModalDontSee('Classification helper');
-
-    Livewire::test(ListIngredients::class)
-        ->loadTable()
-        ->mountAction(TestAction::make('edit')->table($ingredient))
         ->assertMountedActionModalDontSee('Classification helper');
 });
 

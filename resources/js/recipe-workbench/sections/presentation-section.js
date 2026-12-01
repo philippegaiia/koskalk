@@ -359,6 +359,31 @@ export function createPresentationSection() {
             return this.backendLabeling?.list_variants ?? [];
         },
 
+        get usesUsIngredientDeclaration() {
+            return this.backendLabeling?.market_check?.market_code === 'us';
+        },
+
+        get preparedMaterialNames() {
+            return this.backendLabeling?.prepared_material_names ?? [];
+        },
+
+        get ingredientDeclarationHeading() {
+            return this.t(this.usesUsIngredientDeclaration ? 'output.lists.us_draft' : 'output.lists.inci');
+        },
+
+        get ingredientDeclarationMarketPending() {
+            return (this.calculationPreviewTimer != null || this.isPreviewingCalculation)
+                && this.backendLabeling?.market_check?.regime_code !== this.regulatoryRegime;
+        },
+
+        ingredientListVariantLabel(key) {
+            if (key !== 'incorporated_ingredients') {
+                return this.t('output.lists.saponified');
+            }
+
+            return this.t(this.usesUsIngredientDeclaration ? 'output.lists.us_as_added' : 'output.lists.as_added');
+        },
+
         get defaultIngredientListVariantKey() {
             return this.backendLabeling?.default_variant_key ?? 'saponified_with_superfat';
         },
@@ -390,6 +415,10 @@ export function createPresentationSection() {
         },
 
         get ingredientListVariantHelperText() {
+            if (this.usesUsIngredientDeclaration && this.activeIngredientListVariantKey === 'incorporated_ingredients') {
+                return this.t('output.lists.us_as_added_help');
+            }
+
             if (this.isCosmeticFormula) {
                 return this.t('output.lists.cosmetic_generated_help');
             }
@@ -572,15 +601,15 @@ export function createPresentationSection() {
         },
 
         get curedSoapOutputListText() {
-            if (this.isCosmeticFormula) {
+            if (this.isCosmeticFormula && !this.usesUsIngredientDeclaration) {
                 return this.generatedIngredientListText;
             }
 
-            if (this.activeIngredientListVariantKey === 'incorporated_ingredients') {
+            if (this.isCosmeticFormula || this.activeIngredientListVariantKey === 'incorporated_ingredients') {
                 return this.activeIngredientListVariant?.display_final_label_text ?? this.generatedIngredientListText;
             }
 
-            const ingredientLabels = this.curedSoapIngredientRows.map((row) => row.display_label || row.label);
+            const ingredientLabels = this.curedSoapIngredientRows.map((row) => row.display_declaration_label || row.display_label || row.label);
             const allergenLabels = this.curedSoapDeclarationRows
                 .filter((row) => row.included_in_inci)
                 .map((row) => row.display_label || row.label);

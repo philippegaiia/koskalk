@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Ingredient;
+use App\Models\ProductSize;
 use App\Models\Recipe;
 use App\Models\RecipePhase;
 use App\Models\RecipeVersion;
@@ -12,6 +13,7 @@ use App\Models\RecipeVersionCostingPackagingItem;
 use App\Models\RecipeVersionPackagingItem;
 use App\Models\User;
 use App\Support\NumberLocale;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -29,6 +31,8 @@ class RecipeVersionCostPreviewBuilder
     ) {}
 
     /**
+     * @param  Collection<int, ProductSize>|null  $productionSizes
+     * @param  array{draft: array<string, mixed>, calculation: array<string, mixed>|null, labeling: array<string, mixed>, restrictions: array<string, mixed>}|null  $savedSnapshot
      * @return array{
      *     currency: string,
      *     ingredient_rows: array<int, array<string, mixed>>,
@@ -47,12 +51,16 @@ class RecipeVersionCostPreviewBuilder
         string|int|float $batchBasisValue,
         ?int $unitsProduced,
         mixed $productSizeKey = null,
+        ?Collection $productionSizes = null,
+        ?array $savedSnapshot = null,
     ): array {
         abort_unless((int) $version->recipe_id === (int) $recipe->id, 404);
         Gate::forUser($user)->authorize('view', $recipe);
 
         $version->loadMissing('packagingItems.packagingItem');
-        $selection = $this->productSizeResolver->selectForProduction($version, $productSizeKey);
+        $selection = $productionSizes === null
+            ? $this->productSizeResolver->selectForProduction($version, $productSizeKey)
+            : $this->productSizeResolver->selectFromProductionSizes($productionSizes, $productSizeKey);
 
         $existingCosting = RecipeVersionCosting::query()
             ->with(['items', 'packagingItems.packagingItem'])
@@ -69,7 +77,7 @@ class RecipeVersionCostPreviewBuilder
             ->filter(fn (RecipeVersionCostingPackagingItem $item): bool => $selection->includesPackaging($item->product_size_id))->values());
 
         $snapshot = $this->isSoapVersion($version)
-            ? $this->recipeWorkbenchService->versionSnapshot($recipe, (int) $version->id)
+            ? ($savedSnapshot ?? $this->recipeWorkbenchService->versionSnapshot($recipe, (int) $version->id))
             : null;
 
         // A soap batch also uses the calculated alkali and the plain water. A

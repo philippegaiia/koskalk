@@ -31,6 +31,7 @@ use App\Services\ContextualHelp\MaterialHelpTopics;
 use App\Services\CurrentAppUserResolver;
 use App\Services\IngredientClassificationPromptBuilder;
 use App\Services\IngredientIdentitySynchronizer;
+use App\Services\IngredientSoapTrustValidator;
 use App\Services\MediaAssetUsageService;
 use App\Services\UserIngredientAuthoringService;
 use App\Services\WorkspaceIngredientCodeService;
@@ -1114,9 +1115,11 @@ class IngredientEditor extends Component implements HasActions, HasForms
                                         LocalizedDecimalInput::make('sap_profile.koh_sap_value')
                                             ->label(__('ingredients.editor.soap.koh_sap'))
                                             ->live(onBlur: true)
-                                            ->afterStateUpdated(fn (LocalizedDecimalInput $component, mixed $state): mixed => $component->state(
-                                                $this->canonicalKohSapDisplay($state),
-                                            ))
+                                            ->afterStateUpdated(function (LocalizedDecimalInput $component, mixed $state): void {
+                                                $display = $this->canonicalKohSapDisplay($state);
+                                                $component->state($display);
+                                                $this->validateKohSapOnBlur($display);
+                                            })
                                             ->helperText(fn (): string => $this->kohSapHelperText()),
                                         Group::make([
                                             TextEntry::make('sap_profile.naoh_sap_value')
@@ -2095,6 +2098,26 @@ class IngredientEditor extends Component implements HasActions, HasForms
         return str_contains(NumberLocale::formatDecimal(0, 1, $this->currentUser()?->number_locale), ',')
             ? str_replace('.', ',', $canonicalValue)
             : $canonicalValue;
+    }
+
+    private function validateKohSapOnBlur(?string $value): void
+    {
+        $field = 'sap_profile.koh_sap_value';
+        $this->resetValidation('data.'.$field);
+
+        $ingredient = $this->currentIngredient();
+        if (! $ingredient instanceof Ingredient || ! $this->hasInheritedSoapChemistry() || ! $this->canEditIngredientData()) {
+            return;
+        }
+
+        $validator = app(IngredientSoapTrustValidator::class);
+        try {
+            $validator->validateKohSapValue($validator->storedBaseline($ingredient), [
+                'sap_profile' => ['koh_sap_value' => NumberLocale::parseDecimalInput($value) ?? $value],
+            ]);
+        } catch (ValidationException $exception) {
+            $this->addError('data.'.$field, $exception->errors()[$field][0]);
+        }
     }
 
     private function fattyAcidTotalDisplay(mixed $entries): string

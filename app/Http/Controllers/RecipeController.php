@@ -1024,11 +1024,18 @@ class RecipeController extends Controller
         $units = filter_var($units, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null;
 
         try {
-            return $productionSnapshotService->preview($recipe, $version, $user, [
-                'batch_basis' => $basis,
-                'units_produced' => $units,
-                'product_size_key' => $requestedSize,
-            ]);
+            return $productionSnapshotService->preview(
+                $recipe,
+                $version,
+                $user,
+                [
+                    'batch_basis' => $basis,
+                    'units_produced' => $units,
+                    'product_size_key' => $requestedSize,
+                ],
+                productionSizes: $viewData['costingSizes'],
+                savedSnapshot: $viewData['savedSnapshot'],
+            );
         } catch (ValidationException $exception) {
             return [
                 ...$savedCosting,

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\IngredientCategory;
 use App\Enums\IngredientLabelMarket;
 use App\Enums\LiquidSoapNeutralizer;
 use App\Models\Ingredient;
@@ -102,7 +103,8 @@ class InciGenerationService
      *     default_variant_key: string,
      *     final_labels: array<int, string>,
      *     final_label_text: string,
-     *     market_check: array{state: 'checked'|'not_selected'|'unavailable', regime_code: string},
+     *     market_check: array{state: 'checked'|'not_selected'|'unavailable', regime_code: string, market_code: string},
+     *     prepared_material_names: list<string>,
      *     warnings: array<int, string>
      * }
      */
@@ -118,6 +120,7 @@ class InciGenerationService
             ],
         );
         $declarationRuleState = $this->declarationRuleState($payload);
+        $usesUsDeclaration = $declarationRuleState['market_code'] === IngredientLabelMarket::Us->value;
         $basis = $this->basisState(
             $payload,
             $rowContexts,
@@ -133,7 +136,7 @@ class InciGenerationService
             $soapCalculation,
             $declarationRuleState['market_code'] ?? null,
         );
-        $ingredientListBasisHash = $this->ingredientListBasisHash($payload, $basis, $soapCalculation);
+        $ingredientListBasisHash = $this->ingredientListBasisHash($payload, $basis, $soapCalculation, $usesUsDeclaration);
         $finalIngredientList = $this->finalIngredientListState(
             $payload,
             $ingredientListBasisHash,
@@ -161,7 +164,11 @@ class InciGenerationService
             'market_check' => [
                 'state' => $declarationRuleState['screening_state'],
                 'regime_code' => $declarationRuleState['regime_code'],
+                'market_code' => $declarationRuleState['market_code'],
             ],
+            'prepared_material_names' => $usesUsDeclaration
+                ? collect($rowContexts)->pluck('prepared_material_name')->filter()->unique()->values()->all()
+                : [],
             'warnings' => $this->warnings(
                 $payload,
                 $rowContexts,
@@ -553,7 +560,7 @@ class InciGenerationService
     {
         return [
             ...array_map(
-                fn (array $row): string => $row['label'],
+                fn (array $row): string => $row['declaration_label'] ?? $row['label'],
                 array_values(array_filter($ingredientRows, fn (array $row): bool => $row['included_in_ingredient_list'] ?? true)),
             ),
             ...array_map(
@@ -1008,12 +1015,20 @@ class InciGenerationService
      * @param  array{cured_weight: float|null}  $basis
      * @param  array<string, mixed>|null  $soapCalculation
      */
-    private function ingredientListBasisHash(array $payload, array $basis, ?array $soapCalculation): string
+    private function ingredientListBasisHash(array $payload, array $basis, ?array $soapCalculation, bool $usesUsDeclaration): string
     {
         $basisPayload = $payload;
 
         if (($basis['cured_weight'] ?? null) !== null && $basis['cured_weight'] > 0) {
             $basisPayload['declaration_threshold_basis'] = 'cured_weight';
+        }
+
+        if ($this->hasSaponifiedAdditions($soapCalculation)) {
+            $basisPayload['post_reaction_oil_allocation'] = 'after_base_oils';
+        }
+
+        if ($usesUsDeclaration) {
+            $basisPayload['us_declaration_naming'] = 'english_with_alternative_names';
         }
 
         if ((float) data_get($soapCalculation, 'liquid_process.composition.free_fatty_acid_weight', 0) > 0) {
@@ -1289,6 +1304,7 @@ class InciGenerationService
     ): array {
         $rowsByLabel = [];
         $fallbackWarnings = [];
+        $usesUsDeclaration = $declarationRuleState['market_code'] === IngredientLabelMarket::Us->value;
 
         foreach ($rowContexts as $context) {
             $rowContributions = $this->ingredientRowContributions(
@@ -1309,11 +1325,23 @@ class InciGenerationService
                     $fallbackWarnings[] = $contribution['warning'];
                 }
 
-                $labelKey = $this->normalizeLabel($contribution['label']);
+                $label = $contribution['label'];
+                if ($usesUsDeclaration) {
+                    $label = match ($label) {
+                        'WATER', 'WATER (AQUA)' => 'AQUA',
+                        'FRAGRANCE (PARFUM)' => 'PARFUM',
+                        'HONEY', 'HONEY (MEL)' => 'MEL',
+                        default => $label,
+                    };
+                }
+                $labelKey = $this->normalizeLabel($label);
 
                 if (! array_key_exists($labelKey, $rowsByLabel)) {
                     $rowsByLabel[$labelKey] = [
-                        'label' => $contribution['label'],
+                        'label' => $label,
+                        'us_botanical_label' => $usesUsDeclaration
+                            ? $this->englishFirstUsBotanicalLabel($label, $context['ingredient'])
+                            : null,
                         'weight' => 0.0,
                         'lye_liquid_weight' => 0.0,
                         'excess_lye_weight' => 0.0,
@@ -1346,7 +1374,7 @@ class InciGenerationService
         }
 
         $rows = array_values(array_map(
-            function (array $row) use ($formulaWeight): array {
+            function (array $row) use ($formulaWeight, $usesUsDeclaration): array {
                 $sourceIngredients = array_values(array_unique(array_filter(
                     $row['source_ingredients'],
                     fn (mixed $value): bool => is_string($value) && $value !== '',
@@ -1356,10 +1384,20 @@ class InciGenerationService
                     $row['source_ingredients'],
                     $row['source_is_user_owned'],
                 );
+                $declarationLabel = $usesUsDeclaration ? match ($row['label']) {
+                    'AQUA' => 'WATER (AQUA)',
+                    'PARFUM' => 'FRAGRANCE (PARFUM)',
+                    'MEL' => 'HONEY (MEL)',
+                    default => $row['us_botanical_label'] ?? null,
+                } : null;
 
                 return [
                     'label' => $row['label'],
                     'display_label' => InciName::display($row['label']),
+                    ...($declarationLabel === null ? [] : [
+                        'declaration_label' => $declarationLabel,
+                        'display_declaration_label' => InciName::display($declarationLabel),
+                    ]),
                     'weight' => round((float) $row['weight'], 9),
                     'lye_liquid_weight' => round((float) $row['lye_liquid_weight'], 9),
                     'excess_lye_weight' => round((float) $row['excess_lye_weight'], 9),
@@ -1466,26 +1504,29 @@ class InciGenerationService
             return $neutralizerContributions;
         }
 
-        if (
-            $context['phase_key'] === 'saponified_oils'
-            && ($payload['manufacturing_mode'] ?? 'saponify_in_formula') === 'saponify_in_formula'
-        ) {
-            $superfatWeight = $context['weight'] * $this->superfatRatio($payload, $soapCalculation);
+        $saponifiesInFormula = ($payload['manufacturing_mode'] ?? 'saponify_in_formula') === 'saponify_in_formula';
+        $isBaseOil = $context['phase_key'] === 'saponified_oils';
+        $postReactionShare = $saponifiesInFormula && ! $isBaseOil
+            ? $this->postReactionSaponifiedShare($context, $soapCalculation)
+            : 0.0;
+
+        if ($saponifiesInFormula && ($isBaseOil || $postReactionShare > 0)) {
+            $freeOilShare = $isBaseOil ? $this->superfatRatio($payload, $soapCalculation) : 1 - $postReactionShare;
+            $superfatWeight = $context['weight'] * $freeOilShare;
             $saponifiedWeight = max(0.0, $context['weight'] - $superfatWeight);
             $contributions = [];
 
             if ($saponifiedWeight > 0) {
-                $contributions = [
-                    ...$contributions,
-                    ...$this->acidAdjustedSoapContributions($this->saponifiedOilContributions(
-                        $context,
-                        $payload,
-                        $formulaWeight,
-                        $soapCalculation,
-                        $saponifiedWeight,
-                        $declarationRuleState,
-                    ), $soapCalculation),
-                ];
+                $soapContext = $isBaseOil ? $context : [...$context, 'weight' => $saponifiedWeight];
+                $contributions = $this->acidAdjustedSoapContributions($this->saponifiedOilContributions(
+                    $soapContext,
+                    $payload,
+                    $formulaWeight,
+                    $soapCalculation,
+                    $saponifiedWeight,
+                    $declarationRuleState,
+                    fullySaponified: ! $isBaseOil,
+                ), $soapCalculation);
             }
 
             if ($superfatWeight > 0) {
@@ -1512,31 +1553,6 @@ class InciGenerationService
             $declarationRuleState,
             (string) $declarationRuleState['market_code'],
         );
-        $postReactionShare = ($payload['manufacturing_mode'] ?? 'saponify_in_formula') === 'saponify_in_formula'
-            ? $this->postReactionSaponifiedShare($context, $soapCalculation)
-            : 0.0;
-
-        if ($postReactionShare > 0) {
-            // Label convention: oils added to the soap keep their oil INCI even
-            // when the alkali saponifies part of them. Their mass still includes
-            // the bound alkali, minus the glycerine listed separately, so the
-            // list stays in mass balance.
-            $saponifiedWeight = $context['weight'] * $postReactionShare;
-            $soapSaltWeights = $this->soapSaltWeights(
-                [...$context, 'weight' => $saponifiedWeight],
-                $payload,
-                $soapCalculation,
-                $saponifiedWeight,
-                fullySaponified: true,
-            );
-
-            return [[
-                'label' => $labelState['label'],
-                'weight' => $soapSaltWeights['total'] + ($context['weight'] - $saponifiedWeight),
-                'kind' => $labelState['kind'],
-                'warning' => $labelState['warning'],
-            ]];
-        }
 
         return [[
             'label' => $labelState['label'],
@@ -1547,13 +1563,9 @@ class InciGenerationService
     }
 
     /**
-     * A negative superfat leaves lye for the oils added after the reaction,
-     * so every saponifiable oil, main or added, keeps the same free share.
-     * With a non-negative superfat those oils stay as added.
-     *
      * @param  array<string, mixed>|null  $soapCalculation
      */
-    private function sharesLyeWithPostReactionOils(?array $soapCalculation): bool
+    private function hasSaponifiedAdditions(?array $soapCalculation): bool
     {
         return is_array($soapCalculation)
             && (float) data_get($soapCalculation, 'lye.post_reaction_saponified_fraction', 0) > 0;
@@ -1637,6 +1649,7 @@ class InciGenerationService
         ?array $soapCalculation,
         float $saponifiedWeight,
         array $declarationRuleState,
+        bool $fullySaponified = false,
     ): array {
         $ingredient = $context['ingredient'];
         $soapSaltWeights = $this->soapSaltWeights(
@@ -1644,6 +1657,7 @@ class InciGenerationService
             $payload,
             $soapCalculation,
             $saponifiedWeight,
+            $fullySaponified,
         );
 
         if ($ingredient instanceof Ingredient && ($payload['lye_type'] ?? 'naoh') === 'dual') {
@@ -1674,6 +1688,7 @@ class InciGenerationService
             $formulaWeight,
             $declarationRuleState,
             (string) $declarationRuleState['market_code'],
+            saponified: true,
         );
 
         return [[
@@ -1728,7 +1743,7 @@ class InciGenerationService
             [
                 'superfat' => match (true) {
                     $fullySaponified => 0,
-                    $this->sharesLyeWithPostReactionOils($soapCalculation) => 100 * (1 - (float) data_get($soapCalculation, 'lye.saponified_fraction', 1)),
+                    $this->hasSaponifiedAdditions($soapCalculation) => 100 * (1 - (float) data_get($soapCalculation, 'lye.saponified_fraction', 1)),
                     default => data_get($soapCalculation, 'lye.superfat_percentage', $payload['superfat'] ?? 5),
                 },
                 'mass_precision' => SoapSap::calculationMassPrecision((string) ($payload['oil_unit'] ?? 'g')),
@@ -1926,6 +1941,7 @@ class InciGenerationService
         float $formulaWeight,
         array $declarationRuleState,
         string $marketCode,
+        bool $saponified = false,
     ): array {
         $ingredient = $context['ingredient'];
         $ingredientName = $context['ingredient_name'] !== '' ? $context['ingredient_name'] : 'Unnamed ingredient';
@@ -1938,10 +1954,7 @@ class InciGenerationService
             ];
         }
 
-        if (
-            $context['phase_key'] === 'saponified_oils'
-            && ($payload['manufacturing_mode'] ?? 'saponify_in_formula') === 'saponify_in_formula'
-        ) {
+        if ($saponified) {
             $soapLabel = $this->soapLabel($ingredient, (string) ($payload['lye_type'] ?? 'naoh'));
 
             if ($soapLabel !== null) {
@@ -2488,7 +2501,7 @@ class InciGenerationService
      */
     private function superfatRatio(array $payload, ?array $soapCalculation): float
     {
-        if ($this->sharesLyeWithPostReactionOils($soapCalculation)) {
+        if ($this->hasSaponifiedAdditions($soapCalculation)) {
             return max(0.0, min(0.99999, 1 - (float) data_get($soapCalculation, 'lye.saponified_fraction', 1)));
         }
 
@@ -2648,6 +2661,22 @@ class InciGenerationService
     private function normalizeLabel(string $value): string
     {
         return Str::upper(preg_replace('/\s+/', ' ', trim($value)) ?? trim($value));
+    }
+
+    private function englishFirstUsBotanicalLabel(string $label, ?Ingredient $ingredient): ?string
+    {
+        if ($ingredient === null || ! in_array($ingredient->category, [
+            IngredientCategory::Lipids,
+            IngredientCategory::Waxes,
+            IngredientCategory::BotanicalsExtracts,
+            IngredientCategory::AromaticMaterials,
+        ], true) || preg_match('/^([\p{L}-]+(?: [\p{L}-]+){1,2}) \(([^()]+)\) ([^()]+)$/u', $label, $name) !== 1) {
+            return null;
+        }
+
+        $canonical = InciName::normalize(preg_replace('/\s*\([^()]+\)/u', '', (string) $ingredient->inci_name));
+
+        return $canonical === $name[1].' '.$name[3] ? $name[2].' ('.$name[1].') '.$name[3] : null;
     }
 
     private function isParfumLabel(string $value): bool

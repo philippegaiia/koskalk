@@ -51696,6 +51696,54 @@
     },
     {
       "group": "workbench",
+      "key": "output.lists.us_as_added",
+      "text": {
+        "de": "Deklaration der eingesetzten Inhaltsstoffe",
+        "es": "Declaración de ingredientes incorporados",
+        "fr": "Déclaration des ingrédients incorporés",
+        "it": "Dichiarazione degli ingredienti incorporati",
+        "nl": "Verklaring van toegevoegde ingrediënten",
+        "pt_BR": "Declaração dos ingredientes incorporados"
+      }
+    },
+    {
+      "group": "workbench",
+      "key": "output.lists.us_as_added_help",
+      "text": {
+        "de": "Listet die Inhaltsstoffe vor der Reaktion auf und schlüsselt vorbereitete Mischungen nach ihren erfassten Bestandteilen auf.",
+        "es": "Enumera los ingredientes antes de la reacción y desglosa las mezclas preparadas en sus componentes registrados.",
+        "fr": "Liste les ingrédients avant réaction et détaille les composants enregistrés des mélanges préparés.",
+        "it": "Elenca gli ingredienti prima della reazione e suddivide le miscele preparate nei componenti registrati.",
+        "nl": "Toont de ingrediënten vóór de reactie en splitst bereide mengsels op in de vastgelegde bestanddelen.",
+        "pt_BR": "Lista os ingredientes antes da reação e detalha os componentes registrados das misturas preparadas."
+      }
+    },
+    {
+      "group": "workbench",
+      "key": "output.lists.us_blend_review",
+      "text": {
+        "de": "Prüfen Sie die erfassten Inhaltsstoffe und Mengen für :materials. Prüfen Sie bei einem Ölauszug, was nach dem Abseihen im Öl verbleibt.",
+        "es": "Revise los ingredientes y las cantidades registrados para :materials. Si se trata de una infusión, compruebe qué queda en el aceite después de colarlo.",
+        "fr": "Vérifiez les ingrédients et les quantités enregistrés pour :materials. Pour un macérat, vérifiez ce qui reste dans l’huile après filtration.",
+        "it": "Verifica gli ingredienti e le quantità registrati per :materials. Per un oleolito, verifica cosa rimane nell’olio dopo la filtrazione.",
+        "nl": "Controleer de vastgelegde ingrediënten en hoeveelheden voor :materials. Controleer bij een olie-infusie wat er na het zeven in de olie achterblijft.",
+        "pt_BR": "Revise os ingredientes e as quantidades registrados para :materials. No caso de uma infusão, verifique o que permanece no óleo após a filtragem."
+      }
+    },
+    {
+      "group": "workbench",
+      "key": "output.lists.us_draft",
+      "text": {
+        "de": "Entwurf der US-Inhaltsstoffdeklaration",
+        "es": "Borrador de la declaración de ingredientes para EE. UU.",
+        "fr": "Projet de déclaration des ingrédients pour les États-Unis",
+        "it": "Bozza della dichiarazione degli ingredienti per gli Stati Uniti",
+        "nl": "Concept voor de Amerikaanse ingrediëntendeclaratie",
+        "pt_BR": "Rascunho da declaração de ingredientes para os EUA"
+      }
+    },
+    {
+      "group": "workbench",
       "key": "output.lists.use_generated",
       "text": {
         "de": "Use generated",

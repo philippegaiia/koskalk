@@ -30,7 +30,7 @@
  ? 'border-[var(--color-active)] bg-[var(--color-active-soft)] text-[var(--color-active-strong)]'
  : 'border-[var(--color-line)] bg-[var(--color-panel)] text-[var(--color-ink-soft)] hover:bg-[var(--color-panel-strong)]'"
  class="rounded-full border px-4 py-2.5 text-xs font-medium transition"
- x-text="variant.key === 'incorporated_ingredients' ? t('output.lists.as_added') : t('output.lists.saponified')"
+ x-text="ingredientListVariantLabel(variant.key)"
  ></button>
  </template>
  </div>
@@ -60,17 +60,18 @@
  <section class="sk-inset flex flex-1 flex-col px-5 py-4" aria-labelledby="generated-inci-list-heading">
  <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
  <div class="min-w-0 sm:max-w-64">
- <h3 id="generated-inci-list-heading" class="text-base font-semibold text-[var(--color-ink-strong)]">{{ __('workbench.output.lists.inci') }}</h3>
+ <h3 id="generated-inci-list-heading" class="text-base font-semibold text-[var(--color-ink-strong)]" x-text="ingredientDeclarationHeading">{{ __('workbench.output.lists.inci') }}</h3>
+ <p x-cloak x-show="usesUsIngredientDeclaration && formulaName" class="mt-1 break-words text-sm font-medium text-[var(--color-ink-strong)]" x-text="formulaName"></p>
  <p class="mt-1 text-xs leading-5 text-[var(--color-ink-soft)]" x-text="ingredientListVariantHelperText"></p>
  </div>
  <div class="flex shrink-0 flex-nowrap items-center gap-2">
  <template x-if="curedSoapOutputListText">
- <button type="button" @click="copyIngredientList(curedSoapOutputListText, 'generated-inci')" class="sk-btn sk-btn-outline">
+ <button type="button" @click="copyIngredientList(curedSoapOutputListText, 'generated-inci')" class="sk-btn sk-btn-outline" :disabled="ingredientDeclarationMarketPending">
  {{ __('workbench.output.lists.copy') }}
  </button>
  </template>
  <template x-if="curedSoapOutputListText">
- <button type="button" @click="useGeneratedIngredientListAsFinal()" class="sk-btn sk-btn-outline">
+ <button type="button" @click="useGeneratedIngredientListAsFinal()" class="sk-btn sk-btn-outline" :disabled="ingredientDeclarationMarketPending">
  {{ __('workbench.output.lists.use_generated') }}
  </button>
  </template>
@@ -79,6 +80,19 @@
  </template>
  </div>
  </div>
+
+ <template x-if="usesUsIngredientDeclaration && (preparedMaterialNames.length || labelingWarnings.length)">
+ <div role="status" class="mt-3 space-y-2 rounded-lg bg-[var(--color-warning-soft)] px-3 py-2 text-sm text-[var(--color-warning-strong)]">
+ <template x-if="preparedMaterialNames.length">
+ <p x-text="t('output.lists.us_blend_review', { materials: preparedMaterialNames.join(', ') })"></p>
+ </template>
+ <ul x-show="labelingWarnings.length" class="list-disc space-y-1 pl-5">
+ <template x-for="warning in labelingWarnings" :key="warning">
+ <li x-text="warning"></li>
+ </template>
+ </ul>
+ </div>
+ </template>
 
  <div class="mt-4 flex-1 rounded-lg bg-[var(--color-field)] px-4 py-4">
  <template x-if="curedSoapOutputListText">
@@ -194,7 +208,7 @@
  </div>
  </div>
 
- <template x-if="labelingWarnings.length > 0">
+ <template x-if="!usesUsIngredientDeclaration && labelingWarnings.length > 0">
  <div data-labeling-review class="mt-4 rounded-lg border border-[var(--color-line)] bg-[var(--color-panel)] px-4 py-3" role="alert">
  <p class="text-sm font-medium text-[var(--color-ink-strong)]">{{ __('workbench.qualities.review_title') }}</p>
  <ul class="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-6 text-[var(--color-ink-soft)]">

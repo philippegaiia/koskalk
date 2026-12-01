@@ -9,6 +9,7 @@ use App\Models\Ingredient;
 use App\Models\IngredientAllergenEntry;
 use App\Models\IngredientComponent;
 use App\Models\IngredientFattyAcid;
+use App\Models\IngredientMarketLabel;
 use App\Models\IngredientSapProfile;
 use App\Models\ProductFamily;
 use App\Models\RegulatoryRegime;
@@ -354,7 +355,67 @@ it('keeps cured composition balanced across mass units for shea soap with an oil
     'pounds' => ['lb', 2.204622622, 0.0, 4.44845],
     'two percent reduction and six percent addition' => ['kg', 1.0, 2.0, 5.94516],
     'positive lye reduction' => ['kg', 1.0, 5.0, 8.2035],
-    'additives consume excess alkali' => ['kg', 1.0, -3.0, 2.0423874],
+    'additives consume excess alkali' => ['kg', 1.0, -3.0, 2.1233325],
+]);
+
+it('shows reacted apricot oil as soap and the rest as free oil in cured composition', function (float $superfat, float $addedWeight, float $expectedFreeOil): void {
+    ProductFamily::factory()->create(['slug' => 'soap', 'name' => 'Soap']);
+    $olive = makeSoapOilIngredient([], 0.190);
+    $coconut = makeSoapOilIngredient([
+        'display_name' => 'Coconut Oil',
+        'inci_name' => 'COCOS NUCIFERA OIL',
+        'soap_inci_naoh_name' => 'SODIUM COCOATE',
+    ], 0.257);
+    $apricot = makeSoapOilIngredient([
+        'display_name' => 'Apricot Oil',
+        'inci_name' => 'PRUNUS ARMENIACA KERNEL OIL',
+        'soap_inci_naoh_name' => 'SODIUM APRICOT KERNELATE',
+    ], 0.195);
+    $payload = soapDraftPayloadWithFragrance($olive, $apricot);
+    $payload['superfat'] = $superfat;
+    $payload['phase_items']['fragrance'] = [];
+    $payload['phase_items']['saponified_oils'] = [
+        ['ingredient_id' => $olive->id, 'percentage' => 70, 'weight' => 700],
+        ['ingredient_id' => $coconut->id, 'percentage' => 30, 'weight' => 300],
+    ];
+    $payload['phase_items']['additives'] = [['ingredient_id' => $apricot->id, 'percentage' => $addedWeight / 10, 'weight' => $addedWeight]];
+    $component = app(RecipeWorkbench::class);
+    $component->mount();
+    $service = app(RecipeWorkbenchService::class);
+
+    $result = $component->previewCalculation($payload, $service);
+    $withoutAdditives = $component->previewCalculation([
+        ...$payload,
+        'phase_items' => [...$payload['phase_items'], 'additives' => []],
+    ], $service);
+    $variants = collect($result['labeling']['list_variants'])->keyBy('key');
+    $cured = collect($variants['saponified_with_superfat']['ingredient_rows'])->keyBy('label');
+    $asAdded = collect($variants['incorporated_ingredients']['ingredient_rows'])->keyBy('label');
+    $apricotOil = 'PRUNUS ARMENIACA KERNEL OIL';
+    $apricotSoap = 'SODIUM APRICOT KERNELATE';
+
+    expect($result['ok'])->toBeTrue()
+        ->and($result['calculation']['lye']['selected']['naoh_weight'])->toBe($withoutAdditives['calculation']['lye']['selected']['naoh_weight'])
+        ->and($cured[$apricotOil]['weight'])->toEqualWithDelta($expectedFreeOil, 0.0001)
+        ->and($asAdded[$apricotOil]['weight'])->toEqualWithDelta($addedWeight, 0.0001)
+        ->and($asAdded)->not->toHaveKey($apricotSoap);
+
+    $workbench = curedSoapCompositionInWorkbench($result['labeling']);
+    expect($workbench['total_percent'])->toEqualWithDelta(100, 0.0005);
+
+    if ($superfat < 0) {
+        expect($cured[$apricotSoap]['kind'])->toBe('saponified_oil')
+            ->and($cured[$apricotOil]['kind'])->toBe('theoretical_superfat')
+            ->and($cured)->not->toHaveKey('OLEA EUROPAEA FRUIT OIL')
+            ->and($cured)->not->toHaveKey('COCOS NUCIFERA OIL')
+            ->and(mb_strtoupper($workbench['list_text']))->toContain($apricotSoap);
+    } else {
+        expect($cured)->not->toHaveKey($apricotSoap)
+            ->and($cured[$apricotOil]['kind'])->toBe('ingredient');
+    }
+})->with([
+    'positive superfat with 2 percent apricot oil' => [5.0, 20.0, 20.0],
+    'negative superfat with 10 percent apricot oil' => [-5.0, 100.0, 46.128205],
 ]);
 
 it('estimates finished superfat from enabled soap chemistry rather than ingredient category', function (IngredientCategory $category, ?IngredientSubcategory $subcategory, bool $trusted): void {
@@ -1216,7 +1277,11 @@ it('shows excess lye in the cured composition and names it in the generated list
     } else {
         expect($excessNaoh)->toBe(0.0)
             ->and($result['calculation']['lye']['uncounted_post_reaction_oils'])->toBe([])
-            ->and($lyeRow)->toBeNull();
+            ->and($lyeRow)->toBeNull()
+            ->and($serverRows->firstWhere('label', 'SODIUM SUNFLOWERSEEDATE')['kind'] ?? null)->toBe('saponified_oil')
+            ->and($serverRows->firstWhere('label', 'HELIANTHUS ANNUUS SEED OIL')['weight'])->toEqualWithDelta(40.78534, 0.0001)
+            ->and($serverRows->firstWhere('label', 'HELIANTHUS ANNUUS SEED OIL')['kind'])->toBe('theoretical_superfat')
+            ->and($serverRows->firstWhere('label', 'CURCUMA LONGA ROOT POWDER')['kind'])->toBe('ingredient');
     }
 
     $workbench = curedSoapCompositionInWorkbench($result['labeling']);
@@ -1240,6 +1305,49 @@ it('shows excess lye in the cured composition and names it in the generated list
     'unverified oil in an added blend leaves free lye' => [false, true],
     'verified oil in an added blend takes up the excess' => [true, false],
 ]);
+
+it('generates a US declaration for a prepared macerate with reviewed component names', function (): void {
+    $payload = soapDraftWithAddedMacerateAtNegativeSuperfat(carrierIsVerified: true);
+    $macerateId = $payload['phase_items']['additives'][0]['ingredient_id'];
+    $components = IngredientComponent::query()->where('ingredient_id', $macerateId)->pluck('component_ingredient_id');
+    $ingredients = Ingredient::query()->whereKey($components)->get()->keyBy('display_name');
+    RegulatoryRegime::factory()->create(['code' => 'us_mocra_preview', 'market_code' => 'us', 'status' => 'preview']);
+    foreach ([
+        'Sunflower Oil High Oleic' => 'Helianthus annuus (Sunflower) Seed Oil',
+        'Turmeric Powder' => 'Turmeric (Curcuma longa) Root Powder',
+    ] as $ingredient => $declaration) {
+        IngredientMarketLabel::factory()->create([
+            'ingredient_id' => $ingredients[$ingredient]->id,
+            'market_code' => 'us',
+            'declaration_name' => $declaration,
+        ]);
+    }
+
+    $component = app(RecipeWorkbench::class);
+    $component->mount();
+    $service = app(RecipeWorkbenchService::class);
+    $labeling = $component->previewCalculation([...$payload, 'regulatory_regime' => 'us_mocra_preview'], $service)['labeling'];
+    $variants = collect($labeling['list_variants'])->keyBy('key');
+    $asAdded = $variants['incorporated_ingredients'];
+    $cured = $variants['saponified_with_superfat'];
+
+    expect($labeling['market_check']['market_code'])->toBe('us')
+        ->and($labeling['prepared_material_names'])->toBe(['Turmeric infused in sunflower oil'])
+        ->and($asAdded['final_labels'])->toContain('WATER (AQUA)', 'SUNFLOWER (HELIANTHUS ANNUUS) SEED OIL', 'TURMERIC (CURCUMA LONGA) ROOT POWDER')
+        ->and($asAdded['final_labels'])->not->toContain('TURMERIC INFUSED IN SUNFLOWER OIL')
+        ->and(collect($cured['ingredient_rows'])->pluck('label')->all())->toContain('AQUA', 'SODIUM SUNFLOWERSEEDATE', 'HELIANTHUS ANNUUS (SUNFLOWER) SEED OIL')
+        ->and($cured['final_labels'])->toContain('WATER (AQUA)', 'SUNFLOWER (HELIANTHUS ANNUUS) SEED OIL');
+
+    $workbench = curedSoapCompositionInWorkbench($labeling);
+    expect($workbench['list_text'])->toContain('Water (Aqua)')
+        ->and($workbench['declaration_heading'])->toBe('output.lists.us_draft')
+        ->and($workbench['as_added_label'])->toBe('output.lists.us_as_added')
+        ->and($workbench['materials_to_review'])->toBe(['Turmeric infused in sunflower oil']);
+
+    $unchecked = $component->previewCalculation([...$payload, 'regulatory_regime' => 'none'], $service)['labeling'];
+    expect($unchecked['final_labels'])->toContain('AQUA')->not->toContain('WATER (AQUA)');
+    expect(curedSoapCompositionInWorkbench($unchecked)['as_added_label'])->toBe('output.lists.as_added');
+});
 
 it('flags the free alkali when it merges into an additive declared under the same INCI', function (): void {
     $payload = soapDraftWithAddedMacerateAtNegativeSuperfat(carrierIsVerified: false);
@@ -1337,7 +1445,7 @@ function soapDraftWithAddedMacerateAtNegativeSuperfat(bool $carrierIsVerified): 
  * payload, so the test covers what the table and generated list show.
  *
  * @param  array<string, mixed>  $labeling
- * @return array{total_percent: float|int, list_text: string, excess_lye_rows: list<array{label: string, in_weight_order: bool}>, excess_lye_percent: float|int, excess_lye_percent_label: string}
+ * @return array{total_percent: float|int, list_text: string, declaration_heading: string, as_added_label: string, materials_to_review: list<string>, excess_lye_rows: list<array{label: string, in_weight_order: bool}>, excess_lye_percent: float|int, excess_lye_percent_label: string}
  */
 function curedSoapCompositionInWorkbench(array $labeling): array
 {
@@ -1364,6 +1472,9 @@ const rows = view.curedSoapIngredientRows;
 process.stdout.write(JSON.stringify({
     total_percent: view.curedSoapIngredientTotalPercent,
     list_text: view.curedSoapOutputListText,
+    declaration_heading: view.ingredientDeclarationHeading,
+    as_added_label: view.ingredientListVariantLabel('incorporated_ingredients'),
+    materials_to_review: view.preparedMaterialNames,
     excess_lye_rows: rows
         .map((row, index) => ({ row, index }))
         .filter(({ row }) => view.isExcessLyeRow(row))

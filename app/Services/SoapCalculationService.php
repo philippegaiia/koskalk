@@ -339,10 +339,9 @@ class SoapCalculationService
      * Soapmaker convention: with a non-negative superfat the lye is consumed
      * by the saponified oils, so oils added after the reaction stay as added
      * and the historical calculation is kept (glycerine_weight null). Only a
-     * negative superfat leaves lye to react with those oils; it is then shared
-     * by every saponifiable oil in the same proportion, so each keeps the same
-     * free share (the effective superfat), and only lye beyond what all oils
-     * can absorb stays free.
+     * negative superfat leaves lye for the added oils. The base oils react
+     * first, then the additions share the leftover alkali in proportion to
+     * their SAP demand. Alkali beyond their demand stays free.
      *
      * @return array{fraction: float, post_reaction_fraction: float, glycerine_weight: float|null, free_naoh_weight: float, free_koh_weight: float}
      */
@@ -365,19 +364,20 @@ class SoapCalculationService
             ];
         }
 
-        $totalKohTheoretical = $kohTheoretical + max(0.0, $postReactionKohTheoretical);
-        $fraction = $totalKohTheoretical > 0
-            ? min(1.0, (1 - ($superfat / 100)) * $kohTheoretical / $totalKohTheoretical)
+        $postReactionKohAvailable = max(0.0, $kohAdjusted - $kohTheoretical);
+        $postReactionKohReacted = min($postReactionKohAvailable, $postReactionKohTheoretical);
+        $postReactionFraction = $postReactionKohTheoretical > 0
+            ? $postReactionKohReacted / $postReactionKohTheoretical
             : 0.0;
 
         $kohRatio = $this->kohRatio($lyeType, $dualLyeKohPercentage);
-        $reactingKohEquivalent = $totalKohTheoretical * $fraction;
+        $reactingKohEquivalent = $kohTheoretical + $postReactionKohReacted;
         $reactingNaoh = $reactingKohEquivalent * SoapSap::NAOH_FROM_KOH_RATIO * (1 - $kohRatio);
         $reactingKoh = $reactingKohEquivalent * $kohRatio;
 
         return [
-            'fraction' => $fraction,
-            'post_reaction_fraction' => $postReactionKohTheoretical > 0 ? $fraction : 0.0,
+            'fraction' => $kohTheoretical > 0 ? 1.0 : 0.0,
+            'post_reaction_fraction' => $postReactionFraction,
             'glycerine_weight' => ($reactingNaoh * self::GLYCERINE_FROM_NAOH_RATIO) + ($reactingKoh * self::GLYCERINE_FROM_KOH_RATIO),
             'free_naoh_weight' => max(0.0, ($naohAdjusted * (1 - $kohRatio)) - $reactingNaoh),
             'free_koh_weight' => max(0.0, ($kohAdjusted * $kohRatio) - $reactingKoh),

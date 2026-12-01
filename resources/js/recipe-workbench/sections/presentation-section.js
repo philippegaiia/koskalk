@@ -665,10 +665,7 @@ export function createPresentationSection() {
             const curedBasisWeight = this.curedSoapOutputBasisWeight;
             const residualWaterWeight = this.curedSoapResidualWaterWeight;
             const variant = this.defaultIngredientListVariant ?? this.activeIngredientListVariant;
-            const ingredientRows = variant
-                ?.ingredient_rows
-                ?.filter((row) => row?.kind !== 'lye')
-                ?? [];
+            const ingredientRows = variant?.ingredient_rows ?? [];
 
             if (this.isLiquidSoapFormula) {
                 return this.liquidSoapOutputRows(ingredientRows, curedBasisWeight);
@@ -691,20 +688,66 @@ export function createPresentationSection() {
                 })
                 .filter((row) => row.adjusted_weight > 0);
 
-            return rows
+            return this.sortCuredSoapRows(rows
                 .map((row) => ({
                     ...row,
                     percent_of_cured_basis: curedBasisWeight > 0
                         ? (row.adjusted_weight / curedBasisWeight) * 100
                         : 0,
-                }))
-                .sort((left, right) => {
-                    if (left.adjusted_weight === right.adjusted_weight) {
-                        return left.label.localeCompare(right.label);
-                    }
+                })));
+        },
 
-                    return right.adjusted_weight - left.adjusted_weight;
-                });
+        /** Label order: highest weight first, as the generated ingredient lists order them. */
+        sortCuredSoapRows(rows) {
+            return rows.sort((left, right) => {
+                if (left.adjusted_weight === right.adjusted_weight) {
+                    return left.label.localeCompare(right.label);
+                }
+
+                return right.adjusted_weight - left.adjusted_weight;
+            });
+        },
+
+        /**
+         * Unreacted NaOH/KOH left by a negative superfat or uncounted oils. It
+         * is part of the soap, so the composition and every generated list
+         * name it; the workbench flags it as a fault to correct. The server
+         * sends the calculated free alkali on each row, because it can merge
+         * into a row an additive already declares under the same INCI.
+         */
+        isExcessLyeRow(row) {
+            return this.excessLyeWeight(row) > 0;
+        },
+
+        excessLyeWeight(row) {
+            if (row && Object.hasOwn(row, 'excess_lye_weight')) {
+                return this.number(row.excess_lye_weight);
+            }
+
+            return row?.kind === 'lye' ? this.number(row.weight) : 0;
+        },
+
+        get curedSoapExcessLyeRows() {
+            return this.isCosmeticFormula ? [] : this.curedSoapIngredientRows.filter((row) => this.isExcessLyeRow(row));
+        },
+
+        /** Only the free alkali counts, not an additive sharing its row. */
+        get curedSoapExcessLyePercent() {
+            return this.curedSoapExcessLyeRows.reduce((sum, row) => {
+                const rowWeight = this.number(row.adjusted_weight);
+                const excessShare = rowWeight > 0 ? Math.min(1, this.excessLyeWeight(row) / rowWeight) : 0;
+
+                return sum + (this.number(row.percent_of_cured_basis) * excessShare);
+            }, 0);
+        },
+
+        /** A trace of free alkali still reads as present, never as 0.00%. */
+        get curedSoapExcessLyePercentLabel() {
+            const percentage = this.curedSoapExcessLyePercent;
+
+            return percentage > 0 && percentage < 0.01
+                ? `<${this.format(0.01, 2)}`
+                : this.format(percentage, 2);
         },
 
         /**
@@ -713,16 +756,13 @@ export function createPresentationSection() {
          * water.
          */
         liquidSoapOutputRows(ingredientRows, basisWeight) {
-            return ingredientRows
+            return this.sortCuredSoapRows(ingredientRows
                 .map((row) => ({ ...row, adjusted_weight: this.number(row.weight) }))
                 .filter((row) => row.adjusted_weight > 0)
                 .map((row) => ({
                     ...row,
                     percent_of_cured_basis: basisWeight > 0 ? (row.adjusted_weight / basisWeight) * 100 : 0,
-                }))
-                .sort((left, right) => (left.adjusted_weight === right.adjusted_weight
-                    ? left.label.localeCompare(right.label)
-                    : right.adjusted_weight - left.adjusted_weight));
+                })));
         },
 
         lyeLiquidProvenanceWeight(row) {
@@ -816,6 +856,10 @@ export function createPresentationSection() {
 
             if (row?.kind === 'derived') {
                 return 'Reaction by-product';
+            }
+
+            if (this.isExcessLyeRow(row)) {
+                return this.t('output.soap.excess_lye_role');
             }
 
             return 'Ingredient';

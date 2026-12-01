@@ -122,7 +122,12 @@
                 :class="{ 'bg-[var(--color-field-muted)]': activeIndex === index || sameId(selectedId, option.id) }"
             >
                 <span class="min-w-0">
-                    <span class="block {{ $wrapLabels ? 'whitespace-normal break-words' : 'truncate' }} font-medium text-[var(--color-ink-strong)]" x-text="option.label"></span>
+                    <span class="flex min-w-0 items-center gap-2">
+                        <span class="block min-w-0 {{ $wrapLabels ? 'whitespace-normal break-words' : 'truncate' }} font-medium text-[var(--color-ink-strong)]" x-text="option.label"></span>
+                        <template x-if="option.badge">
+                            <span class="shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium" :class="option.badgeTone === 'unavailable' ? 'border-[var(--color-warning-soft)] bg-[var(--color-warning-soft)] text-[var(--color-warning-strong)]' : 'border-[var(--color-success-soft)] bg-[var(--color-success-soft)] text-[var(--color-success-strong)]'" x-text="option.badge"></span>
+                        </template>
+                    </span>
                     <span x-show="option.description" class="mt-0.5 block {{ $wrapLabels ? 'whitespace-normal break-words' : 'truncate' }} text-xs text-[var(--color-ink-soft)]" x-text="option.description"></span>
                 </span>
                 @unless ($wrapLabels)

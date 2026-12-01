@@ -116,3 +116,26 @@ it('replaces source water with the formula residual water percentage', function 
     expect($output['residual_water_percentage'])->toBe(10.0)
         ->and($rows['AQUA'])->toMatchArray(['percentage' => 10.0, 'weight' => 100.0]);
 });
+
+it('labels unreacted alkali as excess lye and keeps it in the calculated output', function () {
+    $output = app(SoapCuredOutputBuilder::class)->build(
+        labeling: [
+            'default_variant_key' => 'saponified_with_superfat',
+            'list_variants' => [[
+                'key' => 'saponified_with_superfat',
+                'ingredient_rows' => [
+                    ['label' => 'SODIUM OLIVATE', 'weight' => 900, 'kind' => 'saponified_oil', 'source_ingredients' => ['Olive oil']],
+                    ['label' => 'SODIUM HYDROXIDE', 'weight' => 6.5, 'kind' => 'lye', 'source_ingredients' => ['Excess lye']],
+                ],
+                'final_label_text' => 'SODIUM OLIVATE, SODIUM HYDROXIDE',
+            ]],
+        ],
+        curedWeight: 906.5,
+    );
+
+    $rows = collect($output['rows'])->keyBy('name');
+
+    expect($rows['SODIUM HYDROXIDE'])->toMatchArray(['role' => 'excess_lye', 'weight' => 6.5])
+        ->and($rows['SODIUM OLIVATE']['role'])->toBe('saponified_oil')
+        ->and($output['inci'])->toBe('SODIUM OLIVATE, SODIUM HYDROXIDE');
+});

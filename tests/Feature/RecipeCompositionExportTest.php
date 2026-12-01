@@ -306,6 +306,31 @@ it('preserves dual-lye quantities, available canonical identity, and a visible K
         ->and($compositionAtFullPurity['warnings'])->not->toContain('composition_koh_purity_remainder_unrepresented');
 });
 
+it('warns in the composition export when the calculated soap output contains excess lye', function (): void {
+    $snapshot = [
+        'draft' => ['oilUnit' => 'g', 'oilWeight' => 1000, 'phaseItems' => []],
+        'calculation' => ['lye' => ['selected' => ['naoh_weight' => 140], 'water' => ['weight' => 0]]],
+        'labeling' => ['list_variants' => [['key' => 'incorporated_ingredients', 'ingredient_rows' => []]]],
+    ];
+    $soapOutput = fn (array $rows): array => ['basis_weight' => 1000, 'residual_water_percentage' => 11, 'rows' => $rows, 'inci' => ''];
+    $document = ['family' => 'soap', 'unit' => 'g', 'basis_weight' => 1000, 'percentage_basis' => 'oils', 'soap_output' => $soapOutput([
+        ['name' => 'SODIUM OLIVATE', 'role' => 'saponified_oil', 'percentage' => 99.35, 'weight' => 993.5, 'sources' => ['Olive oil']],
+        ['name' => 'SODIUM HYDROXIDE', 'role' => 'excess_lye', 'percentage' => 0.65, 'weight' => 6.5, 'sources' => ['Excess lye']],
+    ])];
+
+    $composition = app(RecipeCompositionExportDataBuilder::class)->build($snapshot, $document);
+
+    expect($composition['warnings'])->toContain('composition_excess_lye')
+        ->and(__('formula_documents.composition.warnings.composition_excess_lye'))->not->toBe('formula_documents.composition.warnings.composition_excess_lye')
+        ->and(__('formula_documents.composition.roles.excess_lye'))->toBe('Excess lye');
+
+    $document['soap_output'] = $soapOutput([
+        ['name' => 'SODIUM OLIVATE', 'role' => 'saponified_oil', 'percentage' => 100, 'weight' => 1000, 'sources' => ['Olive oil']],
+    ]);
+
+    expect(app(RecipeCompositionExportDataBuilder::class)->build($snapshot, $document)['warnings'])->not->toContain('composition_excess_lye');
+});
+
 it('keeps cosmetic authored totals and percentages incomplete without a duplicate INCI breakdown', function (): void {
     $snapshot = [
         'draft' => [

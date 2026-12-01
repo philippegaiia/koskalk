@@ -105,6 +105,7 @@ return [
             'aromatic_blend' => 'Fragrance blend',
             'dilution_liquid' => 'Dilution liquid',
             'dilution_substitution' => 'Dilution-liquid substitution',
+            'excess_lye' => 'Excess lye',
             'fragrance' => 'Fragrance',
             'ingredient' => 'Ingredient',
             'oil' => 'Oil',
@@ -127,6 +128,7 @@ return [
             'water' => 'Water',
         ],
         'warnings' => [
+            'composition_excess_lye' => 'The calculated output contains unreacted alkali (Excess lye), and the generated ingredient list names it. The soap will be caustic: correct the formula before making it.',
             'composition_derived_identity_unavailable' => 'A derived raw material identity is unavailable; its known calculated quantity is shown without inventing ingredient details.',
             'composition_koh_purity_remainder_unrepresented' => 'The KOH purity remainder is not represented in the calculated composition.',
             'composition_recorded_inci_missing' => 'Recorded INCI is missing for one or more raw materials; no ingredient-name fallback was used.',

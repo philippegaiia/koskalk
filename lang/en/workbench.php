@@ -543,6 +543,8 @@ return [
             'liquid_composition_help' => 'Ingredient rows as they sit in the finished batch, each with the formula ingredients it comes from.',
             'liquid_label_basis_help' => 'Label percentages use the finished batch: paste, dilution water, neutralizer and additions. Allergens are shown separately but are already included in their source oils.',
             'liquid_total_basis' => 'Finished batch',
+            'excess_lye_role' => 'Excess lye',
+            'excess_lye_warning' => 'Excess lye: :percent% of this soap is unreacted alkali, so it will be caustic. The generated ingredient lists name it too. Correct the formula rather than the label: raise the superfat, or check for oils left out of the lye calculation.',
         ],
         'allergens' => [
             'title' => 'Declared allergens',

@@ -17,6 +17,7 @@ use App\Services\RecipeWorkbenchService;
 use App\Services\SoapCuredOutputBuilder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\Process\Process;
 
 uses(RefreshDatabase::class);
 
@@ -1193,6 +1194,195 @@ it('keeps a zero lye liquid placeholder from stealing the following replacement 
         ->and($curedOutput['inci'])->toContain('CAPRAE LAC')
         ->not->toContain('ROSA DAMASCENA FLOWER WATER');
 });
+
+it('shows excess lye in the cured composition and names it in the generated lists', function (bool $carrierIsVerified, bool $leavesExcessLye): void {
+    $payload = soapDraftWithAddedMacerateAtNegativeSuperfat($carrierIsVerified);
+    $component = app(RecipeWorkbench::class);
+    $component->mount();
+
+    $result = $component->previewCalculation($payload, app(RecipeWorkbenchService::class));
+
+    expect($result['ok'])->toBeTrue();
+    $excessNaoh = (float) $result['calculation']['lye']['excess']['naoh_weight'];
+    $serverRows = collect(collect($result['labeling']['list_variants'])->firstWhere('key', 'saponified_with_superfat')['ingredient_rows']);
+    $lyeRow = $serverRows->firstWhere('kind', 'lye');
+
+    if ($leavesExcessLye) {
+        expect($excessNaoh)->toBeGreaterThan(0)
+            ->and($result['calculation']['lye']['uncounted_post_reaction_oils'])->toBe(['Sunflower Oil High Oleic'])
+            ->and($lyeRow['label'])->toBe('SODIUM HYDROXIDE')
+            ->and($lyeRow['weight'])->toEqualWithDelta($excessNaoh, 0.0001)
+            ->and($lyeRow['source_ingredients'])->toBe(['Excess lye']);
+    } else {
+        expect($excessNaoh)->toBe(0.0)
+            ->and($result['calculation']['lye']['uncounted_post_reaction_oils'])->toBe([])
+            ->and($lyeRow)->toBeNull();
+    }
+
+    $workbench = curedSoapCompositionInWorkbench($result['labeling']);
+    $curedWeight = (float) $result['labeling']['basis']['cured_weight'];
+
+    $serverListText = mb_strtoupper(collect($result['labeling']['list_variants'])->firstWhere('key', 'saponified_with_superfat')['final_label_text']);
+
+    expect($workbench['total_percent'])->toEqualWithDelta(100, 0.0005)
+        ->and(mb_strtoupper($workbench['list_text']))->toContain('SODIUM OLIVATE')
+        ->and(str_contains(mb_strtoupper($workbench['list_text']), 'SODIUM HYDROXIDE'))->toBe($leavesExcessLye)
+        ->and(str_contains($serverListText, 'SODIUM HYDROXIDE'))->toBe($leavesExcessLye);
+
+    if ($leavesExcessLye) {
+        expect($workbench['excess_lye_rows'])->toBe([['label' => 'SODIUM HYDROXIDE', 'in_weight_order' => true]])
+            ->and($workbench['excess_lye_percent'])->toEqualWithDelta($excessNaoh / $curedWeight * 100, 0.0001);
+    } else {
+        expect($workbench['excess_lye_rows'])->toBe([])
+            ->and($workbench['excess_lye_percent'])->toBe(0);
+    }
+})->with([
+    'unverified oil in an added blend leaves free lye' => [false, true],
+    'verified oil in an added blend takes up the excess' => [true, false],
+]);
+
+it('flags the free alkali when it merges into an additive declared under the same INCI', function (): void {
+    $payload = soapDraftWithAddedMacerateAtNegativeSuperfat(carrierIsVerified: false);
+    $phAdjuster = Ingredient::factory()->create([
+        'category' => IngredientCategory::PhAdjustersBuffers,
+        'display_name' => 'Sodium hydroxide pH adjuster',
+        'inci_name' => 'SODIUM HYDROXIDE',
+    ]);
+    $payload['phase_items']['additives'][] = ['ingredient_id' => $phAdjuster->id, 'percentage' => 0.5, 'weight' => 5];
+    $component = app(RecipeWorkbench::class);
+    $component->mount();
+
+    $result = $component->previewCalculation($payload, app(RecipeWorkbenchService::class));
+
+    expect($result['ok'])->toBeTrue();
+    $excessNaoh = (float) $result['calculation']['lye']['excess']['naoh_weight'];
+    $labeling = $result['labeling'];
+    $hydroxideRow = collect(collect($labeling['list_variants'])->firstWhere('key', 'saponified_with_superfat')['ingredient_rows'])
+        ->firstWhere('label', 'SODIUM HYDROXIDE');
+
+    expect($excessNaoh)->toBeGreaterThan(0)
+        ->and($hydroxideRow['kind'])->not->toBe('lye')
+        ->and($hydroxideRow['source_ingredients'])->toBe(['Sodium hydroxide pH adjuster', 'Excess lye'])
+        ->and($hydroxideRow['weight'])->toEqualWithDelta($excessNaoh + 5, 0.0001)
+        ->and($hydroxideRow['excess_lye_weight'])->toEqualWithDelta($excessNaoh, 0.0001);
+
+    $curedWeight = (float) $labeling['basis']['cured_weight'];
+    $workbench = curedSoapCompositionInWorkbench($labeling);
+    $curedRows = collect(app(SoapCuredOutputBuilder::class)->build($labeling, $curedWeight)['rows'])->keyBy('name');
+
+    expect($workbench['excess_lye_rows'])->toBe([['label' => 'SODIUM HYDROXIDE', 'in_weight_order' => true]])
+        ->and($workbench['excess_lye_percent'])->toEqualWithDelta($excessNaoh / $curedWeight * 100, 0.0001)
+        ->and($curedRows['SODIUM HYDROXIDE']['role'])->toBe('excess_lye');
+});
+
+it('shows a trace of excess lye as below 0.01% rather than as zero', function (): void {
+    $labeling = [
+        'default_variant_key' => 'saponified_with_superfat',
+        'basis' => ['cured_weight' => 1000],
+        'list_variants' => [[
+            'key' => 'saponified_with_superfat',
+            'ingredient_rows' => [
+                ['label' => 'SODIUM OLIVATE', 'weight' => 999.96, 'lye_liquid_weight' => 0, 'excess_lye_weight' => 0, 'kind' => 'saponified_oil', 'source_ingredients' => ['Olive oil']],
+                ['label' => 'SODIUM HYDROXIDE', 'weight' => 0.04, 'lye_liquid_weight' => 0, 'excess_lye_weight' => 0.04, 'kind' => 'lye', 'source_ingredients' => ['Excess lye']],
+            ],
+            'final_label_text' => 'SODIUM OLIVATE, SODIUM HYDROXIDE',
+        ]],
+    ];
+
+    $workbench = curedSoapCompositionInWorkbench($labeling);
+
+    expect($workbench['excess_lye_percent'])->toEqualWithDelta(0.004, 0.0000001)
+        ->and($workbench['excess_lye_percent_label'])->toBe('<0.01');
+});
+
+/**
+ * Olive oil at -5% superfat with a turmeric macerate in Additives. The
+ * macerate's sunflower oil decides whether the leftover lye finds an oil: it
+ * reacts when its SAP is verified and is left out otherwise.
+ *
+ * @return array<string, mixed>
+ */
+function soapDraftWithAddedMacerateAtNegativeSuperfat(bool $carrierIsVerified): array
+{
+    ProductFamily::factory()->create(['slug' => 'soap', 'name' => 'Soap']);
+    $olive = makeSoapOilIngredient();
+    $sunflower = makeSoapOilIngredient([
+        'display_name' => 'Sunflower Oil High Oleic',
+        'inci_name' => 'HELIANTHUS ANNUUS SEED OIL',
+        'soap_inci_naoh_name' => 'SODIUM SUNFLOWERSEEDATE',
+        'is_soap_saponification_trusted' => $carrierIsVerified,
+    ], 0.191);
+    $turmeric = Ingredient::factory()->create([
+        'category' => IngredientCategory::BotanicalsExtracts,
+        'display_name' => 'Turmeric Powder',
+        'inci_name' => 'CURCUMA LONGA ROOT POWDER',
+    ]);
+    $macerate = Ingredient::factory()->create([
+        'category' => IngredientCategory::Lipids,
+        'display_name' => 'Turmeric infused in sunflower oil',
+        'inci_name' => 'HELIANTHUS ANNUUS SEED OIL, CURCUMA LONGA ROOT POWDER',
+    ]);
+    IngredientComponent::factory()->create(['ingredient_id' => $macerate->id, 'component_ingredient_id' => $sunflower->id, 'percentage_in_parent' => 90, 'sort_order' => 1]);
+    IngredientComponent::factory()->create(['ingredient_id' => $macerate->id, 'component_ingredient_id' => $turmeric->id, 'percentage_in_parent' => 10, 'sort_order' => 2]);
+    $payload = soapDraftPayloadWithFragrance($olive, $olive);
+    $payload['superfat'] = -5;
+    $payload['phase_items']['fragrance'] = [];
+    $payload['phase_items']['additives'] = [['ingredient_id' => $macerate->id, 'percentage' => 10, 'weight' => 100]];
+
+    return $payload;
+}
+
+/**
+ * Runs the workbench's cured composition logic in node on a server labeling
+ * payload, so the test covers what the table and generated list show.
+ *
+ * @param  array<string, mixed>  $labeling
+ * @return array{total_percent: float|int, list_text: string, excess_lye_rows: list<array{label: string, in_weight_order: bool}>, excess_lye_percent: float|int, excess_lye_percent_label: string}
+ */
+function curedSoapCompositionInWorkbench(array $labeling): array
+{
+    $script = <<<'JS'
+import { readFileSync } from 'node:fs';
+import { createPresentationSection } from './resources/js/recipe-workbench/sections/presentation-section.js';
+
+const labeling = JSON.parse(readFileSync(0, 'utf8'));
+const state = {
+    backendLabeling: labeling,
+    isCosmeticFormula: false,
+    isLiquidSoapFormula: false,
+    selectedIngredientListVariantKey: null,
+    curedWaterPercentage: 11,
+    number: (value) => Number(value ?? 0),
+    t: (key) => key,
+    finalBatchWeight: () => 0,
+    curedBatchWeight: () => 0,
+    format: (value, decimals) => Number(value).toFixed(decimals),
+};
+const view = Object.defineProperties(state, Object.getOwnPropertyDescriptors(createPresentationSection()));
+const rows = view.curedSoapIngredientRows;
+
+process.stdout.write(JSON.stringify({
+    total_percent: view.curedSoapIngredientTotalPercent,
+    list_text: view.curedSoapOutputListText,
+    excess_lye_rows: rows
+        .map((row, index) => ({ row, index }))
+        .filter(({ row }) => view.isExcessLyeRow(row))
+        .map(({ row, index }) => ({
+            label: row.label,
+            in_weight_order: (index === 0 || rows[index - 1].adjusted_weight >= row.adjusted_weight)
+                && (index === rows.length - 1 || rows[index + 1].adjusted_weight <= row.adjusted_weight),
+        })),
+    excess_lye_percent: view.curedSoapExcessLyePercent,
+    excess_lye_percent_label: view.curedSoapExcessLyePercentLabel,
+}));
+JS;
+
+    $process = new Process(['node', '--input-type=module', '-e', $script], base_path());
+    $process->setInput(json_encode($labeling, JSON_THROW_ON_ERROR));
+    $process->mustRun();
+
+    return json_decode($process->getOutput(), true, 512, JSON_THROW_ON_ERROR);
+}
 
 /**
  * The EU regime as production seeds it: an active row mapping every allergen

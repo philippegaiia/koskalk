@@ -12,7 +12,7 @@ class InciName
      * triethanolamine.
      */
     private const IDENTIFIER_TOKENS = [
-        'AHA', 'BHA', 'BHT', 'CI', 'DEA', 'DNA', 'EDTA', 'INCI', 'IPM', 'MEA',
+        'AHA', 'BHA', 'BHT', 'CI', 'D&C', 'DEA', 'DNA', 'EDTA', 'FD&C', 'INCI', 'IPM', 'MEA',
         'MSM', 'PABA', 'PEG', 'PG', 'PPG', 'PVP', 'RNA', 'SLES', 'SLS', 'SPF',
         'TEA', 'UV',
     ];

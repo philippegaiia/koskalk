@@ -81,19 +81,6 @@
  </div>
  </div>
 
- <template x-if="usesUsIngredientDeclaration && (preparedMaterialNames.length || labelingWarnings.length)">
- <div role="status" class="mt-3 space-y-2 rounded-lg bg-[var(--color-warning-soft)] px-3 py-2 text-sm text-[var(--color-warning-strong)]">
- <template x-if="preparedMaterialNames.length">
- <p x-text="t('output.lists.us_blend_review', { materials: preparedMaterialNames.join(', ') })"></p>
- </template>
- <ul x-show="labelingWarnings.length" class="list-disc space-y-1 pl-5">
- <template x-for="warning in labelingWarnings" :key="warning">
- <li x-text="warning"></li>
- </template>
- </ul>
- </div>
- </template>
-
  <div class="mt-4 flex-1 rounded-lg bg-[var(--color-field)] px-4 py-4">
  <template x-if="curedSoapOutputListText">
  <p class="text-sm leading-7 font-medium text-[var(--color-ink-strong)]" x-text="curedSoapOutputListText"></p>
@@ -208,7 +195,7 @@
  </div>
  </div>
 
- <template x-if="!usesUsIngredientDeclaration && labelingWarnings.length > 0">
+ <template x-if="labelingWarnings.length > 0">
  <div data-labeling-review class="mt-4 rounded-lg border border-[var(--color-line)] bg-[var(--color-panel)] px-4 py-3" role="alert">
  <p class="text-sm font-medium text-[var(--color-ink-strong)]">{{ __('workbench.qualities.review_title') }}</p>
  <ul class="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-6 text-[var(--color-ink-soft)]">

@@ -1323,6 +1323,24 @@ it('generates a US declaration for a prepared macerate with reviewed component n
         ]);
     }
 
+    $secondSunflowerOil = Ingredient::factory()->create([
+        'category' => IngredientCategory::Lipids,
+        'display_name' => 'Second sunflower oil',
+        'inci_name' => 'HELIANTHUS ANNUUS SEED OIL',
+    ]);
+    $colour = Ingredient::factory()->create(['display_name' => 'Yellow 5', 'inci_name' => 'CI 19140']);
+    foreach ([
+        [$secondSunflowerOil, 'Sunflower (Helianthus annuus) Seed Oil', 10],
+        [$colour, 'FD&C Yellow No. 5', 1],
+    ] as [$ingredient, $declaration, $weight]) {
+        IngredientMarketLabel::factory()->create([
+            'ingredient_id' => $ingredient->id,
+            'market_code' => 'us',
+            'declaration_name' => $declaration,
+        ]);
+        $payload['phase_items']['additives'][] = ['ingredient_id' => $ingredient->id, 'percentage' => $weight / 10, 'weight' => $weight];
+    }
+
     $component = app(RecipeWorkbench::class);
     $component->mount();
     $service = app(RecipeWorkbenchService::class);
@@ -1334,19 +1352,35 @@ it('generates a US declaration for a prepared macerate with reviewed component n
     expect($labeling['market_check']['market_code'])->toBe('us')
         ->and($labeling['prepared_material_names'])->toBe(['Turmeric infused in sunflower oil'])
         ->and($asAdded['final_labels'])->toContain('WATER (AQUA)', 'SUNFLOWER (HELIANTHUS ANNUUS) SEED OIL', 'TURMERIC (CURCUMA LONGA) ROOT POWDER')
+        ->and(array_count_values($asAdded['final_labels'])['SUNFLOWER (HELIANTHUS ANNUUS) SEED OIL'])->toBe(1)
         ->and($asAdded['final_labels'])->not->toContain('TURMERIC INFUSED IN SUNFLOWER OIL')
         ->and(collect($cured['ingredient_rows'])->pluck('label')->all())->toContain('AQUA', 'SODIUM SUNFLOWERSEEDATE', 'HELIANTHUS ANNUUS (SUNFLOWER) SEED OIL')
         ->and($cured['final_labels'])->toContain('WATER (AQUA)', 'SUNFLOWER (HELIANTHUS ANNUUS) SEED OIL');
 
     $workbench = curedSoapCompositionInWorkbench($labeling);
-    expect($workbench['list_text'])->toContain('Water (Aqua)')
+    expect($workbench['list_text'])->toContain('Water (Aqua)', 'FD&C yellow no. 5')
         ->and($workbench['declaration_heading'])->toBe('output.lists.us_draft')
         ->and($workbench['as_added_label'])->toBe('output.lists.us_as_added')
-        ->and($workbench['materials_to_review'])->toBe(['Turmeric infused in sunflower oil']);
+        ->and($workbench['materials_to_review'])->toBe(['Turmeric infused in sunflower oil'])
+        ->and($workbench['review_warnings'])->toContain('output.lists.us_blend_review');
 
     $unchecked = $component->previewCalculation([...$payload, 'regulatory_regime' => 'none'], $service)['labeling'];
     expect($unchecked['final_labels'])->toContain('AQUA')->not->toContain('WATER (AQUA)');
     expect(curedSoapCompositionInWorkbench($unchecked)['as_added_label'])->toBe('output.lists.as_added');
+
+    $undocumentedBlend = Ingredient::factory()->create([
+        'display_name' => 'Calendula infused in sunflower oil',
+        'is_manufactured' => true,
+    ]);
+    IngredientMarketLabel::factory()->create([
+        'ingredient_id' => $undocumentedBlend->id,
+        'market_code' => 'us',
+        'declaration_name' => 'Calendula-infused sunflower oil',
+    ]);
+    $payload['phase_items']['additives'][0]['ingredient_id'] = $undocumentedBlend->id;
+    $withoutComponents = $component->previewCalculation([...$payload, 'regulatory_regime' => 'us_mocra_preview'], $service)['labeling'];
+    expect($withoutComponents['warnings'])->toContain(__('workbench.output.lists.us_missing_composition', ['material' => 'Calendula infused in sunflower oil']))
+        ->and(collect($withoutComponents['list_variants'])->firstWhere('key', 'incorporated_ingredients')['final_labels'])->toContain('CALENDULA-INFUSED SUNFLOWER OIL');
 });
 
 it('flags the free alkali when it merges into an additive declared under the same INCI', function (): void {
@@ -1475,6 +1509,7 @@ process.stdout.write(JSON.stringify({
     declaration_heading: view.ingredientDeclarationHeading,
     as_added_label: view.ingredientListVariantLabel('incorporated_ingredients'),
     materials_to_review: view.preparedMaterialNames,
+    review_warnings: view.labelingWarnings,
     excess_lye_rows: rows
         .map((row, index) => ({ row, index }))
         .filter(({ row }) => view.isExcessLyeRow(row))

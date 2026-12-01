@@ -520,7 +520,11 @@ export function createPresentationSection() {
         },
 
         get labelingWarnings() {
-            return this.backendLabeling?.warnings ?? [];
+            const warnings = this.backendLabeling?.warnings ?? [];
+
+            return this.usesUsIngredientDeclaration && this.preparedMaterialNames.length
+                ? [...warnings, this.t('output.lists.us_blend_review', { materials: this.preparedMaterialNames.join(', ') })]
+                : warnings;
         },
 
         get restrictionSummary() {

@@ -1334,14 +1334,13 @@ class InciGenerationService
                         default => $label,
                     };
                 }
-                $labelKey = $this->normalizeLabel($label);
+                $botanicalDeclaration = $usesUsDeclaration ? $this->englishFirstUsBotanicalLabel($label, $context['ingredient']) : null;
+                $labelKey = $this->normalizeLabel($botanicalDeclaration ?? $label);
 
                 if (! array_key_exists($labelKey, $rowsByLabel)) {
                     $rowsByLabel[$labelKey] = [
                         'label' => $label,
-                        'us_botanical_label' => $usesUsDeclaration
-                            ? $this->englishFirstUsBotanicalLabel($label, $context['ingredient'])
-                            : null,
+                        'us_botanical_label' => $botanicalDeclaration,
                         'weight' => 0.0,
                         'lye_liquid_weight' => 0.0,
                         'excess_lye_weight' => 0.0,
@@ -2575,6 +2574,13 @@ class InciGenerationService
 
         foreach ($rowContexts as $context) {
             $ingredient = $context['ingredient'];
+
+            if ($declarationRuleState['market_code'] === IngredientLabelMarket::Us->value
+                && $ingredient instanceof Ingredient
+                && $ingredient->is_manufactured
+                && $ingredient->components->isEmpty()) {
+                $warnings[] = __('workbench.output.lists.us_missing_composition', ['material' => $context['ingredient_name']]);
+            }
 
             if (
                 $context['phase_key'] !== 'fragrance'

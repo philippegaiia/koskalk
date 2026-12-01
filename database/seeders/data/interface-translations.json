@@ -51744,6 +51744,18 @@
     },
     {
       "group": "workbench",
+      "key": "output.lists.us_missing_composition",
+      "text": {
+        "de": "Für :material sind keine Bestandteile erfasst. Prüfen Sie die Deklaration, bevor Sie diesen Entwurf verwenden.",
+        "es": "No se ha registrado la composición de :material. Compruebe su declaración antes de usar este borrador.",
+        "fr": "La composition de « :material » n’est pas renseignée. Vérifiez sa déclaration avant d’utiliser ce projet.",
+        "it": "La composizione di :material non è registrata. Verifica la sua dichiarazione prima di usare questa bozza.",
+        "nl": "Voor :material is geen samenstelling vastgelegd. Controleer de declaratie voordat je dit concept gebruikt.",
+        "pt_BR": "A composição de :material não está registrada. Confira a declaração antes de usar este rascunho."
+      }
+    },
+    {
+      "group": "workbench",
       "key": "output.lists.use_generated",
       "text": {
         "de": "Use generated",

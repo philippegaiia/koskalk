@@ -1155,6 +1155,10 @@ return [
             'resolved_inci' => 'Resolved INCI: :inci.',
             'missing_inci' => 'This linked ingredient does not have an INCI name yet.',
             'open_ingredient' => 'Open ingredient',
+            'sap_verified' => 'Verified SAP',
+            'sap_unavailable' => 'SAP unavailable',
+            'sap_verified_help' => 'This oil has verified saponification data, so soap calculations count it as saponifying.',
+            'sap_unavailable_help' => 'This oil has no verified saponification data, so soap calculations cannot count it as saponifying.',
         ],
         'soap' => [
             'section' => 'Saponification values',

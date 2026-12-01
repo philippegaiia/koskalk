@@ -8,6 +8,8 @@
             'label' => $option['name'],
             'description' => filled($option['inci_name']) ? \App\Support\InciName::display($option['inci_name']) : null,
             'searchText' => $option['name'].' '.($option['inci_name'] ?? ''),
+            'badge' => $option['soap_chemistry'] === null ? null : __('ingredients.editor.composition.sap_'.$option['soap_chemistry']),
+            'badgeTone' => $option['soap_chemistry'],
         ])
         ->values()
         ->all();
@@ -165,8 +167,19 @@
                         @php($componentLabel = $component['name'] ?? __('ingredients.editor.composition.unavailable'))
                         @php($shareField = 'data.components.'.$index.'.percentage_in_parent')
                         <div class="grid grid-cols-1 gap-3 bg-white p-3 text-sm lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9rem_3.5rem] lg:gap-px lg:bg-[var(--color-line)] lg:p-0" wire:key="composition-row-{{ $index }}">
-                            <div class="flex items-center bg-white lg:px-4 lg:py-3">
+                            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 bg-white lg:px-4 lg:py-3">
                                 <p class="min-w-0 break-words font-medium text-[var(--color-ink-strong)]">{{ $componentLabel }}</p>
+                                @if (($component['soap_chemistry'] ?? null) !== null)
+                                    <span
+                                        data-sap-status="{{ $component['soap_chemistry'] }}"
+                                        title="{{ __('ingredients.editor.composition.sap_'.$component['soap_chemistry'].'_help') }}"
+                                        @class([
+                                            'shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium',
+                                            'border-[var(--color-success-soft)] bg-[var(--color-success-soft)] text-[var(--color-success-strong)]' => $component['soap_chemistry'] === 'verified',
+                                            'border-[var(--color-warning-soft)] bg-[var(--color-warning-soft)] text-[var(--color-warning-strong)]' => $component['soap_chemistry'] === 'unavailable',
+                                        ])
+                                    >{{ __('ingredients.editor.composition.sap_'.$component['soap_chemistry']) }}<span class="sr-only">: {{ __('ingredients.editor.composition.sap_'.$component['soap_chemistry'].'_help') }}</span></span>
+                                @endif
                             </div>
                             <div class="min-w-0 bg-white lg:px-4 lg:py-3">
                                 <p class="sk-eyebrow lg:sr-only">{{ __('ingredients.editor.reference.inci') }}</p>

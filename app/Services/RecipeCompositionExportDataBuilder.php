@@ -79,6 +79,10 @@ class RecipeCompositionExportDataBuilder
             $warnings[] = 'composition_koh_purity_remainder_unrepresented';
         }
 
+        if ($isSoap && collect(data_get($document, 'soap_output.rows', []))->contains(fn (mixed $row): bool => ($row['role'] ?? null) === 'excess_lye')) {
+            $warnings[] = 'composition_excess_lye';
+        }
+
         $warnings = array_values(array_unique($warnings));
         $generatedLabel = (string) ($incorporatedVariant['final_label_text'] ?? '');
         $defaultVariantKey = $labeling['default_variant_key'] ?? null;

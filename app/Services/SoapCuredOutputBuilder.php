@@ -46,7 +46,9 @@ class SoapCuredOutputBuilder
 
                 return [
                     'name' => (string) ($row['label'] ?? ''),
-                    'role' => $this->role((string) ($row['kind'] ?? ''), $isWater),
+                    'role' => bccomp($this->decimal($row['excess_lye_weight'] ?? 0), '0', 18) > 0
+                        ? 'excess_lye'
+                        : $this->role((string) ($row['kind'] ?? ''), $isWater),
                     'percentage' => bccomp($normalizedCuredWeight, '0', 18) > 0
                         ? (float) $this->roundMass(bcmul(bcdiv($weight, $normalizedCuredWeight, 18), '100', 18))
                         : 0.0,
@@ -80,6 +82,7 @@ class SoapCuredOutputBuilder
             'saponified_oil' => 'saponified_oil',
             'parfum' => 'aromatic_blend',
             'derived' => 'reaction_by_product',
+            'lye' => 'excess_lye',
             default => 'ingredient',
         };
     }

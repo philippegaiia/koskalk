@@ -197,6 +197,8 @@ export function createSearchCombobox(config) {
                 label: optionLabel,
                 description: detail[descriptionKey] ?? '',
                 searchText: detail[searchTextKey] ?? '',
+                badge: detail.badge ?? null,
+                badgeTone: detail.badgeTone ?? null,
             });
             this.options.sort((left, right) => left.label.localeCompare(right.label));
             this.activeIndex = -1;

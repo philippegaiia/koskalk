@@ -824,10 +824,14 @@ class IngredientEditor extends Component implements HasActions, HasForms
 
         $this->quickComponentName = '';
         $this->quickComponentCategory = null;
+        $soapChemistry = $this->componentSoapChemistryStatus($ingredient);
+
         $this->dispatch(
             'component-created',
             ingredientId: $ingredient->id,
             ingredientLabel: $ingredient->display_name,
+            badge: $soapChemistry === null ? null : __('ingredients.editor.composition.sap_'.$soapChemistry),
+            badgeTone: $soapChemistry,
         );
     }
 
@@ -2234,7 +2238,7 @@ class IngredientEditor extends Component implements HasActions, HasForms
     }
 
     /**
-     * @return array<int, array{name: string, inci_name: ?string}>
+     * @return array<int, array{name: string, inci_name: ?string, soap_chemistry: 'verified'|'unavailable'|null}>
      */
     public function componentIngredientOptions(): array
     {
@@ -2244,15 +2248,33 @@ class IngredientEditor extends Component implements HasActions, HasForms
             ->accessibleTo($this->currentUser())
             ->where('is_active', true)
             ->when($currentIngredient?->exists, fn ($query) => $query->whereKeyNot($currentIngredient?->getKey()))
+            ->with('sapProfile')
             ->get()
             ->sortBy(fn (Ingredient $ingredient): string => mb_strtolower($ingredient->display_name ?? $ingredient->catalog_key))
             ->mapWithKeys(function (Ingredient $ingredient): array {
                 return [$ingredient->id => [
                     'name' => $ingredient->display_name ?? $ingredient->catalog_key,
                     'inci_name' => $ingredient->inci_name,
+                    'soap_chemistry' => $this->componentSoapChemistryStatus($ingredient),
                 ]];
             })
             ->all();
+    }
+
+    /**
+     * Whether a fat or wax offered as a blend component has saponification
+     * data the soap math may use. Two catalog entries for the same oil can
+     * differ here, so the picker shows it; other materials get no status.
+     *
+     * @return 'verified'|'unavailable'|null
+     */
+    private function componentSoapChemistryStatus(Ingredient $ingredient): ?string
+    {
+        if (! $ingredient->mayCarrySoapChemistry()) {
+            return null;
+        }
+
+        return $ingredient->canDriveSoapSaponification() ? 'verified' : 'unavailable';
     }
 
     public function componentPercentageTotal(): float

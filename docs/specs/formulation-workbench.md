@@ -172,6 +172,22 @@ Live soap outputs must include:
 
 Finished-soap INCI generation must account for produced glycerine.
 
+### Excess lye in the cured composition
+
+When the lye exceeds what the counted oils can take up (a negative superfat, or oils left out of the lye calculation), the unreacted sodium or potassium hydroxide is part of the finished soap. Every output treats it the same way, so they never disagree:
+
+- the cured composition table lists it in weight order, marked **Excess lye** in danger tone, so the composition adds up to 100%, with a danger alert under the table giving its share of the soap;
+- the generated ingredient lists (INCI, plain-language, as added) name it, in the workbench, print documents and the guest calculator;
+- print and export label its composition row **Excess lye** and add a composition warning.
+
+The warning is triggered by the calculated amount of free alkali, so it still appears when an additive declared as sodium or potassium hydroxide shares the row; its share then counts only the free alkali. A trace below 0.01% reads "<0.01%", never 0.00%. The warning tells the user to correct the formula, not the label. Existing soap calculations are unchanged.
+
+KOH purity is not treated as water. The rest of commercial KOH may include potassium carbonate, so a dual-lye or KOH formula at less than 100% purity can still total slightly under 100%.
+
+### Oils in blends
+
+Only oils with verified saponification data count as saponifying, inside a blend as well as on their own. The blend composition picker marks every fat or wax **Verified SAP** or **SAP unavailable**, so two catalogue entries for the same oil can be told apart. In Additives, a blend's oils without verified data stay listed as oils and are named in the "not counted" note under the superfat setting. Making Oils-phase blends use their components for the lye amount is a separate change, gated on an audit of production formulas.
+
 When compliance review is run for aromatic materials, the selected recipe version also needs the applicable IFRA product category so certificate limits can be checked in the right product context.
 
 ## Recipe media

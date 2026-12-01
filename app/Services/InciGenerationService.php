@@ -49,6 +49,7 @@ class InciGenerationService
      *         label: string,
      *         weight: float,
      *         lye_liquid_weight: float,
+     *         excess_lye_weight: float,
      *         percent_of_formula: float,
      *         kind: string,
      *         source_ingredients: array<int, string>,
@@ -75,6 +76,7 @@ class InciGenerationService
      *             label: string,
      *             weight: float,
      *             lye_liquid_weight: float,
+     *             excess_lye_weight: float,
      *             percent_of_formula: float,
      *             kind: string,
      *             source_ingredients: array<int, string>,
@@ -285,6 +287,7 @@ class InciGenerationService
      *         label: string,
      *         weight: float,
      *         lye_liquid_weight: float,
+     *         excess_lye_weight: float,
      *         percent_of_formula: float,
      *         kind: string,
      *         source_ingredients: array<int, string>,
@@ -368,6 +371,7 @@ class InciGenerationService
      *         label: string,
      *         weight: float,
      *         lye_liquid_weight: float,
+     *         excess_lye_weight: float,
      *         percent_of_formula: float,
      *         kind: string,
      *         source_ingredients: array<int, string>,
@@ -448,6 +452,7 @@ class InciGenerationService
      *         label: string,
      *         weight: float,
      *         lye_liquid_weight: float,
+     *         excess_lye_weight: float,
      *         percent_of_formula: float,
      *         kind: string,
      *         source_ingredients: array<int, string>,
@@ -478,6 +483,7 @@ class InciGenerationService
      *         label: string,
      *         weight: float,
      *         lye_liquid_weight: float,
+     *         excess_lye_weight: float,
      *         percent_of_formula: float,
      *         kind: string,
      *         source_ingredients: array<int, string>,
@@ -1056,6 +1062,7 @@ class InciGenerationService
      *         label: string,
      *         weight: float,
      *         lye_liquid_weight: float,
+     *         excess_lye_weight: float,
      *         percent_of_formula: float,
      *         kind: string,
      *         source_ingredients: array<int, string>,
@@ -1262,6 +1269,7 @@ class InciGenerationService
      *         label: string,
      *         weight: float,
      *         lye_liquid_weight: float,
+     *         excess_lye_weight: float,
      *         percent_of_formula: float,
      *         kind: string,
      *         source_ingredients: array<int, string>,
@@ -1308,6 +1316,7 @@ class InciGenerationService
                         'label' => $contribution['label'],
                         'weight' => 0.0,
                         'lye_liquid_weight' => 0.0,
+                        'excess_lye_weight' => 0.0,
                         'percent_of_formula' => 0.0,
                         'kind' => $contribution['kind'],
                         'source_ingredients' => [],
@@ -1353,6 +1362,7 @@ class InciGenerationService
                     'display_label' => InciName::display($row['label']),
                     'weight' => round((float) $row['weight'], 9),
                     'lye_liquid_weight' => round((float) $row['lye_liquid_weight'], 9),
+                    'excess_lye_weight' => round((float) $row['excess_lye_weight'], 9),
                     'percent_of_formula' => $formulaWeight > 0
                         ? round((((float) $row['weight']) / $formulaWeight) * 100, 5)
                         : 0.0,
@@ -2168,6 +2178,7 @@ class InciGenerationService
         string $kind,
         string $sourceIngredient,
         float $lyeLiquidWeight = 0.0,
+        float $excessLyeWeight = 0.0,
     ): void {
         if ($weight <= 0) {
             return;
@@ -2180,6 +2191,7 @@ class InciGenerationService
                 'label' => $label,
                 'weight' => 0.0,
                 'lye_liquid_weight' => 0.0,
+                'excess_lye_weight' => 0.0,
                 'percent_of_formula' => 0.0,
                 'kind' => $kind,
                 'source_ingredients' => [],
@@ -2189,6 +2201,7 @@ class InciGenerationService
 
         $rowsByLabel[$labelKey]['weight'] += $weight;
         $rowsByLabel[$labelKey]['lye_liquid_weight'] += $lyeLiquidWeight;
+        $rowsByLabel[$labelKey]['excess_lye_weight'] += $excessLyeWeight;
         $rowsByLabel[$labelKey]['source_ingredients'][] = $sourceIngredient;
         $rowsByLabel[$labelKey]['source_is_user_owned'][] = false;
     }
@@ -2237,19 +2250,27 @@ class InciGenerationService
             'derived',
             'Saponification',
         );
+        $freeNaohWeight = (float) data_get($soapCalculation, 'lye.excess.naoh_weight', 0);
+        $freeKohWeight = $this->freeKohWeight($soapCalculation);
+
+        // The free alkali may merge into a row an additive already declares
+        // under the same INCI, which keeps that row's kind. The calculated
+        // amount travels with the row so every output can still flag it.
         $this->appendStandaloneIngredientRow(
             $rowsByLabel,
             'SODIUM HYDROXIDE',
-            (float) data_get($soapCalculation, 'lye.excess.naoh_weight', 0),
+            $freeNaohWeight,
             'lye',
             'Excess lye',
+            excessLyeWeight: max(0.0, $freeNaohWeight),
         );
         $this->appendStandaloneIngredientRow(
             $rowsByLabel,
             'POTASSIUM HYDROXIDE',
-            $this->freeKohWeight($soapCalculation),
+            $freeKohWeight,
             'lye',
             'Excess lye',
+            excessLyeWeight: max(0.0, $freeKohWeight),
         );
     }
 

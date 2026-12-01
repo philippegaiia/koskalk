@@ -830,6 +830,68 @@ it('shows composition only when the user chooses a blend', function () {
         ->not->toContain('title="'.$componentIngredient->display_name.'"');
 });
 
+it('tells verified and unverified oils apart in the blend composition picker', function () {
+    $user = User::factory()->create();
+    $verifiedSunflower = Ingredient::factory()->create([
+        'category' => IngredientCategory::Lipids,
+        'display_name' => 'Sunflower Oil High Oleic',
+        'is_soap_saponification_trusted' => true,
+    ]);
+    IngredientSapProfile::factory()->create(['ingredient_id' => $verifiedSunflower->id, 'koh_sap_value' => 0.191]);
+    $unverifiedSunflower = Ingredient::factory()->create([
+        'category' => IngredientCategory::Lipids,
+        'display_name' => 'Sunflower oil high oleic',
+        'is_soap_saponification_trusted' => false,
+    ]);
+    $turmeric = Ingredient::factory()->create([
+        'category' => IngredientCategory::BotanicalsExtracts,
+        'display_name' => 'Turmeric Powder',
+    ]);
+
+    $this->actingAs($user);
+
+    $component = Livewire::test(IngredientEditor::class)
+        ->set('data.ingredient_structure', 'blend');
+    $options = $component->instance()->componentIngredientOptions();
+
+    expect($options[$verifiedSunflower->id]['soap_chemistry'])->toBe('verified')
+        ->and($options[$unverifiedSunflower->id]['soap_chemistry'])->toBe('unavailable')
+        ->and($options[$turmeric->id]['soap_chemistry'])->toBeNull();
+
+    $component
+        ->call('addComponent', $verifiedSunflower->id)
+        ->call('addComponent', $unverifiedSunflower->id)
+        ->call('addComponent', $turmeric->id)
+        ->assertSeeHtml('data-sap-status="verified"')
+        ->assertSeeHtml('data-sap-status="unavailable"')
+        ->assertSeeText('Verified SAP')
+        ->assertSeeText('SAP unavailable');
+
+    expect(substr_count($component->html(), 'data-sap-status='))->toBe(2);
+});
+
+it('sends the SAP status with a component created inline so the picker shows it at once', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    Livewire::test(IngredientEditor::class)
+        ->set('data.ingredient_structure', 'blend')
+        ->set('quickComponentName', 'Pressed hemp oil')
+        ->set('quickComponentCategory', IngredientCategory::Lipids->value)
+        ->call('createAndAddComponent')
+        ->assertHasNoErrors()
+        ->assertDispatched('component-created', fn (string $event, array $payload): bool => $payload['ingredientLabel'] === 'Pressed hemp oil'
+            && $payload['badgeTone'] === 'unavailable'
+            && $payload['badge'] === 'SAP unavailable')
+        ->set('quickComponentName', 'Calendula petals')
+        ->set('quickComponentCategory', IngredientCategory::BotanicalsExtracts->value)
+        ->call('createAndAddComponent')
+        ->assertHasNoErrors()
+        ->assertDispatched('component-created', fn (string $event, array $payload): bool => $payload['ingredientLabel'] === 'Calendula petals'
+            && $payload['badgeTone'] === null
+            && $payload['badge'] === null);
+});
+
 it('does not let a manually created ingredient enable soap chemistry', function () {
     $user = User::factory()->create();
     $this->actingAs($user);
@@ -2379,7 +2441,7 @@ it('keeps blend component names and INCI separate even when INCI contains parent
     $editor = Livewire::test(IngredientEditor::class);
     $option = $editor->instance()->componentIngredientOptions()[$oil->id];
 
-    expect($option)->toBe(['name' => 'High oleic sunflower oil', 'inci_name' => 'HELIANTHUS ANNUUS (SUNFLOWER) SEED OIL']);
+    expect($option)->toBe(['name' => 'High oleic sunflower oil', 'inci_name' => 'HELIANTHUS ANNUUS (SUNFLOWER) SEED OIL', 'soap_chemistry' => null]);
 });
 
 it('keeps inherited soap sources out of editable duplicate data without erasing provenance', function () {

@@ -4836,6 +4836,18 @@
     },
     {
       "group": "formula_documents",
+      "key": "composition.roles.excess_lye",
+      "text": {
+        "de": "Laugenüberschuss",
+        "es": "Exceso de álcali",
+        "fr": "Excès de soude",
+        "it": "Eccesso di alcali",
+        "nl": "Loogoverschot",
+        "pt_BR": "Excesso de álcali"
+      }
+    },
+    {
+      "group": "formula_documents",
       "key": "composition.roles.fragrance",
       "text": {
         "de": "Duftstoff",
@@ -5024,6 +5036,18 @@
         "it": "L’identità di una materia prima derivata non è disponibile; la quantità calcolata nota viene mostrata senza inventare dettagli sull’ingrediente.",
         "nl": "De identiteit van een afgeleide grondstof is niet beschikbaar; de bekende berekende hoeveelheid wordt getoond zonder ingrediëntgegevens te verzinnen.",
         "pt_BR": "A identidade de uma matéria-prima derivada não está disponível; a quantidade calculada conhecida é exibida sem inventar detalhes do ingrediente."
+      }
+    },
+    {
+      "group": "formula_documents",
+      "key": "composition.warnings.composition_excess_lye",
+      "text": {
+        "de": "Das berechnete Ergebnis enthält nicht umgesetztes Alkali (Laugenüberschuss), und die erzeugte Zutatenliste nennt es. Die Seife wird ätzend sein: Korrigiere die Rezeptur, bevor du sie herstellst.",
+        "es": "El resultado calculado contiene álcali sin reaccionar (exceso de álcali) y la lista de ingredientes generada lo incluye. El jabón será cáustico: corrige la fórmula antes de elaborarlo.",
+        "fr": "Le résultat calculé contient de l’alcali non réagi (excès de soude), et la liste d’ingrédients générée le mentionne. Le savon sera caustique : corrigez la formule avant de le fabriquer.",
+        "it": "Il risultato calcolato contiene alcali non reagito (eccesso di alcali) e l’elenco ingredienti generato lo riporta. Il sapone sarà caustico: correggi la formula prima di produrlo.",
+        "nl": "Het berekende resultaat bevat niet-gereageerd alkali (loogoverschot) en de gegenereerde ingrediëntenlijst noemt het. De zeep wordt bijtend: corrigeer de formule voordat je hem maakt.",
+        "pt_BR": "O resultado calculado contém álcali não reagido (excesso de álcali), e a lista de ingredientes gerada o inclui. O sabão será cáustico: corrija a fórmula antes de fabricá-lo."
       }
     },
     {
@@ -11828,6 +11852,54 @@
         "it": "INCI trovato: :inci.",
         "nl": "Gevonden INCI: :inci.",
         "pt_BR": "INCI resolvido: :inci."
+      }
+    },
+    {
+      "group": "ingredients",
+      "key": "editor.composition.sap_unavailable",
+      "text": {
+        "de": "VZ nicht verfügbar",
+        "es": "SAP no disponible",
+        "fr": "SAP indisponible",
+        "it": "SAP non disponibile",
+        "nl": "SAP niet beschikbaar",
+        "pt_BR": "SAP indisponível"
+      }
+    },
+    {
+      "group": "ingredients",
+      "key": "editor.composition.sap_unavailable_help",
+      "text": {
+        "de": "Dieses Öl hat keine verifizierten Verseifungsdaten, daher können Seifenberechnungen es nicht als verseifend zählen.",
+        "es": "Este aceite no tiene datos de saponificación verificados, por lo que los cálculos de jabón no pueden contarlo como saponificable.",
+        "fr": "Cette huile n’a pas de données de saponification vérifiées : les calculs de savon ne peuvent pas la compter comme saponifiée.",
+        "it": "Questo olio non ha dati di saponificazione verificati, quindi i calcoli del sapone non possono contarlo come saponificabile.",
+        "nl": "Deze olie heeft geen geverifieerde verzepingsgegevens, dus zeepberekeningen kunnen haar niet als verzeepbaar tellen.",
+        "pt_BR": "Este óleo não tem dados de saponificação verificados, então os cálculos de sabão não podem contá-lo como saponificável."
+      }
+    },
+    {
+      "group": "ingredients",
+      "key": "editor.composition.sap_verified",
+      "text": {
+        "de": "VZ verifiziert",
+        "es": "SAP verificado",
+        "fr": "SAP vérifié",
+        "it": "SAP verificato",
+        "nl": "SAP geverifieerd",
+        "pt_BR": "SAP verificado"
+      }
+    },
+    {
+      "group": "ingredients",
+      "key": "editor.composition.sap_verified_help",
+      "text": {
+        "de": "Dieses Öl hat verifizierte Verseifungsdaten, daher zählen Seifenberechnungen es als verseifend.",
+        "es": "Este aceite tiene datos de saponificación verificados, por lo que los cálculos de jabón lo cuentan como saponificable.",
+        "fr": "Cette huile a des données de saponification vérifiées : les calculs de savon la comptent comme saponifiée.",
+        "it": "Questo olio ha dati di saponificazione verificati, quindi i calcoli del sapone lo contano come saponificabile.",
+        "nl": "Deze olie heeft geverifieerde verzepingsgegevens, dus zeepberekeningen tellen haar als verzeepbaar.",
+        "pt_BR": "Este óleo tem dados de saponificação verificados, então os cálculos de sabão o contam como saponificável."
       }
     },
     {
@@ -51932,6 +52004,30 @@
         "it": "Add enough formula data to resolve the cured-soap ingredient output.",
         "nl": "Add enough formula data to resolve the cured-soap ingredient output.",
         "pt_BR": "Add enough formula data to resolve the cured-soap ingredient output."
+      }
+    },
+    {
+      "group": "workbench",
+      "key": "output.soap.excess_lye_role",
+      "text": {
+        "de": "Laugenüberschuss",
+        "es": "Exceso de álcali",
+        "fr": "Excès de soude",
+        "it": "Eccesso di alcali",
+        "nl": "Loogoverschot",
+        "pt_BR": "Excesso de álcali"
+      }
+    },
+    {
+      "group": "workbench",
+      "key": "output.soap.excess_lye_warning",
+      "text": {
+        "de": "Laugenüberschuss: :percent% dieser Seife sind nicht umgesetztes Alkali, sie wird also ätzend sein. Die erzeugten Zutatenlisten nennen es ebenfalls. Korrigiere die Rezeptur, nicht das Etikett: Erhöhe die Überfettung oder prüfe, ob Öle von der Laugenberechnung ausgeschlossen wurden.",
+        "es": "Exceso de álcali: el :percent% de este jabón es álcali sin reaccionar, por lo que será cáustico. Las listas de ingredientes generadas también lo incluyen. Corrige la fórmula, no la etiqueta: aumenta el sobreengrasado o revisa si hay aceites excluidos del cálculo de álcali.",
+        "fr": "Excès de soude : :percent% de ce savon est de l’alcali non réagi, il sera donc caustique. Les listes d’ingrédients générées le mentionnent aussi. Corrigez la formule plutôt que l’étiquette : augmentez le surgras ou vérifiez les huiles exclues du calcul de la soude.",
+        "it": "Eccesso di alcali: il :percent% di questo sapone è alcali non reagito, quindi sarà caustico. Anche gli elenchi ingredienti generati lo riportano. Correggi la formula, non l’etichetta: aumenta il sovragrassaggio o controlla gli oli esclusi dal calcolo dell’alcali.",
+        "nl": "Loogoverschot: :percent% van deze zeep is niet-gereageerd alkali, dus de zeep wordt bijtend. De gegenereerde ingrediëntenlijsten noemen het ook. Corrigeer de formule, niet het etiket: verhoog de overvetting of controleer welke oliën buiten de loogberekening vallen.",
+        "pt_BR": "Excesso de álcali: :percent% deste sabão é álcali não reagido, então ele será cáustico. As listas de ingredientes geradas também o incluem. Corrija a fórmula, não o rótulo: aumente o sobreengorduramento ou verifique os óleos deixados fora do cálculo do álcali."
       }
     },
     {

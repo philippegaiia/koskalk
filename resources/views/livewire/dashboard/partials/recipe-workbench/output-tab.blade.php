@@ -130,10 +130,10 @@
  </thead>
  <tbody class="divide-y divide-[var(--color-line)]">
  <template x-for="(row, index) in curedSoapIngredientRows" :key="row.label">
- <tr :class="index % 2 === 1 ? 'sk-row-stripe' : ''">
+ <tr :class="index % 2 === 1 ? 'sk-row-stripe' : ''" :data-excess-lye="isExcessLyeRow(row) ? 'true' : null">
  <td class="numeric px-4 py-2 align-middle text-center text-xs text-[var(--color-ink-soft)]" x-text="index + 1"></td>
- <td class="px-4 py-2 align-middle font-medium text-[var(--color-ink-strong)]" x-text="row.display_label || row.label"></td>
- <td class="px-4 py-2 align-middle text-[var(--color-ink-soft)]" x-text="outputRowKindLabel(row)"></td>
+ <td class="px-4 py-2 align-middle font-medium" :class="isExcessLyeRow(row) ? 'text-[var(--color-danger-strong)]' : 'text-[var(--color-ink-strong)]'" x-text="row.display_label || row.label"></td>
+ <td class="px-4 py-2 align-middle" :class="isExcessLyeRow(row) ? 'font-medium text-[var(--color-danger-strong)]' : 'text-[var(--color-ink-soft)]'" x-text="outputRowKindLabel(row)"></td>
  <td class="numeric px-4 py-2 align-middle font-medium text-[var(--color-ink-strong)]"><span class="sk-decimal-aligned block" :style="decimalAlignmentStyle(row.percent_of_cured_basis)" x-text="formatCompositionPercentage(row.percent_of_cured_basis)"></span></td>
  <td class="px-4 py-2 align-middle text-[var(--color-ink-soft)]">
      <div data-composition-sources class="truncate" :title="(row.source_ingredients ?? []).join(', ')">
@@ -154,6 +154,9 @@
  </tbody>
  </table>
  </div>
+ </template>
+ <template x-if="curedSoapExcessLyeRows.length > 0">
+ <p role="alert" class="border-t border-[var(--color-danger-soft)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--color-danger-strong)]" x-text="t('output.soap.excess_lye_warning', { percent: curedSoapExcessLyePercentLabel })"></p>
  </template>
  <template x-if="curedSoapIngredientRows.length === 0">
  <div class="px-4 py-5 text-sm text-[var(--color-ink-soft)]">

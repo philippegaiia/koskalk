@@ -86,18 +86,16 @@
  </div>
  </section>
 
- <section class="overflow-hidden sk-card">
- <div class="border-b border-[var(--color-line)] px-5 py-4">
- <p class="sk-eyebrow">{{ __('workbench.costing.ingredients.title') }}</p>
- <div class="mt-1 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+ <section class="overflow-hidden sk-card" aria-labelledby="costing-ingredients-heading">
+ <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--color-line)] px-5 py-3">
+ <h3 id="costing-ingredients-heading" class="text-lg font-semibold text-[var(--color-ink-strong)]">{{ __('workbench.costing.ingredients.title') }}</h3>
  <span class="numeric rounded-full border border-[var(--color-line)] bg-[var(--color-panel)] px-3 py-1 text-xs font-medium text-[var(--color-ink-soft)]" x-text="t('costing.ingredients.count', { count: costingFormulaRows.length })"></span>
- </div>
  </div>
 
  <template x-if="costingFormulaRows.length > 0">
  <div class="overflow-x-auto">
- <div class="min-w-[56rem]">
- <div class="grid grid-cols-[8rem_minmax(0,1.6fr)_8rem_8rem_8rem_9rem] gap-px bg-[var(--color-line)] text-sm">
+ <div class="min-w-[61rem]">
+ <div class="grid grid-cols-[12.5rem_minmax(0,1.6fr)_8rem_8rem_8rem_9rem] gap-px bg-[var(--color-line)] text-sm">
  <div class="bg-[var(--color-field-muted)] px-4 py-3 font-medium text-[var(--color-ink-strong)]">{{ __('workbench.costing.ingredients.phase') }}</div>
  <div class="bg-[var(--color-field-muted)] px-4 py-3 font-medium text-[var(--color-ink-strong)]">{{ __('workbench.costing.ingredients.ingredient') }}</div>
  <div class="bg-[var(--color-field-muted)] px-4 py-3 font-medium text-[var(--color-ink-strong)]">{{ __('workbench.costing.ingredients.percentage') }}</div>
@@ -106,19 +104,19 @@
  <div class="bg-[var(--color-field-muted)] px-4 py-3 font-medium text-[var(--color-ink-strong)]" x-text="t('costing.ingredients.line_cost', { currency: costingCurrency })"></div>
  </div>
 
- <div class="divide-y divide-[var(--color-line)] bg-white">
+ <div class="bg-white">
  <template x-for="(row, index) in costingFormulaRows" :key="`${row.phaseKey}-${row.rowId}`">
- <div :class="index % 2 === 1 ? 'sk-row-stripe' : ''" class="grid grid-cols-[8rem_minmax(0,1.6fr)_8rem_8rem_8rem_9rem] gap-px bg-[var(--color-line)] text-sm">
- <div class="flex items-center bg-[var(--sk-row-bg,white)] px-4 py-2 text-[var(--color-ink-soft)]" x-text="row.phaseLabel"></div>
- <div class="flex items-center bg-[var(--sk-row-bg,white)] px-4 py-2">
+ <div :class="{ 'sk-row-stripe': index % 2 === 1, 'border-t border-[var(--color-line)]': row.startsPhase && index > 0 }" class="grid grid-cols-[12.5rem_minmax(0,1.6fr)_8rem_8rem_8rem_9rem] gap-px bg-[var(--color-line)] text-sm">
+ <div class="flex items-center bg-[var(--sk-row-bg,white)] px-4 py-1 text-[var(--color-ink-soft)]"><span :class="row.startsPhase ? '' : 'sr-only'" x-text="row.phaseLabel"></span></div>
+ <div class="flex items-center bg-[var(--sk-row-bg,white)] px-4 py-1">
  <div>
  <p class="font-medium text-[var(--color-ink-strong)]" x-text="row.name"></p>
  <p x-show="row.phaseKey === 'implicit_water' && !hasKnownCostingPrice(costingPriceForRow(row))" x-cloak class="mt-0.5 text-xs text-[var(--color-ink-soft)]" x-text="t('costing.ingredients.free_water_hint')"></p>
  </div>
  </div>
- <div class="numeric flex items-center bg-[var(--sk-row-bg,white)] px-4 py-2 text-[var(--color-ink-soft)]"><span class="sk-decimal-aligned" :style="decimalAlignmentStyle(row.percentage)" x-text="`${format(row.percentage, 2)}${row.percentageLabel}`"></span></div>
- <div class="numeric flex items-center bg-[var(--sk-row-bg,white)] px-4 py-2 text-[var(--color-ink-soft)]"><span class="sk-decimal-aligned" :style="decimalAlignmentStyle(row.weight)" x-text="costingRowWeightLabel(row)"></span></div>
- <div class="flex items-center bg-[var(--sk-row-bg,white)] px-3 py-2">
+ <div class="numeric flex items-center bg-[var(--sk-row-bg,white)] px-4 py-1 text-[var(--color-ink-soft)]"><span class="sk-decimal-aligned" :style="decimalAlignmentStyle(row.percentage)" x-text="`${format(row.percentage, 2)}${row.percentageLabel}`"></span></div>
+ <div class="numeric flex items-center bg-[var(--sk-row-bg,white)] px-4 py-1 text-[var(--color-ink-soft)]"><span class="sk-decimal-aligned" :style="decimalAlignmentStyle(row.weight)" x-text="costingRowWeightLabel(row)"></span></div>
+ <div class="flex items-center bg-[var(--sk-row-bg,white)] px-3 py-1">
  <input
  :value="costingPriceForRow(row) === null ? '' : format(costingPriceForRow(row), 2)"
  @change="updateCostingPrice(row, $event.target.value)"
@@ -127,14 +125,14 @@
  inputmode="decimal"
  :aria-label="t('costing.accessibility.price_for', { item: row.name, unit: costingPriceUnit })"
  :style="decimalAlignmentStyle(costingPriceForRow(row))"
- class="numeric sk-decimal-aligned w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-field)] py-2 text-sm text-[var(--color-ink-strong)] transition"
+ class="numeric sk-decimal-aligned w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-field)] py-1.5 text-sm text-[var(--color-ink-strong)] transition"
  />
  </div>
- <div class="numeric flex items-center bg-[var(--sk-row-bg,white)] px-4 py-2 font-medium text-[var(--color-ink-strong)]"><span class="sk-decimal-aligned" :style="decimalAlignmentStyle(lineCostForRow(row))" x-text="costingLineCostLabel(row)"></span></div>
+ <div class="numeric flex items-center bg-[var(--sk-row-bg,white)] px-4 py-1 font-medium text-[var(--color-ink-strong)]"><span class="sk-decimal-aligned" :style="decimalAlignmentStyle(lineCostForRow(row))" x-text="costingLineCostLabel(row)"></span></div>
  </div>
  </template>
 
- <div class="grid grid-cols-[8rem_minmax(0,1.6fr)_8rem_8rem_8rem_9rem] gap-px bg-[var(--color-line)] text-sm">
+ <div class="grid grid-cols-[12.5rem_minmax(0,1.6fr)_8rem_8rem_8rem_9rem] gap-px border-t border-[var(--color-line)] bg-[var(--color-line)] text-sm">
  <div class="flex items-center bg-[var(--color-field-muted)] px-4 py-2"></div>
  <div class="flex items-center bg-[var(--color-field-muted)] px-4 py-2 font-semibold text-[var(--color-ink-strong)]">{{ __('workbench.costing.ingredients.subtotal') }}</div>
  <div class="flex items-center bg-[var(--color-field-muted)] px-4 py-2"></div>
@@ -155,13 +153,9 @@
  </section>
 
  <section class="overflow-hidden sk-card" aria-labelledby="costing-packaging-heading">
- <div class="border-b border-[var(--color-line)] px-5 py-4">
- <div>
- <p class="sk-eyebrow">{{ __('workbench.costing.packaging.title') }}</p>
- <h3 id="costing-packaging-heading" class="mt-1 text-lg font-semibold text-[var(--color-ink-strong)]">{{ __('workbench.costing.packaging.title') }}</h3>
- </div>
-
- <p x-show="costingProductSize" class="mt-3 text-sm text-[var(--color-ink-soft)]" x-text="t('costing.packaging.size', { size: productSizeLabel(costingProductSize) })"></p>
+ <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-[var(--color-line)] px-5 py-3">
+ <h3 id="costing-packaging-heading" class="text-lg font-semibold text-[var(--color-ink-strong)]">{{ __('workbench.costing.packaging.title') }}</h3>
+ <p x-show="costingProductSize" class="text-sm text-[var(--color-ink-soft)]" x-text="t('costing.packaging.size', { size: productSizeLabel(costingProductSize) })"></p>
  </div>
 
  <template x-if="displayedPackagingCostRows.length === 0">
@@ -182,17 +176,17 @@
  <div class="bg-[var(--color-field-muted)] px-4 py-3 font-medium text-[var(--color-ink-strong)]" x-text="t('costing.packaging.batch_cost', { currency: costingCurrency })"></div>
  </div>
 
- <div class="divide-y divide-[var(--color-line)] bg-white">
+ <div class="bg-white">
  <template x-for="(row, index) in displayedPackagingCostRows" :key="row.id">
  <div :class="index % 2 === 1 ? 'sk-row-stripe' : ''" class="grid grid-cols-[minmax(0,1.8fr)_9rem_9rem_9rem_9rem] gap-px bg-[var(--color-line)] text-sm">
- <div class="flex items-center bg-[var(--sk-row-bg,white)] px-4 py-2">
+ <div class="flex flex-col justify-center bg-[var(--sk-row-bg,white)] px-4 py-1">
  <p class="font-medium text-[var(--color-ink-strong)]" x-text="row.name"></p>
- <p x-show="row.material_code" x-text="row.material_code" class="mt-1 font-mono text-xs font-medium text-[var(--color-ink-soft)]"></p>
+ <p x-show="row.material_code" x-text="row.material_code" class="font-mono text-xs font-medium text-[var(--color-ink-soft)]"></p>
  </div>
- <div class="numeric flex items-center bg-[var(--sk-row-bg,white)] px-4 py-2 text-[var(--color-ink-soft)]">
+ <div class="numeric flex items-center bg-[var(--sk-row-bg,white)] px-4 py-1 text-[var(--color-ink-soft)]">
  <span class="sk-decimal-aligned" :style="decimalAlignmentStyle(row.quantity)" x-text="formatPackagingQuantity(row.quantity)"></span>
  </div>
- <div class="flex items-center bg-[var(--sk-row-bg,white)] px-3 py-2">
+ <div class="flex items-center bg-[var(--sk-row-bg,white)] px-3 py-1">
  <input
  :value="row.unit_cost === null || row.unit_cost === '' ? '' : format(row.unit_cost, 2)"
  @change="updatePackagingUnitCost(row, $event.target.value)"
@@ -201,11 +195,11 @@
  inputmode="decimal"
  :aria-label="t('costing.accessibility.unit_price_for', { item: row.name })"
  :style="decimalAlignmentStyle(row.unit_cost)"
- class="numeric sk-decimal-aligned w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-field)] py-2 text-sm text-[var(--color-ink-strong)] transition"
+ class="numeric sk-decimal-aligned w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-field)] py-1.5 text-sm text-[var(--color-ink-strong)] transition"
  />
  </div>
- <div class="numeric flex items-center bg-[var(--sk-row-bg,white)] px-4 py-2 font-medium text-[var(--color-ink-strong)]"><span class="sk-decimal-aligned" :style="decimalAlignmentStyle(packagingCostPerFinishedUnitForRow(row))" x-text="packagingCostPerFinishedUnitForRow(row) === null ? '' : format(packagingCostPerFinishedUnitForRow(row), 2)"></span></div>
- <div class="numeric flex items-center bg-[var(--sk-row-bg,white)] px-4 py-2 font-medium text-[var(--color-ink-strong)]">
+ <div class="numeric flex items-center bg-[var(--sk-row-bg,white)] px-4 py-1 font-medium text-[var(--color-ink-strong)]"><span class="sk-decimal-aligned" :style="decimalAlignmentStyle(packagingCostPerFinishedUnitForRow(row))" x-text="packagingCostPerFinishedUnitForRow(row) === null ? '' : format(packagingCostPerFinishedUnitForRow(row), 2)"></span></div>
+ <div class="numeric flex items-center bg-[var(--sk-row-bg,white)] px-4 py-1 font-medium text-[var(--color-ink-strong)]">
      <template x-if="costingUnitsProducedValue > 0 && packagingBatchCostForRow(row) !== null"><span class="sk-decimal-aligned inline-flex" :style="decimalAlignmentStyle(packagingBatchCostForRow(row))" x-text="format(packagingBatchCostForRow(row), 2)"></span></template>
      <template x-if="costingUnitsProducedValue <= 0"><span x-text="t('costing.summary.enter_finished_units')"></span></template>
      <template x-if="costingUnitsProducedValue > 0 && packagingBatchCostForRow(row) === null"><span x-text="t('costing.summary.prices_required')"></span></template>

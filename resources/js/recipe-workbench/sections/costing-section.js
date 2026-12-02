@@ -247,7 +247,11 @@ export function createCostingSection(payload) {
                 }
             });
 
-            return rows;
+            // The phase label shows once per group; later rows keep it for screen readers only.
+            return rows.map((row, index) => ({
+                ...row,
+                startsPhase: index === 0 || rows[index - 1].phaseLabel !== row.phaseLabel,
+            }));
         },
 
         costingRowForPhaseItem(phaseKey, row, index) {

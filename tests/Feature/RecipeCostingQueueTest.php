@@ -254,3 +254,18 @@ assert.equal(workbench.editingRecipeRevision, 4);
 assert.equal(registry.blocksNavigation(), false);
 JS);
 });
+
+it('marks only the first costing row of each phase as starting a phase group', function (): void {
+    runRecipeWorkbenchScenario(<<<'JS'
+Object.defineProperty(workbench, 'isCosmeticFormula', { configurable: true, value: true });
+workbench.oilWeight = 1000;
+workbench.oilUnit = 'g';
+workbench.phaseOrder = [{ key: 'water', name: 'Water phase' }, { key: 'oil', name: 'Oil phase' }];
+workbench.phaseItems = {
+    water: [{ id: 'aqua', ingredient_id: 1, name: 'Water', percentage: 60 }, { id: 'gly', ingredient_id: 2, name: 'Glycerin', percentage: 5 }],
+    oil: [{ id: 'shea', ingredient_id: 3, name: 'Shea', percentage: 35 }],
+};
+
+assert.deepEqual(workbench.costingFormulaRows.map((row) => row.startsPhase), [true, false, true]);
+JS);
+});

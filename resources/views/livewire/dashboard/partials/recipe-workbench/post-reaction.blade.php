@@ -1,6 +1,6 @@
 <section class="space-y-4" aria-labelledby="post-reaction-heading">
- <div id="post-reaction-phases" class="overflow-hidden sk-card sk-zone-work sk-phase-craft sk-tone-summary transition-shadow duration-300">
- <div class="sk-section-header sk-section-header-formula border-b border-[var(--color-line)] px-5 py-4">
+ <div id="post-reaction-phases" class="overflow-hidden sk-card sk-soap-worksheet sk-zone-work sk-phase-craft sk-tone-summary transition-shadow duration-300">
+ <div class="sk-section-header sk-section-header-formula border-b border-[var(--color-line)] px-5 py-4 lg:py-3">
  <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
  <div>
  <h3 id="post-reaction-heading" class="text-lg font-semibold text-[var(--color-ink-strong)]">{{ __('workbench.additions.title') }} <x-contextual-help.trigger topic="soap.post_reaction_additions" :topics="$contextualHelp['topics'] ?? []" /></h3>
@@ -16,9 +16,9 @@
  <div class="space-y-5 [&>div:first-of-type]:border-t-0 [&>div:last-of-type]:border-b-0">
  <template x-if="additiveRows.length > 0 || canDropRowInPhase('additives')">
  <div id="soap-phase-additives" class="overflow-hidden border-y border-[var(--color-line)] transition-shadow duration-300">
- <div class="sk-section-header sk-section-header-formula border-b border-[var(--color-line)] px-4 py-3">
+ <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[var(--color-line)] bg-[var(--color-panel)] px-4 py-2">
  <p class="font-medium text-[var(--color-ink-strong)]">{{ __('workbench.common.additives') }}</p>
- <p class="mt-1 text-xs text-[var(--color-ink-soft)]">{{ __('workbench.additions.additives_help') }}</p>
+ <p class="text-xs text-[var(--color-ink-soft)]">{{ __('workbench.additions.additives_help') }}</p>
  </div>
 	 <div class="hidden touch-pan-x text-sm lg:grid lg:grid-cols-[2.75rem_minmax(0,1.8fr)_8.5rem_8.5rem_2.75rem] lg:gap-px lg:bg-[var(--color-line)]">
 	 <div class="bg-[var(--color-field-muted)] px-3 py-2.5 sk-formula-table-y"></div>
@@ -53,17 +53,17 @@
  </div>
 		 <div class="col-span-2 row-start-2 flex flex-col justify-center bg-white sk-formula-table-cell lg:col-span-1 lg:col-start-2 lg:px-4 lg:row-start-auto">
  <p class="sk-formula-table-name flex items-center gap-1.5 font-medium text-[var(--color-ink-strong)]"><span x-text="row.name"></span><span x-show="row.is_user_owned" class="inline-block size-1.5 rounded-full bg-[var(--color-ink-soft)] opacity-60" title="User-created or user-modified ingredient"></span></p>
- <p class="sk-formula-table-inci mt-1 text-[var(--color-ink-soft)]" x-text="row.inci_name"></p>
+ <p class="sk-formula-table-inci mt-1 lg:mt-px text-[var(--color-ink-soft)]" x-text="row.inci_name"></p>
  </div>
  <div class="col-span-full row-start-3 grid grid-cols-2 gap-3 lg:contents">
 		 <div class="flex flex-col gap-2 bg-white sk-formula-table-cell lg:flex-row lg:items-center lg:px-3">
 	 <span class="sk-eyebrow text-center lg:hidden">{{ ($isLiquidSoapWorkbench ?? false) ? __('workbench.liquid.final_share_label') : __('workbench.settings.soap_percentage_entry_label') }}</span>
  @if ($isLiquidSoapWorkbench ?? false)
  {{-- Liquid soap additions are always authored as a share of the finished batch. --}}
- <input x-effect="syncFormattedInput($el, liquidAdditionShare(row), 2)" @input="setLiquidAdditionShare(row, $event.target.value)" @blur="normalizeDecimalBlur($event); $el.value = format(liquidAdditionShare(row), 2)" type="text" inputmode="decimal" data-workbench-amount-input="percentage" :aria-label="t('liquid.final_share_for', { ingredient: row.name })" :style="decimalAlignmentStyle(liquidAdditionShare(row))" class="numeric sk-decimal-aligned w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-field)] py-2 text-sm text-[var(--color-ink-strong)] transition" />
+ <input x-effect="syncFormattedInput($el, liquidAdditionShare(row), 2)" @input="setLiquidAdditionShare(row, $event.target.value)" @blur="normalizeDecimalBlur($event); $el.value = format(liquidAdditionShare(row), 2)" type="text" inputmode="decimal" data-workbench-amount-input="percentage" :aria-label="t('liquid.final_share_for', { ingredient: row.name })" :style="decimalAlignmentStyle(liquidAdditionShare(row))" class="numeric sk-decimal-aligned w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-field)] py-2 lg:py-1 text-sm text-[var(--color-ink-strong)] transition" />
  @else
  <template x-if="editMode === 'percentage'">
- <input x-model="row.percentage" x-effect="syncFormattedInput($el, row.percentage, 2)" @blur="normalizeDecimalBlur($event); row.percentage = format(clampPercentage($event.target.value), 2)" type="text" inputmode="decimal" data-workbench-amount-input="percentage" :aria-label="t('cosmetic.percentage_for', { ingredient: row.name })" :style="decimalAlignmentStyle(row.percentage)" class="numeric sk-decimal-aligned w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-field)] py-2 text-sm text-[var(--color-ink-strong)] transition" />
+ <input x-model="row.percentage" x-effect="syncFormattedInput($el, row.percentage, 2)" @blur="normalizeDecimalBlur($event); row.percentage = format(clampPercentage($event.target.value), 2)" type="text" inputmode="decimal" data-workbench-amount-input="percentage" :aria-label="t('cosmetic.percentage_for', { ingredient: row.name })" :style="decimalAlignmentStyle(row.percentage)" class="numeric sk-decimal-aligned w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-field)] py-2 lg:py-1 text-sm text-[var(--color-ink-strong)] transition" />
  </template>
  <template x-if="editMode !== 'percentage'">
  <span class="numeric sk-decimal-aligned inline-flex min-h-10 items-center text-sm text-[var(--color-ink-soft)]" :style="decimalAlignmentStyle(row.percentage)" x-text="`${format(row.percentage, 2)}%`"></span>
@@ -76,7 +76,7 @@
  <span class="numeric sk-decimal-aligned inline-flex min-h-10 items-center" :style="decimalAlignmentStyle(liquidAdditionWeight(row))" x-text="`${format(liquidAdditionWeight(row), additionWeightDecimals(liquidAdditionWeight(row)))}`"></span>
  @else
  <template x-if="editMode === 'weight'">
- <input x-effect="syncFormattedInput($el, rowWeight(row), additionWeightDecimals(rowWeight(row)))" @input="updatePercentageFromWeight(row, $event.target.value)" @blur="normalizeDecimalBlur($event); $el.value = format(rowWeight(row), additionWeightDecimals(rowWeight(row)))" type="text" inputmode="decimal" data-workbench-amount-input="weight" :aria-label="t('cosmetic.weight_for', { ingredient: row.name })" :style="decimalAlignmentStyle(rowWeight(row))" class="numeric sk-decimal-aligned w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-field)] py-2 text-sm text-[var(--color-ink-strong)] transition" />
+ <input x-effect="syncFormattedInput($el, rowWeight(row), additionWeightDecimals(rowWeight(row)))" @input="updatePercentageFromWeight(row, $event.target.value)" @blur="normalizeDecimalBlur($event); $el.value = format(rowWeight(row), additionWeightDecimals(rowWeight(row)))" type="text" inputmode="decimal" data-workbench-amount-input="weight" :aria-label="t('cosmetic.weight_for', { ingredient: row.name })" :style="decimalAlignmentStyle(rowWeight(row))" class="numeric sk-decimal-aligned w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-field)] py-2 lg:py-1 text-sm text-[var(--color-ink-strong)] transition" />
  </template>
  <template x-if="editMode !== 'weight'">
  <span class="numeric sk-decimal-aligned inline-flex min-h-10 items-center" :style="decimalAlignmentStyle(rowWeight(row))" x-text="`${format(rowWeight(row), additionWeightDecimals(rowWeight(row)))}`"></span>
@@ -105,9 +105,9 @@
 
  <template x-if="fragranceRows.length > 0">
  <div id="soap-phase-fragrance" class="overflow-hidden border-y border-[var(--color-line)] transition-shadow duration-300">
- <div class="sk-section-header sk-section-header-formula border-b border-[var(--color-line)] px-4 py-3">
+ <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[var(--color-line)] bg-[var(--color-panel)] px-4 py-2">
  <p class="font-medium text-[var(--color-ink-strong)]">{{ __('workbench.common.fragrance') }}</p>
- <p class="mt-1 text-xs text-[var(--color-ink-soft)]">{{ __('workbench.additions.fragrance_help') }}</p>
+ <p class="text-xs text-[var(--color-ink-soft)]">{{ __('workbench.additions.fragrance_help') }}</p>
  </div>
 	 <div class="hidden touch-pan-x text-sm lg:grid lg:grid-cols-[2.75rem_minmax(0,1.8fr)_8.5rem_8.5rem_2.75rem] lg:gap-px lg:bg-[var(--color-line)]">
 	 <div class="bg-[var(--color-field-muted)] px-3 py-2.5 sk-formula-table-y"></div>
@@ -142,17 +142,17 @@
  </div>
 		 <div class="col-span-2 row-start-2 flex flex-col justify-center bg-white sk-formula-table-cell lg:col-span-1 lg:col-start-2 lg:px-4 lg:row-start-auto">
  <p class="sk-formula-table-name flex items-center gap-1.5 font-medium text-[var(--color-ink-strong)]"><span x-text="row.name"></span><span x-show="row.is_user_owned" class="inline-block size-1.5 rounded-full bg-[var(--color-ink-soft)] opacity-60" title="User-created or user-modified ingredient"></span></p>
- <p class="sk-formula-table-inci mt-1 text-[var(--color-ink-soft)]" x-text="row.inci_name"></p>
+ <p class="sk-formula-table-inci mt-1 lg:mt-px text-[var(--color-ink-soft)]" x-text="row.inci_name"></p>
  </div>
  <div class="col-span-full row-start-3 grid grid-cols-2 gap-3 lg:contents">
 		 <div class="flex flex-col gap-2 bg-white sk-formula-table-cell lg:flex-row lg:items-center lg:px-3">
 	 <span class="sk-eyebrow text-center lg:hidden">{{ ($isLiquidSoapWorkbench ?? false) ? __('workbench.liquid.final_share_label') : __('workbench.settings.soap_percentage_entry_label') }}</span>
  @if ($isLiquidSoapWorkbench ?? false)
  {{-- Liquid soap additions are always authored as a share of the finished batch. --}}
- <input x-effect="syncFormattedInput($el, liquidAdditionShare(row), 2)" @input="setLiquidAdditionShare(row, $event.target.value)" @blur="normalizeDecimalBlur($event); $el.value = format(liquidAdditionShare(row), 2)" type="text" inputmode="decimal" data-workbench-amount-input="percentage" :aria-label="t('liquid.final_share_for', { ingredient: row.name })" :style="decimalAlignmentStyle(liquidAdditionShare(row))" class="numeric sk-decimal-aligned w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-field)] py-2 text-sm text-[var(--color-ink-strong)] transition" />
+ <input x-effect="syncFormattedInput($el, liquidAdditionShare(row), 2)" @input="setLiquidAdditionShare(row, $event.target.value)" @blur="normalizeDecimalBlur($event); $el.value = format(liquidAdditionShare(row), 2)" type="text" inputmode="decimal" data-workbench-amount-input="percentage" :aria-label="t('liquid.final_share_for', { ingredient: row.name })" :style="decimalAlignmentStyle(liquidAdditionShare(row))" class="numeric sk-decimal-aligned w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-field)] py-2 lg:py-1 text-sm text-[var(--color-ink-strong)] transition" />
  @else
  <template x-if="editMode === 'percentage'">
- <input x-model="row.percentage" x-effect="syncFormattedInput($el, row.percentage, 2)" @blur="normalizeDecimalBlur($event); row.percentage = format(clampPercentage($event.target.value), 2)" type="text" inputmode="decimal" data-workbench-amount-input="percentage" :aria-label="t('cosmetic.percentage_for', { ingredient: row.name })" :style="decimalAlignmentStyle(row.percentage)" class="numeric sk-decimal-aligned w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-field)] py-2 text-sm text-[var(--color-ink-strong)] transition" />
+ <input x-model="row.percentage" x-effect="syncFormattedInput($el, row.percentage, 2)" @blur="normalizeDecimalBlur($event); row.percentage = format(clampPercentage($event.target.value), 2)" type="text" inputmode="decimal" data-workbench-amount-input="percentage" :aria-label="t('cosmetic.percentage_for', { ingredient: row.name })" :style="decimalAlignmentStyle(row.percentage)" class="numeric sk-decimal-aligned w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-field)] py-2 lg:py-1 text-sm text-[var(--color-ink-strong)] transition" />
  </template>
  <template x-if="editMode !== 'percentage'">
  <span class="numeric sk-decimal-aligned inline-flex min-h-10 items-center text-sm text-[var(--color-ink-soft)]" :style="decimalAlignmentStyle(row.percentage)" x-text="`${format(row.percentage, 2)}%`"></span>
@@ -165,7 +165,7 @@
  <span class="numeric sk-decimal-aligned inline-flex min-h-10 items-center" :style="decimalAlignmentStyle(liquidAdditionWeight(row))" x-text="`${format(liquidAdditionWeight(row), additionWeightDecimals(liquidAdditionWeight(row)))}`"></span>
  @else
  <template x-if="editMode === 'weight'">
- <input x-effect="syncFormattedInput($el, rowWeight(row), additionWeightDecimals(rowWeight(row)))" @input="updatePercentageFromWeight(row, $event.target.value)" @blur="normalizeDecimalBlur($event); $el.value = format(rowWeight(row), additionWeightDecimals(rowWeight(row)))" type="text" inputmode="decimal" data-workbench-amount-input="weight" :aria-label="t('cosmetic.weight_for', { ingredient: row.name })" :style="decimalAlignmentStyle(rowWeight(row))" class="numeric sk-decimal-aligned w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-field)] py-2 text-sm text-[var(--color-ink-strong)] transition" />
+ <input x-effect="syncFormattedInput($el, rowWeight(row), additionWeightDecimals(rowWeight(row)))" @input="updatePercentageFromWeight(row, $event.target.value)" @blur="normalizeDecimalBlur($event); $el.value = format(rowWeight(row), additionWeightDecimals(rowWeight(row)))" type="text" inputmode="decimal" data-workbench-amount-input="weight" :aria-label="t('cosmetic.weight_for', { ingredient: row.name })" :style="decimalAlignmentStyle(rowWeight(row))" class="numeric sk-decimal-aligned w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-field)] py-2 lg:py-1 text-sm text-[var(--color-ink-strong)] transition" />
  </template>
  <template x-if="editMode !== 'weight'">
  <span class="numeric sk-decimal-aligned inline-flex min-h-10 items-center" :style="decimalAlignmentStyle(rowWeight(row))" x-text="`${format(rowWeight(row), additionWeightDecimals(rowWeight(row)))}`"></span>

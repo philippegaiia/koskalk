@@ -854,6 +854,15 @@
             justify-content: center;
             padding-block: 8px;
         }
+
+        .sk-soap-worksheet .sk-formula-table-cell,
+        .sk-soap-worksheet .sk-formula-table-handle-cell {
+            padding-block: 3px;
+        }
+
+        .sk-soap-worksheet .sk-formula-table-action-cell {
+            padding-block: 1px;
+        }
     }
 
     .sk-section-header {

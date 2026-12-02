@@ -1,6 +1,8 @@
 @php
     $isCosmeticWorkbench = $isCosmeticWorkbench ?? false;
-    $ingredientActionClasses = 'grid size-8 shrink-0 place-items-center rounded-lg text-[var(--color-ink-soft)] transition hover:bg-[var(--color-panel-strong)] hover:text-[var(--color-ink-strong)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-40 any-pointer-coarse:size-11';
+    $ingredientActionClasses = 'grid size-8 shrink-0 place-items-center rounded-lg text-[var(--color-ink-soft)] transition-colors hover:text-[var(--color-ink-strong)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-40! any-pointer-coarse:size-11 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100 pointer-fine:aria-expanded:opacity-100';
+    $ingredientAddClasses = 'grid size-8 shrink-0 place-items-center rounded-full group/add focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-40! any-pointer-coarse:size-11 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100 pointer-fine:aria-expanded:opacity-100';
+    $ingredientAddGlyphClasses = 'grid size-7 place-items-center rounded-full bg-[var(--color-button-primary)] text-[var(--color-on-accent)] transition-colors group-hover/add:bg-[var(--color-button-primary-hover)]';
 @endphp
 
 <aside class="space-y-4">
@@ -11,7 +13,7 @@
  </div>
  <p role="status" class="sr-only" x-text="ingredientPickerAnnouncement"></p>
 
- <div class="relative z-20 space-y-3 border-b border-[var(--color-line)] px-4 py-4">
+ <div class="sk-zone-rail-band relative z-20 space-y-3 border-b border-[var(--color-line)] px-4 py-4">
  <input x-ref="ingredientSearch" autocomplete="off" x-model="search" @input="ingredientPickerAnnouncement = ''" @keydown="navigateIngredientResults($event)" aria-controls="ingredient-picker-results" type="search" placeholder="{{ __('workbench.ingredients.search_placeholder') }}" aria-label="{{ __('workbench.ingredients.search_label') }}" class="sk-ingredient-filter-control w-full px-4 py-3 text-sm text-[var(--color-ink-strong)] placeholder:text-[var(--color-ink-soft)]" />
 
  <x-search-combobox
@@ -28,14 +30,12 @@
  />
  </div>
 
- <div id="ingredient-picker-results" x-ref="ingredientResults" @keydown="navigateIngredientResults($event)" class="relative z-10 max-h-[18rem] overflow-y-auto px-2 py-2 md:max-h-[22rem] lg:max-h-[24rem] xl:max-h-[600px]" role="region" aria-label="{{ __('workbench.accessibility.ingredient_list') }}">
+ <div id="ingredient-picker-results" x-ref="ingredientResults" @keydown="navigateIngredientResults($event)" class="relative z-10 max-h-[18rem] overflow-y-auto py-2 pr-3 pl-2 md:max-h-[22rem] lg:max-h-[24rem] xl:max-h-[600px]" role="region" aria-label="{{ __('workbench.accessibility.ingredient_list') }}">
  <template x-for="ingredient in filteredIngredients" :key="ingredient.id">
- <div x-id="['ingredient-picker-name', 'ingredient-picker-phases']" class="flex min-h-10 items-center gap-2 rounded-lg px-2 transition hover:bg-[var(--color-panel)] focus-within:bg-[var(--color-panel)] any-pointer-coarse:min-h-11">
- <template x-if="ingredient.image_url">
- <div x-data="{ imageFailed: false }" x-show="!imageFailed" class="sk-ingredient-image-tile size-6">
- <img x-on:error="imageFailed = true" :src="ingredient.image_url" alt="" loading="lazy" decoding="async" />
- </div>
- </template>
+ <div x-id="['ingredient-picker-name', 'ingredient-picker-phases']" class="group flex min-h-10 items-center gap-2 rounded-lg px-2 transition hover:bg-[var(--color-panel-muted)] focus-within:bg-[var(--color-panel-muted)] any-pointer-coarse:min-h-11">
+ <span class="sk-ingredient-category-glyph" aria-hidden="true">
+ <img x-show="ingredient.fallback_image_url" :src="ingredient.fallback_image_url" alt="" loading="lazy" decoding="async" />
+ </span>
  <p class="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium leading-5 text-[var(--color-ink-strong)]" :title="ingredient.name">
  <span :id="$id('ingredient-picker-name')" class="line-clamp-2" x-text="ingredient.name"></span>
  <span x-show="ingredient.is_user_owned" class="inline-block size-1.5 shrink-0 rounded-full bg-[var(--color-ink-soft)] opacity-60" role="img" aria-label="{{ __('workbench.accessibility.user_owned') }}" title="{{ __('workbench.accessibility.user_owned') }}"></span>
@@ -123,8 +123,8 @@
  <div class="flex justify-end">
  @if ($isCosmeticWorkbench)
  <template x-if="phaseOrder.length <= 1">
- <button type="button" data-ingredient-picker-add @click.stop="addIngredientFromBrowser(ingredient, cosmeticDefaultPhaseKey(), $event.detail === 0)" :disabled="formulaItemLimitReached()" :aria-disabled="formulaItemLimitReached().toString()" class="{{ $ingredientActionClasses }}" aria-label="{{ __('workbench.accessibility.add_ingredient') }}" :aria-describedby="$id('ingredient-picker-name')">
- <span class="grid size-6 place-items-center rounded-md border border-[var(--color-line-strong)]"><x-action-icon name="plus" /></span>
+ <button type="button" data-ingredient-picker-add @click.stop="addIngredientFromBrowser(ingredient, cosmeticDefaultPhaseKey(), $event.detail === 0)" :disabled="formulaItemLimitReached()" :aria-disabled="formulaItemLimitReached().toString()" class="{{ $ingredientAddClasses }}" aria-label="{{ __('workbench.accessibility.add_ingredient') }}" :aria-describedby="$id('ingredient-picker-name')">
+ <span class="{{ $ingredientAddGlyphClasses }}"><x-action-icon name="plus" class="stroke-2" /></span>
  </button>
  </template>
  <template x-if="phaseOrder.length > 1">
@@ -183,8 +183,8 @@
  });
  },
  }" @phase-chooser-opened.window="if ($event.detail.ingredientId !== ingredient.id) { close(); }" class="relative">
- <button type="button" x-ref="trigger" data-ingredient-picker-add @click.stop="toggle($event)" :disabled="formulaItemLimitReached()" :aria-disabled="formulaItemLimitReached().toString()" class="{{ $ingredientActionClasses }}" aria-label="{{ __('workbench.accessibility.choose_phase') }}" :aria-describedby="$id('ingredient-picker-name')" :aria-controls="$id('ingredient-picker-phases')" :aria-expanded="open.toString()">
- <span class="grid size-6 place-items-center rounded-md border border-[var(--color-line-strong)]"><x-action-icon name="plus" /></span>
+ <button type="button" x-ref="trigger" data-ingredient-picker-add @click.stop="toggle($event)" :disabled="formulaItemLimitReached()" :aria-disabled="formulaItemLimitReached().toString()" class="{{ $ingredientAddClasses }}" aria-label="{{ __('workbench.accessibility.choose_phase') }}" :aria-describedby="$id('ingredient-picker-name')" :aria-controls="$id('ingredient-picker-phases')" :aria-expanded="open.toString()">
+ <span class="{{ $ingredientAddGlyphClasses }}"><x-action-icon name="plus" class="stroke-2" /></span>
  </button>
  <template x-teleport="body">
  <div x-show="open"
@@ -214,8 +214,8 @@
  </div>
  </template>
  @else
- <button type="button" data-ingredient-picker-add @click.stop="addIngredientFromBrowser(ingredient, null, $event.detail === 0)" :disabled="formulaItemLimitReached()" :aria-disabled="formulaItemLimitReached().toString()" class="{{ $ingredientActionClasses }}" aria-label="{{ __('workbench.accessibility.add_ingredient') }}" :aria-describedby="$id('ingredient-picker-name')">
- <span class="grid size-6 place-items-center rounded-md border border-[var(--color-line-strong)]"><x-action-icon name="plus" /></span>
+ <button type="button" data-ingredient-picker-add @click.stop="addIngredientFromBrowser(ingredient, null, $event.detail === 0)" :disabled="formulaItemLimitReached()" :aria-disabled="formulaItemLimitReached().toString()" class="{{ $ingredientAddClasses }}" aria-label="{{ __('workbench.accessibility.add_ingredient') }}" :aria-describedby="$id('ingredient-picker-name')">
+ <span class="{{ $ingredientAddGlyphClasses }}"><x-action-icon name="plus" class="stroke-2" /></span>
  </button>
  @endif
  </div>

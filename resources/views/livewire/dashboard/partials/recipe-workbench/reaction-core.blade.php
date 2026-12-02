@@ -19,8 +19,8 @@
  <div class="bg-[var(--color-field-muted)] px-4 py-2.5 sk-formula-table-y"></div>
  </div>
 
- <div class="divide-y divide-[var(--color-line)] bg-white">
- <template x-for="row in oilRows" :key="row.id">
+ <div class="bg-white">
+ <template x-for="(row, index) in oilRows" :key="row.id">
  <div @dragover="allowPhaseDrop('saponified_oils', $event, row.id)"
  @drop="dropDraggedRow('saponified_oils', $event, row.id)"
  @dragleave="leaveRowDropTarget($event)"
@@ -28,6 +28,7 @@
  'sk-formula-insertion-before': isDropTarget('saponified_oils', row.id),
  'sk-formula-insertion-after': isDropTarget('saponified_oils') && rowIsLastDropTarget('saponified_oils', row.id),
  'opacity-75': isDraggedRow('saponified_oils', row.id),
+ 'sk-formula-row-stripe': index % 2 === 1,
  }"
  :data-workbench-row-id="row.id"
  x-effect="animateAddedIngredientRow($el, row.id)"
@@ -46,7 +47,7 @@
  <div class="flex w-full items-center justify-between gap-3">
  <div class="min-w-0 flex-1">
  <p class="sk-formula-table-name flex items-center gap-1.5 font-medium text-[var(--color-ink-strong)]"><span x-text="row.name"></span><span x-show="row.is_user_owned" class="inline-block size-1.5 rounded-full bg-[var(--color-ink-soft)] opacity-60" title="User-created or user-modified ingredient"></span></p>
- <p class="sk-formula-table-inci mt-1 lg:mt-px text-[var(--color-ink-soft)]" x-text="row.inci_name"></p>
+ <p class="sk-formula-table-inci mt-1 lg:mt-0.5 text-[var(--color-ink-soft)]" x-text="row.inci_name"></p>
  </div>
  <div x-data="{
  open: false,

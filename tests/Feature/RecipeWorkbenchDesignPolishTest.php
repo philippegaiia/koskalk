@@ -764,7 +764,7 @@ it('keeps formula table lines compact with responsive vertical padding', functio
             'sk-formula-table-cell' => ['padding-block' => '8px'],
             'sk-formula-table-action-cell' => ['padding-block' => '0'],
             'sk-formula-table-handle-cell' => ['padding-block' => '0', 'align-items' => 'center'],
-            'sk-formula-table-name' => ['line-height' => '18px'],
+            'sk-formula-table-name' => ['line-height' => '17px'],
             'sk-formula-table-inci' => ['font-size' => '12px', 'line-height' => '14px'],
         ],
         'desktop' => [
@@ -1209,7 +1209,7 @@ it('uses accessible currentColor SVG action icons across the soap workbench cont
 
     expect($ingredientBrowser)
         ->toContain('<x-action-icon name="info" />')
-        ->toContain('<x-action-icon name="plus" />')
+        ->toContain('<x-action-icon name="plus" class="stroke-2" />')
         ->not->toContain('<span>+</span>');
 
     expect($formulaSettings)
@@ -1231,7 +1231,8 @@ it('uses accessible currentColor SVG action icons across the soap workbench cont
 
     expect($cosmeticFormula)
         ->toContain('<x-action-icon name="drag" :prominent="true" />')
-        ->toContain('<x-action-icon name="info" />')
+        ->not->toContain('<x-action-icon name="info" />')
+        ->not->toContain('ingredientHasInspector')
         ->not->toContain('<x-action-icon name="close" />')
         ->not->toContain('⋮⋮')
         ->not->toContain('>×</button>')
@@ -1258,7 +1259,7 @@ it('keeps compact ingredient names readable and moves inci into the inspector', 
         ->toContain('line-clamp-2')
         ->toContain(':title="ingredient.name"')
         ->toContain('text-sm font-medium leading-5')
-        ->toContain('sk-ingredient-image-tile')
+        ->toContain('sk-ingredient-category-glyph')
         ->toContain('User-created or modified ingredient')
         ->toContain('<p class="sk-eyebrow">Ingredient</p>')
         ->toContain('x-ref="ingredientInspectorPanel"')
@@ -2358,7 +2359,6 @@ it('uses a restrained semantic color system for live workbench diagnostics', fun
         ->and($ingredientBrowser)
         ->not->toContain('sk-section-header-reference')
         ->toContain('sk-tone-catalog')
-        ->not->toContain('bg-[var(--color-button-primary)]')
         ->and($reactionCore)
         ->toContain('sk-section-header-formula')
         ->toContain('sk-tone-chemistry')
@@ -2570,18 +2570,20 @@ it('uses the open setup tone surfaces for collapsed and sticky formula summaries
         ->toContain('background: color-mix(in oklab, var(--sk-tone-soft) 34%, var(--color-panel) 66%);');
 });
 
-it('shows only ingredient photos in compact soap and cosmetic picker rows', function (): void {
+it('shows a decorative category illustration in a fixed slot on soap and cosmetic picker rows', function (): void {
     foreach ([false, true] as $isCosmeticWorkbench) {
         $picker = renderIngredientPickerDom($isCosmeticWorkbench);
 
         $count = $picker->querySelector('h3 + [role="status"]');
         $results = $picker->querySelector('[role="region"][aria-label="Ingredient list"]');
-        $photo = $results->querySelector('img');
+        $slot = $results->querySelector('.sk-ingredient-category-glyph');
+        $illustration = $slot?->querySelector('img');
 
         expect($count)->not->toBeNull()
             ->and($results->querySelectorAll('img')->length)->toBe(1)
-            ->and($photo->getAttribute(':src'))->toBe('ingredient.image_url')
-            ->and($photo->getAttribute('alt'))->toBe('');
+            ->and($slot?->getAttribute('aria-hidden'))->toBe('true')
+            ->and($illustration->getAttribute(':src'))->toBe('ingredient.fallback_image_url')
+            ->and($illustration->getAttribute('alt'))->toBe('');
     }
 });
 

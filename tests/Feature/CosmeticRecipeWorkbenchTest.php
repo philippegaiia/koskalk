@@ -638,7 +638,7 @@ it('uses shared row actions and ownership affordances for cosmetic ingredients',
         ->toContain('<x-recipe-workbench.formula-row-actions')
         ->toContain('phase-key-expression="phase.key"')
         ->toContain('<x-action-icon name="drag" :prominent="true" />')
-        ->toContain('<x-action-icon name="info" />')
+        ->not->toContain('<x-action-icon name="info" />')
         ->toContain('role="img"')
         ->toContain('aria-label="{{ __(\'workbench.accessibility.user_owned\') }}"')
         ->not->toContain('>×</button>')
@@ -974,3 +974,16 @@ function cosmeticPayloadRow(Ingredient $ingredient, float $percentage, float $we
         'note' => null,
     ];
 }
+
+it('offers the soap chemistry inspector only on soap formulas', function (): void {
+    runRecipeWorkbenchScenario(<<<'JS'
+const oil = { koh_sap_value: 0.188, naoh_sap_value: 0.134, fatty_acid_profile: { oleic: 70 } };
+
+assert.equal(workbench.ingredientHasInspector(oil), true);
+assert.equal(workbench.ingredientHasInspector({ koh_sap_value: 0, fatty_acid_profile: {} }), false);
+
+workbench.productFamilySlug = 'cosmetic';
+
+assert.equal(workbench.ingredientHasInspector(oil), false);
+JS);
+});

@@ -46,14 +46,15 @@
  <div class="bg-[var(--color-field-muted)] px-4 py-2.5 sk-formula-table-y"></div>
  </div>
 
- <div class="divide-y divide-[var(--color-line)] bg-[var(--color-field)]">
- <template x-for="row in phaseItems[phase.key] ?? []" :key="row.id">
+ <div class="bg-[var(--color-field)]">
+ <template x-for="(row, index) in phaseItems[phase.key] ?? []" :key="row.id">
  <div @dragover="allowPhaseDrop(phase.key, $event, row.id)"
  @drop="dropDraggedRow(phase.key, $event, row.id)"
  @dragleave="leaveRowDropTarget($event)"
  :class="{
  'sk-formula-insertion-before': isDropTarget(phase.key, row.id),
  'opacity-75': isDraggedRow(phase.key, row.id),
+ 'sk-formula-row-stripe': index % 2 === 1,
  }"
  :data-workbench-row-id="row.id"
  x-effect="animateAddedIngredientRow($el, row.id)"
@@ -73,56 +74,6 @@
  <div class="min-w-0 flex-1">
  <p class="sk-formula-table-name flex items-center gap-1.5 font-medium text-[var(--color-ink-strong)]"><span x-text="row.name"></span><span x-show="row.is_user_owned" class="inline-block size-1.5 rounded-full bg-[var(--color-ink-soft)] opacity-60" role="img" aria-label="{{ __('workbench.accessibility.user_owned') }}" title="{{ __('workbench.accessibility.user_owned') }}"></span></p>
  <p class="sk-formula-table-inci mt-1 text-[var(--color-ink-soft)]" x-text="row.inci_name"></p>
- </div>
- <div x-data="{
- open: false,
- panelStyle: '',
- reposition() {
- const panelWidth = 256;
- const gutter = 16;
- const rect = this.$refs.trigger.getBoundingClientRect();
- const left = Math.max(gutter, Math.min(window.innerWidth - panelWidth - gutter, rect.right - panelWidth));
- const top = Math.min(window.innerHeight - gutter, rect.bottom + 8);
-
- this.panelStyle = `position: fixed; top: ${top}px; left: ${left}px; width: ${panelWidth}px;`;
- },
- }"
- class="relative shrink-0"
- x-cloak>
- <template x-if="ingredientHasInspector(row)">
- <button type="button"
- x-ref="trigger"
- @mouseenter="open = true; reposition()"
- @mouseleave="open = false"
- @focus="open = true; reposition()"
- @blur="open = false"
- @click.prevent="open = !open; if (open) { reposition(); }"
-	 class="grid size-9 place-items-center rounded-full text-[var(--color-ink-soft)] transition hover:bg-[var(--color-field-muted)] hover:text-[var(--color-ink-strong)] focus-visible:bg-[var(--color-field-muted)]" aria-label="{{ __('workbench.cosmetic.show_ingredient_details') }}" aria-haspopup="dialog" :aria-expanded="open.toString()">
- <x-action-icon name="info" />
- </button>
- </template>
- <template x-teleport="body">
- <div x-show="open"
- x-transition.opacity
- @mouseenter="open = true"
- @mouseleave="open = false"
-	 @click.outside="open = false"
-	 @keydown.escape.window="open = false"
-	 @scroll.window="if (open) { reposition(); }"
- @resize.window="if (open) { reposition(); }"
- :style="panelStyle"
- class="z-[80] rounded-[1.25rem] border border-[var(--color-line)] bg-[var(--color-panel)] p-3">
- <p class="sk-eyebrow">{{ __('workbench.ingredients.properties') }}</p>
- <div class="mt-2.5 space-y-1.5 text-xs text-[var(--color-ink-soft)]">
- <template x-for="detail in ingredientInspectorRows(row)" :key="detail.label">
- <div class="flex items-center justify-between gap-3 rounded-xl bg-[var(--color-panel)] px-3 py-2">
- <span x-text="detail.label"></span>
- <span class="numeric font-medium text-[var(--color-ink-strong)]" x-text="detail.value"></span>
- </div>
- </template>
- </div>
- </div>
- </template>
  </div>
  </div>
  </div>

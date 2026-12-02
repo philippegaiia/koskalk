@@ -718,6 +718,10 @@ function createCatalogSection() {
         },
 
         ingredientHasInspector(ingredient) {
+            if (this.isCosmeticFormula) {
+                return false;
+            }
+
             return this.ingredientInspectorRows(ingredient).length > 0
                 || this.ingredientFattyAcidRows(ingredient).length > 0;
         },

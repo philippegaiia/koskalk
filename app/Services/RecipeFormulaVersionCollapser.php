@@ -20,7 +20,7 @@ class RecipeFormulaVersionCollapser
         'formula_shares' => 'source_version_id',
     ];
 
-    /** @return array{recipe_id: int, kept_version_id: ?int, removed_version_ids: list<int>, repointed: array<string, int>, skipped_reason: ?string} */
+    /** @return array{recipe_id: int, kept_version_id: ?int, removed_version_ids: list<int>, dropped_costing_version_ids: list<int>, repointed: array<string, int>, skipped_reason: ?string} */
     public function collapse(int $recipeId, bool $apply): array
     {
         return DB::transaction(function () use ($recipeId, $apply): array {
@@ -42,6 +42,7 @@ class RecipeFormulaVersionCollapser
                 'recipe_id' => $recipeId,
                 'kept_version_id' => $kept?->id,
                 'removed_version_ids' => [],
+                'dropped_costing_version_ids' => [],
                 'repointed' => array_fill_keys(array_keys(self::REFERENCES), 0),
                 'skipped_reason' => null,
             ];
@@ -84,6 +85,9 @@ class RecipeFormulaVersionCollapser
             }
 
             $result['removed_version_ids'] = $removedIds;
+            $result['dropped_costing_version_ids'] = $moveCosting
+                ? []
+                : array_values(array_intersect($removedIds, $costings->keys()->all()));
             if ($removedIds !== []) {
                 foreach (self::REFERENCES as $table => $column) {
                     $references = DB::table($table)->whereIn($column, $removedIds);

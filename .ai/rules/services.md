@@ -50,7 +50,7 @@ Ingredient internal lot settings and per-period counters are separate from produ
 Resolve feature grants from the workspace actual owner's current active entitlement, never from a member's personal plan or the default-plan fallback. Null feature flags deny; unlimited limits do not grant features. Production Bench plan eligibility creates missing grants only and must preserve existing active/cancelled states.
 
 ## Saved formula costing is shared within the workspace
-Workspace-owned saved formulas have one canonical costing shared by all authorized members. User identity records authorship, not separate costing selection. Preserve conflicting historical costing rows for explicit reconciliation; do not silently choose or delete them. Keep receipt/manual-price precedence and immutable production snapshots unchanged.
+Workspace-owned saved formulas have one canonical costing shared by all authorized members. User identity records authorship, not separate costing selection. Preserve conflicting historical costing rows for explicit reconciliation; do not silently choose or delete them. The one-time `recipes:collapse-formula-versions` collapse is the exception: it keeps the working copy's costing and drops older saved copies' costing, listing every affected recipe in its output. Keep receipt/manual-price precedence and immutable production snapshots unchanged.
 
 ## Costing reads project defaults without writes
 Loading costing or previewing production must not create, reconcile or delete costing rows. Project missing defaults in memory; explicit saves persist them. Preserve saved zero prices, duplicate packaging occurrences and saved currency. Saved formula/print/export outputs retain empty-costing behavior when no costing exists.

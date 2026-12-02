@@ -53,7 +53,14 @@ it('keeps the working copy and its newer costing', function (): void {
         ]);
     }
 
-    $this->artisan('recipes:collapse-formula-versions', ['--apply' => true])->assertSuccessful();
+    $this->artisan('recipes:collapse-formula-versions')
+        ->expectsOutputToContain("Old saved-copy costing to drop for 1 recipe, keeping the working copy costing: {$recipe->id} (Old lotion).")
+        ->assertSuccessful();
+    expect($savedCosting->fresh())->not->toBeNull();
+
+    $this->artisan('recipes:collapse-formula-versions', ['--apply' => true])
+        ->expectsOutputToContain("Old saved-copy costing dropped for 1 recipe, keeping the working copy costing: {$recipe->id} (Old lotion).")
+        ->assertSuccessful();
 
     $remaining = $recipe->versions()->withoutGlobalScopes()->sole();
     expect($remaining->id)->toBe($current->id)
@@ -103,7 +110,9 @@ it('leaves no orphan rows', function (): void {
     ]);
     $costing = $saved->costings()->create(['currency' => 'EUR']);
 
-    $this->artisan('recipes:collapse-formula-versions', ['--apply' => true])->assertSuccessful();
+    $this->artisan('recipes:collapse-formula-versions', ['--apply' => true])
+        ->doesntExpectOutputToContain('Old saved-copy costing')
+        ->assertSuccessful();
 
     foreach (['recipe_phases', 'recipe_items', 'recipe_version_costings', 'recipe_version_packaging_items', 'recipe_version_product_sizes'] as $table) {
         expect(DB::table($table)->where('recipe_version_id', $saved->id)->exists())->toBeFalse();

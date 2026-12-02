@@ -17,6 +17,7 @@ class CollapseFormulaVersions extends Command
         $apply = (bool) $this->option('apply');
         $outcomes = [];
         $kept = $removed = $skipped = 0;
+        $droppedCostingRecipes = [];
         $repointed = ['production_batches' => 0, 'production_runs' => 0, 'formula_shares' => 0];
 
         foreach (Recipe::withoutGlobalScopes()->select(['id', 'name'])->lazyById() as $recipe) {
@@ -26,6 +27,7 @@ class CollapseFormulaVersions extends Command
                 $recipe->name,
                 $outcome['kept_version_id'] ?? '—',
                 implode(', ', $outcome['removed_version_ids']) ?: '—',
+                implode(', ', $outcome['dropped_costing_version_ids']) ?: '—',
                 $outcome['skipped_reason'] ?? '—',
             ];
 
@@ -36,13 +38,16 @@ class CollapseFormulaVersions extends Command
             }
 
             $kept++;
+            if ($outcome['dropped_costing_version_ids'] !== []) {
+                $droppedCostingRecipes[] = "{$recipe->id} ({$recipe->name})";
+            }
             $removed += count($outcome['removed_version_ids']);
             foreach ($outcome['repointed'] as $table => $count) {
                 $repointed[$table] += $count;
             }
         }
 
-        $this->table(['Recipe ID', 'Recipe', 'Keep', $apply ? 'Removed' : 'Remove', 'Skipped reason'], $outcomes);
+        $this->table(['Recipe ID', 'Recipe', 'Keep', $apply ? 'Removed' : 'Remove', $apply ? 'Old costing dropped' : 'Old costing to drop', 'Skipped reason'], $outcomes);
         $this->info(sprintf('%s: %d kept, %d %s, %d skipped.', $apply ? 'Applied' : 'Preview', $kept, $removed, $apply ? 'removed' : 'removable', $skipped));
         $this->line(sprintf(
             'References: %d batches, %d runs, %d shares %s.',
@@ -51,6 +56,15 @@ class CollapseFormulaVersions extends Command
             $repointed['formula_shares'],
             $apply ? 'repointed' : 'to repoint',
         ));
+        if ($droppedCostingRecipes !== []) {
+            $this->warn(sprintf(
+                'Old saved-copy costing %s for %d %s, keeping the working copy costing: %s.',
+                $apply ? 'dropped' : 'to drop',
+                count($droppedCostingRecipes),
+                count($droppedCostingRecipes) === 1 ? 'recipe' : 'recipes',
+                implode(', ', $droppedCostingRecipes),
+            ));
+        }
         if (! $apply) {
             $this->comment('Preview only. Pass --apply to write the collapse.');
         }

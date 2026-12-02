@@ -107,6 +107,9 @@ it('eager loads localized names for visible blocked composite ingredients', func
 });
 
 it('counts distinct formulas across current backup and archived versions', function (): void {
+    // Exercise retained formula copies on the pre-collapse schema.
+    (require database_path('migrations/2026_12_02_063022_add_unique_recipe_id_to_recipe_versions.php'))->down();
+
     $user = User::factory()->create();
     $source = privateMutationIngredient($user, IngredientCategory::AromaticMaterials, 'Lavender');
     $recipe = privateMutationRecipe($user, 'Lavender Soap');
@@ -562,6 +565,9 @@ it('blocks inaccessible composite dependencies without leaking names or mutating
 });
 
 it('replaces an ingredient across current backup archived and costing-only versions without changing formula rows', function (): void {
+    // Exercise retained formula copies on the pre-collapse schema.
+    (require database_path('migrations/2026_12_02_063022_add_unique_recipe_id_to_recipe_versions.php'))->down();
+
     $user = User::factory()->create();
     $source = privateMutationIngredient($user, IngredientCategory::AromaticMaterials, 'Lavender');
     $replacement = privateMutationIngredient($user, IngredientCategory::AromaticMaterials, 'Lavender CO2');
@@ -642,6 +648,9 @@ it('clears costing prices when the user has no remembered replacement price', fu
 });
 
 it('uses the formula workspace replacement price regardless of costing author', function (): void {
+    // Exercise retained formula copies on the pre-collapse schema.
+    (require database_path('migrations/2026_12_02_063022_add_unique_recipe_id_to_recipe_versions.php'))->down();
+
     $formulaOwner = User::factory()->create();
     $otherCostingAuthor = User::factory()->create();
     $source = privateMutationIngredient($formulaOwner, IngredientCategory::Other, 'Old Additive');
@@ -846,6 +855,9 @@ it('deletes ingredient media after a successful replacement', function (): void 
 });
 
 it('removes an ingredient from current backup archived and costing-only versions while preserving formulas and unrelated rows', function (): void {
+    // Exercise retained formula copies on the pre-collapse schema.
+    (require database_path('migrations/2026_12_02_063022_add_unique_recipe_id_to_recipe_versions.php'))->down();
+
     $user = User::factory()->create();
     $source = privateMutationIngredient($user, IngredientCategory::Other, 'Old Additive');
     $unrelatedIngredient = privateMutationIngredient($user, IngredientCategory::Other, 'Kept Additive');

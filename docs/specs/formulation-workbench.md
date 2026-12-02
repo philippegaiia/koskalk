@@ -15,7 +15,7 @@ The current modern SoapCalc calculator page remains a useful reference for speed
 We should improve on it by adding:
 
 - phase-aware formulas
-- versioned ingredients and recipes
+- versioned ingredients and one formula row per recipe
 - produced glycerine for INCI generation
 - separate compliance review
 - richer catalog and admin stewardship
@@ -43,12 +43,12 @@ These rules are also documented in CLAUDE.md and `docs/developer/public-ui.md`.
 - the formulation page is the main workbench
 - live draft state stays local in the browser while editing
 - field edits trigger local recalculation only
-- database writes happen only on explicit actions
+- formula edits persist on Save. Instructions autosave independently of the formula and its save date.
 
 Explicit actions:
 
-- save draft
-- save as new version
+- save a draft before the first full save
+- save a validated formula in place
 - duplicate
 - run compliance
 - export
@@ -164,8 +164,6 @@ Live soap outputs must include:
 - target-sensitive qualities show subtle target-zone markers instead of implying every metric should simply be maximized
 - risk metrics use the same scale but communicate clearly that higher means more risk
 - high-KOH/liquid contexts hide or mark bar-only metrics as not applicable instead of showing misleading zero bars
-- saved versions are selectable from the workbench for comparison or for reopening into the editor
-- compare the current live formula against the loaded saved baseline with delta rows and a compact what-changed summary for key totals and quality metrics
 - advanced soap chemistry metrics behind progressive disclosure
 
 ## INCI requirement
@@ -188,7 +186,7 @@ KOH purity is not treated as water. The rest of commercial KOH may include potas
 
 Only oils with verified saponification data count as saponifying, inside a blend as well as on their own. The blend composition picker marks every fat or wax **Verified SAP** or **SAP unavailable**, so two catalogue entries for the same oil can be told apart. In Additives, a blend's oils without verified data stay listed as oils and are named in the "not counted" note under the superfat setting. Making Oils-phase blends use their components for the lye amount is a separate change, gated on an audit of production formulas.
 
-When compliance review is run for aromatic materials, the selected recipe version also needs the applicable IFRA product category so certificate limits can be checked in the right product context.
+When compliance review is run for aromatic materials, the formula needs the applicable IFRA product category so certificate limits can be checked in the right product context.
 
 ## Recipe media
 

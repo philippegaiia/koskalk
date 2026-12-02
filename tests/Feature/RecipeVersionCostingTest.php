@@ -1119,7 +1119,7 @@ it('keeps one canonical costing after workspace ownership transfers and attribut
     $this->assertDatabaseHas('current_material_prices', ['packaging_item_id' => $packaging->id, 'created_by_user_id' => $newOwner->id, 'source_id' => $costing->id]);
 });
 
-it('copies canonical costing to a separate version with the actual copy actor', function (): void {
+it('copies canonical costing to a separate recipe with the actual copy actor', function (): void {
     $author = User::factory()->create();
     $actor = User::factory()->create();
     $family = ProductFamily::factory()->create(['slug' => 'soap']);
@@ -1129,10 +1129,15 @@ it('copies canonical costing to a separate version with the actual copy actor', 
     $costing = $service->ensureCosting($source, $author);
     $costing->update(['units_produced' => 15]);
     $source->recipe()->withoutGlobalScopes()->firstOrFail()->workspace()->withoutGlobalScopes()->update(['owner_user_id' => $actor->id]);
+    $targetRecipe = Recipe::factory()->create([
+        'workspace_id' => $source->workspace_id,
+        'owner_type' => $source->owner_type,
+        'owner_id' => $source->owner_id,
+    ]);
     $target = RecipeVersion::factory()->create([
-        'recipe_id' => $source->recipe_id, 'workspace_id' => $source->workspace_id,
+        'recipe_id' => $targetRecipe->id, 'workspace_id' => $source->workspace_id,
         'owner_type' => $source->owner_type, 'owner_id' => $source->owner_id,
-        'is_current' => false, 'version_number' => 2,
+        'is_current' => true,
     ]);
 
     $service->copyToVersion($source, $target, $actor);

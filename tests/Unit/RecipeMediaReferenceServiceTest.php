@@ -16,6 +16,9 @@ beforeEach(function (): void {
 });
 
 it('returns the unique union of current content and every retained SOP snapshot', function (): void {
+    // Exercise retained formula copies on the pre-collapse schema.
+    (require database_path('migrations/2026_12_02_063022_add_unique_recipe_id_to_recipe_versions.php'))->down();
+
     $recipe = Recipe::factory()->create();
     $directory = MediaStorage::recipeDirectory($recipe, 'rich-content');
     $descriptionPath = $directory.'/description.webp';
@@ -52,6 +55,9 @@ it('returns the unique union of current content and every retained SOP snapshot'
 });
 
 it('returns SOP paths from retained non-current versions only', function (): void {
+    // Exercise retained formula copies on the pre-collapse schema.
+    (require database_path('migrations/2026_12_02_063022_add_unique_recipe_id_to_recipe_versions.php'))->down();
+
     $recipe = Recipe::factory()->create();
     $directory = MediaStorage::recipeDirectory($recipe, 'rich-content');
     $currentPath = $directory.'/current.webp';

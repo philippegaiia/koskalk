@@ -16,10 +16,10 @@ Koskalk is a professional formulation workspace for soap and cosmetic recipes. T
 
 ### Key Architecture Principles
 
-1. **No DB writes on field change** - Alpine manages live draft state locally; explicit actions only
+1. **Explicit formula saves** — Alpine keeps formula edits local until Save.
 2. **Service-layer focus** - Livewire components and controllers remain thin; business logic lives in services
 3. **Tenant-aware data** - User/workspace data uses global scopes and policies from day one
-4. **Versioning is mandatory** - Ingredients and recipes are versioned; compliance output is live guidance recomputed from current data, not a stored run (see `.ai/rules/app.md`)
+4. **Formula storage** — Ingredients are versioned. A recipe has one formula row saved in place. Production runs, batches, and sent shares keep their own snapshots. See `.ai/rules/app.md` for live compliance guidance.
 5. **Admin vs Public separation** - Filament is for data stewardship only; public UI uses custom Blade/Livewire
 
 ## Common Development Commands
@@ -93,6 +93,8 @@ Three-tier ingredient model:
 - `Ingredient` - Category, stewardship flags, source identity
 - `IngredientVersion` - Display names, INCI, CAS/EC, price, source version data
 - `IngredientSapProfile` - KOH SAP, derived NaOH SAP, fatty acid profiles
+
+`RecipeVersion` holds the single formula row for a recipe. `saved_at` records the last validated save. The workbench autosaves the live procedure independently.
 
 ### Frontend Stack (`resources/`)
 

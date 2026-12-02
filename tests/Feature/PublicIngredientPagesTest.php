@@ -807,26 +807,19 @@ it('explains which current formulas use a private ingredient', function () {
         'owner_id' => $user->id,
         'visibility' => Visibility::Private,
     ]);
-    $versions = collect([1, 2])->map(fn (int $versionNumber): RecipeVersion => RecipeVersion::factory()
-        ->create([
-            'recipe_id' => $recipe->id,
-            'owner_type' => OwnerType::User,
-            'owner_id' => $user->id,
-            'visibility' => Visibility::Private,
-            'version_number' => $versionNumber,
-            'is_current' => $versionNumber === 2,
-        ]));
-
-    foreach ($versions as $version) {
-        RecipeItem::factory()->create([
-            'recipe_version_id' => $version->id,
-            'recipe_phase_id' => null,
-            'ingredient_id' => $ingredient->id,
-            'owner_type' => OwnerType::User,
-            'owner_id' => $user->id,
-            'visibility' => Visibility::Private,
-        ]);
-    }
+    $version = RecipeVersion::factory()->for($recipe)->create([
+        'owner_type' => OwnerType::User,
+        'owner_id' => $user->id,
+        'visibility' => Visibility::Private,
+        'is_current' => true,
+    ]);
+    RecipeItem::factory()->for($version)->create([
+        'recipe_phase_id' => null,
+        'ingredient_id' => $ingredient->id,
+        'owner_type' => OwnerType::User,
+        'owner_id' => $user->id,
+        'visibility' => Visibility::Private,
+    ]);
 
     $this->actingAs($user);
 

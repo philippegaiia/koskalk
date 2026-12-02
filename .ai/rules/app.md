@@ -27,8 +27,11 @@ Wrap multi-step writes in DB::transaction(fn () => ...) closures; never use begi
 ## Write idempotently with updateOrCreate/firstOrCreate
 Prefer ->updateOrCreate([...], [...]) or ->firstOrCreate([...], [...]) for idempotent writes; the app does not use upsert(). Hand-rolled find-then-save is acceptable but updateOrCreate/firstOrCreate express the intent more clearly.
 
+## Save formulas in place
+Ingredients are versioned. A recipe has one formula row saved in place. Production runs, batches, and sent shares keep their own snapshots.
+
 ## Treat compliance output as live guidance
-Saved formulas stabilize formula composition only; linked platform or private ingredient facts and regulatory reference data remain live. Any linked ingredient change requires the formula's INCI and regulatory guidance to be reviewed again. Koskalk output is point-in-time, non-authoritative guidance and must not be presented or persisted as a compliance certification or toxicological assessment.
+Compliance guidance uses the current formula composition, linked platform or private ingredient facts, and regulatory reference data. Any linked ingredient change requires the formula's INCI and regulatory guidance to be reviewed again. Koskalk output is point-in-time, non-authoritative guidance and must not be presented or persisted as a compliance certification or toxicological assessment.
 
 ## Keep IFRA classification optional and evidence-based
 IFRA classification is optional, non-blocking guidance. Suggest from amendment-scoped Product Type mappings, persist automatic/manual selection evidence on the Saved Formula, and never infer IFRA new/existing fragrance-creation status from a finished Product.

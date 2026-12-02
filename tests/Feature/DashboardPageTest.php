@@ -63,19 +63,10 @@ it('renders the simplified dashboard with creation buttons, stat cards, and user
         'owner_type' => OwnerType::User,
         'owner_id' => $user->id,
         'visibility' => Visibility::Private,
-        'name' => 'Dashboard Published Formula',
-        'is_current' => false,
-        'version_number' => 2,
-        'saved_at' => now(),
-    ]);
-    RecipeVersion::factory()->create([
-        'recipe_id' => $recipe->id,
-        'owner_type' => OwnerType::User,
-        'owner_id' => $user->id,
-        'visibility' => Visibility::Private,
         'name' => $recipe->name,
         'is_current' => true,
         'version_number' => 3,
+        'saved_at' => now(),
     ]);
 
     $this->actingAs($user)

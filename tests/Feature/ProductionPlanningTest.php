@@ -245,12 +245,12 @@ it('scales cosmetic ingredient requirements from total formula mass', function (
         ->and($production->requirements->first()->percentage_snapshot)->toBe('12.500000000');
 });
 
-it('pins the latest published version and keeps that version when a newer one is published', function (): void {
+it('keeps the production snapshot after the formula is edited in place', function (): void {
     $fixture = productionPlanningTask2Fixture();
     $firstIngredient = Ingredient::factory()->create(['display_name' => 'First oil']);
     $secondIngredient = Ingredient::factory()->create(['display_name' => 'Second oil']);
     $firstPhase = productionPlanningTask2Phase($fixture['version'], $fixture['workspace'], 'First phase');
-    productionPlanningTask2Item($fixture['version'], $firstPhase, $fixture['workspace'], $firstIngredient, '100.0000');
+    $item = productionPlanningTask2Item($fixture['version'], $firstPhase, $fixture['workspace'], $firstIngredient, '100.0000');
 
     $production = app(CreateProductionDraft::class)->handle(
         actor: $fixture['owner'],
@@ -262,18 +262,8 @@ it('pins the latest published version and keeps that version when a newer one is
         idempotencyKey: 'version-pin-1',
     );
 
-    $secondVersion = RecipeVersion::factory()->for($fixture['recipe'])->create([
-        'owner_type' => OwnerType::Workspace,
-        'owner_id' => $fixture['workspace']->id,
-        'workspace_id' => $fixture['workspace']->id,
-        'visibility' => Visibility::Private,
-        'version_number' => 2,
-        'saved_at' => now(),
-        'batch_mass_grams' => '1000.000000000',
-    ]);
-    $secondPhase = productionPlanningTask2Phase($secondVersion, $fixture['workspace'], 'Second phase');
-    productionPlanningTask2Item($secondVersion, $secondPhase, $fixture['workspace'], $secondIngredient, '100.0000');
-    RecipeVersion::query()->whereKey($fixture['version']->id)->update(['archived_at' => now()]);
+    $item->update(['ingredient_id' => $secondIngredient->id]);
+    $fixture['version']->update(['saved_at' => now()]);
 
     $updated = app(UpdateProductionPlan::class)->handle(
         actor: $fixture['owner'],

@@ -591,6 +591,9 @@ it('shows usage details for recipes, ingredients, and packaging items', function
 });
 
 it('shows recipe history references as one logical recipe usage', function () {
+    // Exercise retained formula copies on the pre-collapse schema.
+    (require database_path('migrations/2026_12_02_063022_add_unique_recipe_id_to_recipe_versions.php'))->down();
+
     [$user, $workspace] = mediaLibraryWorkspace();
     $asset = MediaAsset::factory()->ready()->create(['workspace_id' => $workspace->id]);
     $recipe = Recipe::factory()->create([
@@ -965,6 +968,9 @@ it('shows processing progress and failed retry and remove actions', function () 
 });
 
 it('deletes an in-use asset everywhere with one explicit confirmation', function () {
+    // Exercise retained formula copies on the pre-collapse schema.
+    (require database_path('migrations/2026_12_02_063022_add_unique_recipe_id_to_recipe_versions.php'))->down();
+
     [$user, $workspace] = mediaLibraryWorkspace();
     $asset = MediaAsset::factory()->ready()->create(['workspace_id' => $workspace->id]);
     $retainedAsset = MediaAsset::factory()->ready()->create(['workspace_id' => $workspace->id]);

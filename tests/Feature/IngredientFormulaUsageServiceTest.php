@@ -21,6 +21,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 it('groups ingredient use by recipe', function () {
+    // Exercise retained formula copies on the pre-collapse schema.
+    (require database_path('migrations/2026_12_02_063022_add_unique_recipe_id_to_recipe_versions.php'))->down();
+
     $user = User::factory()->create();
     $ingredient = Ingredient::factory()->create([
         'owner_type' => OwnerType::User,
@@ -70,6 +73,9 @@ it('groups ingredient use by recipe', function () {
 });
 
 it('ignores retired formula versions and stale costing rows', function () {
+    // Exercise retained formula copies on the pre-collapse schema.
+    (require database_path('migrations/2026_12_02_063022_add_unique_recipe_id_to_recipe_versions.php'))->down();
+
     $user = User::factory()->create();
     $ingredient = Ingredient::factory()->create();
     $recipe = Recipe::factory()->create([

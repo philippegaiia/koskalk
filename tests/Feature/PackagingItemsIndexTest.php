@@ -562,7 +562,7 @@ it('warns before deleting packaging used by a formula', function () {
         ->and(RecipeVersionPackagingItem::query()->whereBelongsTo($packagingItem, 'packagingItem')->exists())->toBeTrue();
 });
 
-it('removes packaging from every saved formula version and costing before deleting it', function () {
+it('removes packaging from every saved formula and costing before deleting it', function () {
     $user = User::factory()->create();
     $packagingItem = createPackagingItemForWorkspace([
         'user_id' => $user->id,
@@ -571,18 +571,16 @@ it('removes packaging from every saved formula version and costing before deleti
         'currency' => 'EUR',
         'notes' => null,
     ]);
-    $recipe = Recipe::factory()->create([
+    $recipes = Recipe::factory()->count(2)->create([
         'owner_type' => OwnerType::User,
         'owner_id' => $user->id,
         'visibility' => Visibility::Private,
     ]);
-    $recipeVersions = collect([1, 2])->map(fn (int $versionNumber): RecipeVersion => RecipeVersion::factory()->create([
-        'recipe_id' => $recipe->id,
+    $recipeVersions = $recipes->map(fn (Recipe $recipe): RecipeVersion => RecipeVersion::factory()->for($recipe)->create([
         'owner_type' => OwnerType::User,
         'owner_id' => $user->id,
         'visibility' => Visibility::Private,
-        'version_number' => $versionNumber,
-        'is_current' => $versionNumber === 2,
+        'is_current' => true,
     ]));
 
     foreach ($recipeVersions as $recipeVersion) {

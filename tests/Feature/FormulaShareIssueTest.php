@@ -61,7 +61,6 @@ it('issues an immutable recipient bound offer from Saved formula and selected pl
     $this->freezeTime();
     $context = formulaShareIssueContext();
     extract($context);
-    RecipeVersion::factory()->for($recipe)->create(['is_current' => true, 'version_number' => 2, 'manufacturing_instructions' => 'SECRET_DRAFT']);
     $options = ['include_procedure' => true, 'include_description' => true, 'include_line_notes' => true];
     $builder = app(FormulaShareSnapshotBuilder::class);
     $preview = $builder->build($owner, $recipe, $options);
@@ -69,6 +68,7 @@ it('issues an immutable recipient bound offer from Saved formula and selected pl
     $this->travel(10)->seconds();
 
     $share = app(SendFormulaShare::class)->handle($owner, $recipe, $recipient, $options, $hash, (string) Str::uuid());
+    $saved->update(['manufacturing_instructions' => 'Changed live procedure']);
     $ingredient->forceFill(['inci_name' => 'Changed source'])->save();
 
     expect($share->recipient_workspace_id)->toBe($recipient->id)
@@ -77,7 +77,7 @@ it('issues an immutable recipient bound offer from Saved formula and selected pl
         ->and(data_get($share->snapshot, 'product.description'))->toBe('Product description')
         ->and(data_get($share->snapshot, 'formula.phases.0.items.0.percentage'))->toBe('100.0000')
         ->and($share->expires_at->equalTo($share->sent_at->addDays(14)))->toBeTrue()
-        ->and(json_encode($share->snapshot))->not->toContain('SECRET')
+        ->and(json_encode($share->snapshot))->not->toContain('Changed live procedure')
         ->and($share->snapshot['ingredients']['nodes']['n1']['technical']['inci_name'])->not->toBe('Changed source');
 });
 

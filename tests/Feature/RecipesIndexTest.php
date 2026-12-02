@@ -40,19 +40,10 @@ it('shows saved recipes on the recipes index page', function () {
         'owner_type' => OwnerType::User,
         'owner_id' => $user->id,
         'visibility' => Visibility::Private,
-        'name' => 'Published Olive Coconut Bar',
-        'is_current' => false,
-        'version_number' => 2,
-        'saved_at' => now(),
-    ]);
-    RecipeVersion::factory()->create([
-        'recipe_id' => $recipe->id,
-        'owner_type' => OwnerType::User,
-        'owner_id' => $user->id,
-        'visibility' => Visibility::Private,
         'name' => $recipe->name,
         'is_current' => true,
         'version_number' => 3,
+        'saved_at' => now(),
     ]);
 
     $response = $this->actingAs($user)
@@ -168,17 +159,6 @@ it('keeps workspace authorization query counts constant as recipe rows grow', fu
         'name' => $recipe->name,
         'is_current' => true,
         'version_number' => 1,
-    ]);
-
-    RecipeVersion::factory()->create([
-        'recipe_id' => $recipe->id,
-        'owner_type' => OwnerType::User,
-        'owner_id' => $user->id,
-        'workspace_id' => $workspace->id,
-        'visibility' => Visibility::Private,
-        'name' => 'Workspace Formula Published',
-        'is_current' => false,
-        'version_number' => 2,
         'saved_at' => now(),
     ]);
 

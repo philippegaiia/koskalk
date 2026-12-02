@@ -898,18 +898,11 @@ it('stores a production snapshot from the saved formula route', function (): voi
         ->and($batch->ingredients->firstWhere('phase_key', 'saponified_oils')->ingredient_lot_number)->toBe('OO-LOT-20');
 });
 
-it('records the posted production version instead of a newer saved version', function (): void {
+it('records production against the saved formula row after an in-place edit', function (): void {
     [$user, $recipe, $version, $ingredient] = productionSnapshotSoapRecipe();
     productionSnapshotAttachCosting($user, $version, $ingredient, ingredientPrice: 8.5, packagingPrice: 0.25);
 
-    RecipeVersion::factory()->create([
-        'recipe_id' => $recipe->id,
-        'owner_id' => $user->id,
-        'is_current' => false,
-        'version_number' => 99,
-        'batch_size' => 2000,
-        'batch_unit' => 'g',
-    ]);
+    $version->update(['batch_size' => 2000, 'saved_at' => now()]);
 
     $this->actingAs($user)
         ->post(route('recipes.production-batches.store', $recipe), [

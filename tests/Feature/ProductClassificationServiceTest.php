@@ -74,7 +74,7 @@ it('allows changing type before the first Saved Formula and then locks it', func
         'product_type_id' => $firstType->id,
         'owner_id' => $user->id,
     ]);
-    RecipeVersion::factory()->create([
+    $formula = RecipeVersion::factory()->create([
         'recipe_id' => $product->id,
         'owner_id' => $user->id,
         'is_current' => true,
@@ -83,12 +83,7 @@ it('allows changing type before the first Saved Formula and then locks it', func
 
     expect($service->resolveForSave($family, $secondType->id, $product)->is($secondType))->toBeTrue();
 
-    RecipeVersion::factory()->create([
-        'recipe_id' => $product->id,
-        'owner_id' => $user->id,
-        'version_number' => 2,
-        'saved_at' => now(),
-    ]);
+    $formula->update(['saved_at' => now()]);
 
     expect(RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $product->id)

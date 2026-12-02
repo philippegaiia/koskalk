@@ -6,27 +6,22 @@ use App\Models\Ingredient;
 use App\Models\IngredientSapProfile;
 use App\Models\Plan;
 use App\Models\ProductFamily;
-use App\Models\ProductionFormulaLine;
-use App\Models\ProductionRun;
 use App\Models\Recipe;
 use App\Models\RecipeVersion;
 use App\Models\RecipeVersionCosting;
 use App\Models\RecipeVersionCostingItem;
 use App\Models\RecipeVersionCostingPackagingItem;
 use App\Models\User;
-use App\Models\Workspace;
-use App\Services\MediaStorage;
 use App\Services\RecipeContentPersistenceService;
 use App\Services\RecipeContentUpdater;
 use App\Services\RecipeWorkbenchService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
-it('publishes the current draft and opens a fresh draft when saving as a new version', function () {
+it('saves the existing draft in place', function () {
     $user = User::factory()->create();
     $soapFamily = ProductFamily::factory()->create([
         'slug' => 'soap',
@@ -51,22 +46,15 @@ it('publishes the current draft and opens a fresh draft when saving as a new ver
         'water_value' => 33,
     ]), $recipe);
 
-    $publishedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->firstOrFail();
-
-    expect($publishedVersion->name)->toBe('Published Formula')
-        ->and($publishedVersion->saved_at)->not->toBeNull()
-        ->and($publishedVersion->version_number)->toBe(1)
+    expect($newDraft->id)->toBe($draftVersion->id)
+        ->and($newDraft->saved_at)->not->toBeNull()
+        ->and($newDraft->version_number)->toBe($draftVersion->version_number)
         ->and($newDraft->is_current)->toBeTrue()
-        ->and($newDraft->saved_at)->toBeNull()
-        ->and($newDraft->version_number)->toBe(2)
         ->and($newDraft->name)->toBe('Published Formula')
         ->and($recipe->fresh()->name)->toBe('Published Formula');
 });
 
-it('copies the visible instructions to the published snapshot and new current version', function () {
+it('persists the visible instructions when saving a formula', function () {
     $user = User::factory()->create();
     $soapFamily = ProductFamily::factory()->create([
         'slug' => 'soap',
@@ -106,11 +94,8 @@ it('copies the visible instructions to the published snapshot and new current ve
     expect($result['ok'])->toBeTrue()
         ->and($result['message'])->toBe(__('workbench.status.saved_detail'))
         ->and($result['saved_formula_url'])->toBe(route('recipes.saved', $recipe))
-        ->and($versions)->toHaveCount(2)
-        ->and($versions->first()->is_current)->toBeFalse()
-        ->and($versions->first()->manufacturing_instructions)->toBe('<p>Visible publish procedure.</p>')
-        ->and($versions->last()->is_current)->toBeTrue()
-        ->and($versions->last()->manufacturing_instructions)->toBe('<p>Visible publish procedure.</p>')
+        ->and($versions)->toHaveCount(1)
+        ->and($versions->sole()->manufacturing_instructions)->toBe('<p>Visible publish procedure.</p>')
         ->and($recipe->fresh()->manufacturing_instructions)->toBe('<p>Visible publish procedure.</p>')
         ->and($remountedComponent->data['manufacturing_instructions'])->toBeArray()
         ->and(json_encode($remountedComponent->data['manufacturing_instructions'], JSON_THROW_ON_ERROR))
@@ -145,7 +130,7 @@ it('round trips saved instructions when duplicating a recipe', function () {
         ->and($duplicateVersion->manufacturing_instructions)->toBe('<p>Duplicate this procedure.</p>');
 });
 
-it('does not mutate published instructions when current instructions are saved later', function () {
+it('keeps procedure editing available after Save', function () {
     $user = User::factory()->create();
     $soapFamily = ProductFamily::factory()->create([
         'slug' => 'soap',
@@ -180,18 +165,8 @@ it('does not mutate published instructions when current instructions are saved l
     $component->data['manufacturing_instructions'] = '<p>Revised procedure</p>';
     $contentResult = $component->saveRecipeContent(app(RecipeContentPersistenceService::class));
 
-    $publishedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->firstOrFail();
-    $currentVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', true)
-        ->firstOrFail();
-
     expect($contentResult['ok'])->toBeTrue()
-        ->and($publishedVersion->fresh()->manufacturing_instructions)->toBe('<p>Original procedure</p>')
-        ->and($currentVersion->fresh()->manufacturing_instructions)->toBe('<p>Revised procedure</p>');
+        ->and($draftVersion->fresh()->manufacturing_instructions)->toBe('<p>Revised procedure</p>');
 });
 
 it('does not save through a mounted component after the auth session is gone', function () {
@@ -293,105 +268,6 @@ it('keeps liquid formulas saved below the current superfat floor readable', func
 
     expect($snapshot['draft']['superfat'])->toBe(-22.0)
         ->and($snapshot['calculation']['lye']['superfat_percentage'])->toBe(-22.0);
-});
-
-it('keeps only the latest saved snapshot and current version on the free plan', function (): void {
-    [$user, $soapFamily, $oil] = recipeHistoryLifecycleContext();
-    $service = app(RecipeWorkbenchService::class);
-    $draftVersion = $service->save($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, ['name' => 'Formula A']));
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-
-    $service->publish($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, ['name' => 'Formula A']), $recipe);
-    $oldestSavedVersionId = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->value('id');
-
-    $service->publish($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, ['name' => 'Formula B']), $recipe);
-
-    expect(RecipeVersion::withoutGlobalScopes()->find($oldestSavedVersionId))->toBeNull()
-        ->and(RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', false)->pluck('name')->all())->toBe(['Formula B'])
-        ->and(RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', true)->count())->toBe(1);
-});
-
-it('retains published versions referenced by incomplete production snapshots during history pruning', function (): void {
-    [$user, $soapFamily, $oil] = recipeHistoryLifecycleContext();
-    $service = app(RecipeWorkbenchService::class);
-    $draftVersion = $service->save($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, ['name' => 'Formula A']));
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-
-    $service->publish($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, ['name' => 'Formula A']), $recipe);
-    $referencedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->firstOrFail();
-    $workspace = Workspace::factory()->for($user, 'owner')->create();
-
-    ProductionRun::factory()
-        ->for($workspace)
-        ->for($recipe)
-        ->for($referencedVersion, 'recipeVersion')
-        ->create();
-
-    $service->publish($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, ['name' => 'Formula B']), $recipe);
-
-    expect(RecipeVersion::withoutGlobalScopes()->find($referencedVersion->id))->not->toBeNull()
-        ->and(RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', false)->pluck('name')->all())
-        ->toBe(['Formula A', 'Formula B']);
-});
-
-it('prunes published versions once every referenced production snapshot is complete', function (): void {
-    [$user, $soapFamily, $oil] = recipeHistoryLifecycleContext();
-    $service = app(RecipeWorkbenchService::class);
-    $draftVersion = $service->save($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, ['name' => 'Formula A']));
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-
-    $service->publish($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, ['name' => 'Formula A']), $recipe);
-    $referencedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->firstOrFail();
-    $workspace = Workspace::factory()->for($user, 'owner')->create();
-
-    $production = ProductionRun::factory()
-        ->for($workspace)
-        ->for($recipe)
-        ->for($referencedVersion, 'recipeVersion')
-        ->create([
-            'recipe_name_snapshot' => $recipe->name,
-            'formula_snapshot_completed_at' => now(),
-        ]);
-    ProductionFormulaLine::factory()->for($production, 'productionRun')->create();
-
-    $service->publish($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, ['name' => 'Formula B']), $recipe);
-
-    expect(RecipeVersion::withoutGlobalScopes()->find($referencedVersion->id))->toBeNull()
-        ->and(RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', false)->pluck('name')->all())
-        ->toBe(['Formula B']);
-});
-
-it('deletes media orphaned when the free plan prunes an older saved snapshot', function (): void {
-    Storage::fake('local');
-    config(['media.recipe_disk' => 'local']);
-
-    [$user, $soapFamily, $oil] = recipeHistoryLifecycleContext();
-    $service = app(RecipeWorkbenchService::class);
-    $draftVersion = $service->save($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, ['name' => 'Formula A']));
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-    $path = MediaStorage::recipeDirectory($recipe, 'rich-content').'/pruned-plan-history.webp';
-    $instructions = '<p><img data-id="'.$path.'"></p>';
-    Storage::disk('local')->put($path, 'pruned-plan-history-image');
-
-    $service->publish($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, [
-        'name' => 'Formula A',
-        'manufacturing_instructions' => $instructions,
-    ]), $recipe);
-    $service->publish($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, [
-        'name' => 'Formula B',
-        'manufacturing_instructions' => '<p>Formula B procedure.</p>',
-    ]), $recipe);
-
-    expect(Storage::disk('local')->exists($path))->toBeFalse();
 });
 
 /** @return array{0: User, 1: ProductFamily, 2: Ingredient} */

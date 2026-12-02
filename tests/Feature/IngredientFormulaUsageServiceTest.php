@@ -20,7 +20,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-it('groups direct usage by recipe and distinguishes current use from saved history', function () {
+it('groups ingredient use by recipe', function () {
     $user = User::factory()->create();
     $ingredient = Ingredient::factory()->create([
         'owner_type' => OwnerType::User,
@@ -65,12 +65,11 @@ it('groups direct usage by recipe and distinguishes current use from saved histo
             'recipe_id' => $recipe->id,
             'name' => $recipe->name,
             'is_current' => true,
-            'version_count' => 3,
             'url' => route('recipes.edit', $recipe),
         ]);
 });
 
-it('reports history-only formula usage while ignoring stale costing rows', function () {
+it('ignores retired formula versions and stale costing rows', function () {
     $user = User::factory()->create();
     $ingredient = Ingredient::factory()->create();
     $recipe = Recipe::factory()->create([
@@ -116,13 +115,7 @@ it('reports history-only formula usage while ignoring stale costing rows', funct
 
     $usage = app(IngredientFormulaUsageService::class)->forIngredients($user, collect([$ingredient]));
 
-    expect($usage[$ingredient->id])->toHaveCount(1)
-        ->and($usage[$ingredient->id][0])->toMatchArray([
-            'recipe_id' => $recipe->id,
-            'name' => 'Updated Formula',
-            'is_current' => false,
-            'version_count' => 1,
-        ]);
+    expect($usage)->not->toHaveKey($ingredient->id);
 });
 
 it('reports formulas reached through nested composite ancestors once', function () {
@@ -168,7 +161,7 @@ it('reports formulas reached through nested composite ancestors once', function 
         ->and($usage[$source->id][0]['recipe_id'])->toBe($recipe->id);
 });
 
-it('keeps draft-only usage while reporting zero saved backups', function () {
+it('keeps draft-only formula usage', function () {
     $user = User::factory()->create();
     $ingredient = Ingredient::factory()->create();
     $recipe = Recipe::factory()->create([
@@ -195,7 +188,6 @@ it('keeps draft-only usage while reporting zero saved backups', function () {
     expect($usage[$ingredient->id])->toHaveCount(1)
         ->and($usage[$ingredient->id][0])->toMatchArray([
             'is_current' => true,
-            'version_count' => 0,
         ]);
 });
 
@@ -317,7 +309,6 @@ it('includes formula usage from a workspace owned by the user', function () {
         'recipe_id' => $recipe->id,
         'name' => 'Owned Workspace Formula',
         'is_current' => true,
-        'version_count' => 0,
     ]);
 });
 

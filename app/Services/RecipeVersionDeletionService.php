@@ -32,7 +32,7 @@ class RecipeVersionDeletionService
                 ->firstOrFail();
 
             $wasCurrent = $lockedVersion->is_current;
-            $wasPublished = ! $wasCurrent;
+            $wasPublished = $lockedVersion->saved_at !== null;
             $candidatePaths = RichContentAttachmentPaths::extract($lockedVersion->manufacturing_instructions);
 
             if ($lockedVersion->productionRuns()
@@ -51,7 +51,7 @@ class RecipeVersionDeletionService
 
             $hasPublishedVersions = RecipeVersion::withoutGlobalScopes()
                 ->where('recipe_id', $lockedRecipe->id)
-                ->where('is_current', false)
+                ->whereNotNull('saved_at')
                 ->exists();
 
             $this->deleteCandidatesAfterCommit($lockedRecipe, $candidatePaths);
@@ -60,43 +60,6 @@ class RecipeVersionDeletionService
                 'deleted_current' => $wasCurrent,
                 'last_published_deleted' => $wasPublished && ! $hasPublishedVersions,
             ];
-        });
-    }
-
-    public function pruneHiddenRecoverySnapshots(Recipe $recipe, int $retainedVersionCount): void
-    {
-        DB::transaction(function () use ($recipe, $retainedVersionCount): void {
-            $lockedRecipe = Recipe::withoutGlobalScopes()
-                ->whereKey($recipe->id)
-                ->lockForUpdate()
-                ->firstOrFail();
-            $versionsToDelete = RecipeVersion::withoutGlobalScopes()
-                ->where('recipe_id', $lockedRecipe->id)
-                ->where('is_current', false)
-                ->whereDoesntHave('productionRuns', function (Builder $query): void {
-                    $query
-                        ->where(function (Builder $query): void {
-                            $query
-                                ->whereNull('formula_snapshot_completed_at')
-                                ->orWhereDoesntHave('formulaLines');
-                        });
-                })
-                ->orderByDesc('version_number')
-                ->lockForUpdate()
-                ->get()
-                ->slice(max(0, $retainedVersionCount));
-            $candidatePaths = $versionsToDelete
-                ->flatMap(fn (RecipeVersion $version): Collection => RichContentAttachmentPaths::extract(
-                    $version->manufacturing_instructions,
-                ))
-                ->unique()
-                ->values();
-
-            $versionsToDelete->each(function (RecipeVersion $version): void {
-                $version->delete();
-            });
-
-            $this->deleteCandidatesAfterCommit($lockedRecipe, $candidatePaths);
         });
     }
 

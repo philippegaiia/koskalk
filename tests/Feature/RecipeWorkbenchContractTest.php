@@ -250,7 +250,7 @@ it('returns the saved version through the workbench payload and snapshot contrac
 
     $publishedVersion = RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
+        ->whereNotNull('saved_at')
         ->latest('version_number')
         ->firstOrFail();
 
@@ -264,7 +264,7 @@ it('returns the saved version through the workbench payload and snapshot contrac
             'id' => $recipe->id,
             'current_version_id' => $publishedVersion->id,
             'version_number' => $publishedVersion->version_number,
-            'is_current' => false,
+            'is_current' => true,
         ])
         ->and($payload['formulaName'])->toBe('Published Contract')
         ->and($payload['oilUnit'])->toBe('oz')
@@ -442,7 +442,7 @@ it('falls back to the latest saved version when no working draft exists', functi
     RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $recipe->id)
         ->where('is_current', true)
-        ->delete();
+        ->update(['is_current' => false]);
 
     $snapshot = $service->currentVersionSnapshot($recipe);
 

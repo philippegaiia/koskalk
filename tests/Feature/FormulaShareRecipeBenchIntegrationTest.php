@@ -28,7 +28,6 @@ it('shares only the latest Saved formula while preserving source locks and editi
     $token = (string) Str::uuid();
     $editing = app(RecipeEditingService::class);
     $editing->acquire($source, $owner, $token);
-    $source->versions()->withoutGlobalScopes()->where('is_current', true)->update(['batch_size' => '9999.000']);
     if ($locked) {
         $source->forceFill(['locked_at' => now(), 'locked_by' => $owner->id])->save();
     }
@@ -51,7 +50,7 @@ it('shares only the latest Saved formula while preserving source locks and editi
     $preview = app(FormulaSharePreview::class)->build($recipient, $offer, []);
     $received = app(AcceptFormulaShare::class)->handle($recipient, $offer, [], $preview['expected_hash']);
     expect($received->isLocked())->toBeFalse()
-        ->and($received->versions()->withoutGlobalScopes()->where('is_current', false)->firstOrFail()->batch_size)->toBe('1000.125')
+        ->and($received->versions()->withoutGlobalScopes()->whereNotNull('saved_at')->firstOrFail()->batch_size)->toBe('1000.125')
         ->and($editing->status($source, $owner, $token)['status'])->toBe('acquired');
 })->with([
     'editable soap' => ['soap', false],

@@ -84,7 +84,6 @@ class RecipeDraftSaver
                         $currentVersion = new RecipeVersion;
                         $currentVersion->recipe()->associate($recipe);
                         $currentVersion->version_number = $this->recipeVersionRecordService->nextVersionNumber($recipe);
-                        $currentVersion->is_current = true;
                     }
 
                     $this->recipeVersionRecordService->fillVersion(
@@ -92,7 +91,7 @@ class RecipeDraftSaver
                         $recipe,
                         $user,
                         $normalizedPayload,
-                        true,
+                        markSaved: false,
                     );
                     $currentVersion->save();
 

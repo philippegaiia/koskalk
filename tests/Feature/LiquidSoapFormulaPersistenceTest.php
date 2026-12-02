@@ -272,12 +272,11 @@ it('keeps a fatty acid neutralizer from absorbing lye in the paste calculation',
 });
 
 /**
- * A liquid soap recipe with a published version at 35/25 % and a current
- * draft that only changes the dilution targets to 40/30 %.
+ * A saved liquid soap recipe after changing the dilution targets to 40/30 %.
  *
  * @return array{user: User, recipe: Recipe, published: RecipeVersion}
  */
-function liquidSoapRecipeWithChangedDraft(): array
+function liquidSoapRecipeWithUpdatedFormula(): array
 {
     $user = User::factory()->create();
     $family = ProductFamily::factory()->liquidSoapPaste()->create();
@@ -288,13 +287,13 @@ function liquidSoapRecipeWithChangedDraft(): array
     $draft = $service->save($user, $family, liquidSoapFormulaPayload($oil, $productType));
     $recipe = Recipe::withoutGlobalScopes()->findOrFail($draft->recipe_id);
     $service->publish($user, $family, liquidSoapFormulaPayload($oil, $productType), $recipe);
-    $service->save($user, $family, liquidSoapFormulaPayload($oil, $productType, [
+    $service->publish($user, $family, liquidSoapFormulaPayload($oil, $productType, [
         'liquid_process' => ['first_dilution_percentage' => 40, 'final_dilution_percentage' => 30],
     ]), $recipe);
 
     $published = RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
+        ->whereNotNull('saved_at')
         ->latest('version_number')
         ->firstOrFail();
 
@@ -311,7 +310,7 @@ function liquidSoapCurrentProcess(Recipe $recipe): array
 }
 
 it('copies the liquid soap settings when duplicating a recipe', function () {
-    ['user' => $user, 'recipe' => $recipe] = liquidSoapRecipeWithChangedDraft();
+    ['user' => $user, 'recipe' => $recipe] = liquidSoapRecipeWithUpdatedFormula();
 
     $duplicate = app(RecipeWorkbenchService::class)->duplicateRecipe($user, $recipe);
 

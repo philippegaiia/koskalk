@@ -620,12 +620,12 @@ it('establishes editing protection after creation without reopening the workbenc
     $reservation = $component->beginEditing((string) Str::uuid());
     expect($reservation['editing']['status'])->toBe('acquired');
     $draft['name'] = 'Continued formula';
-    $continued = $component->save($draft, $service, $content);
+    $continued = $component->publish($draft, $service, $content);
     expect($continued['ok'])->toBeTrue();
     expect($continued['editing']['recipe_revision'])->toBe($result['editing']['recipe_revision'] + 1);
 })->with(['save', 'publish']);
 
-it('returns a saved snapshot and revisions without rendering an already published formula', function (string $method): void {
+it('returns a saved snapshot and revisions without rendering an already published formula', function (): void {
     $user = User::factory()->create();
     $family = ProductFamily::factory()->create(['slug' => 'soap', 'name' => 'Soap']);
     $ingredient = makeCarrierOilIngredient();
@@ -641,7 +641,7 @@ it('returns a saved snapshot and revisions without rendering an already publishe
         ->assertSee(__('workbench.header.product_sheet'));
     $revision = $component->get('expectedRecipeRevision');
 
-    $component->call($method, workbenchSoapDraftPayload($ingredient, name: 'Changed formula'))
+    $component->call('publish', workbenchSoapDraftPayload($ingredient, name: 'Changed formula'))
         ->assertRenderSkipped()
         ->assertReturned(fn (array $response): bool => $response['ok']
             && $response['snapshot']['draft']['formulaName'] === 'Changed formula'
@@ -655,17 +655,17 @@ it('returns a saved snapshot and revisions without rendering an already publishe
             && $response['snapshot']['draft']['manufacturingInstructions'] === '<p>Prepare the mould.</p>');
 
     $component->update(calls: [
-        ['method' => $method, 'params' => [workbenchSoapDraftPayload($ingredient, name: 'Bundled save')]],
+        ['method' => 'publish', 'params' => [workbenchSoapDraftPayload($ingredient, name: 'Bundled save')]],
         ['method' => 'saveRecipeContent', 'params' => []],
     ])->assertRenderNotSkipped();
 
     $mountedRevision = $component->get('expectedRecipeRevision');
     $recipe->increment('edit_revision');
-    $component->call($method, workbenchSoapDraftPayload($ingredient, name: 'Stale edit'))
+    $component->call('publish', workbenchSoapDraftPayload($ingredient, name: 'Stale edit'))
         ->assertRenderNotSkipped()
         ->assertHasErrors('edit_revision')
         ->assertSet('expectedRecipeRevision', $mountedRevision);
-})->with(['save', 'publish']);
+});
 
 it('returns the saved recipe state with each save because the bench does not re-render', function (): void {
     $user = User::factory()->create();
@@ -1082,10 +1082,9 @@ it('clears inline SOP media before an immediate formula publish snapshots both v
         ->orderBy('version_number')
         ->get();
 
-    expect($versions)->toHaveCount(2)
+    expect($versions)->toHaveCount(1)
         ->and($usages->idsFor($recipe, MediaAssetUsageRole::RecipeSop))->toBe([])
         ->and($usages->idsFor($versions->first(), MediaAssetUsageRole::RecipeSop))->toBe([])
-        ->and($usages->idsFor($versions->last(), MediaAssetUsageRole::RecipeSop))->toBe([])
         ->and(MediaAsset::query()->whereKey($removedAsset->id)->exists())->toBeTrue();
 });
 
@@ -1961,7 +1960,7 @@ it('preserves ingredient order across draft and saved versions', function () {
 
     $publishedVersion = RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
+        ->whereNotNull('saved_at')
         ->latest('version_number')
         ->firstOrFail();
     $publishedVersion->load([
@@ -2041,7 +2040,7 @@ it('keeps selected zero-quantity ingredients across draft and saved soap version
     $savedPayload = $service->versionPayload($recipe, $savedVersion->id);
     $publishedVersion = RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
+        ->whereNotNull('saved_at')
         ->latest('version_number')
         ->firstOrFail();
     $phaseSections = app(RecipeVersionViewDataBuilder::class)

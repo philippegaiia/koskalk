@@ -464,11 +464,11 @@ it('uses the submitted weight when weight editing mode is authoritative', functi
 
     $ingredientRow = collect(explode("\n", trim($response->streamedContent())))
         ->map(fn (string $line): array => str_getcsv($line))
-        ->first(fn (array $row): bool => ($row[10] ?? null) === 'Olive Oil');
+        ->first(fn (array $row): bool => ($row[9] ?? null) === 'Olive Oil');
 
     expect($ingredientRow)->not->toBeNull()
-        ->and((float) $ingredientRow[11])->toBe(66.6667)
-        ->and((float) $ingredientRow[12])->toBe(500.0);
+        ->and((float) $ingredientRow[10])->toBe(66.6667)
+        ->and((float) $ingredientRow[11])->toBe(500.0);
 });
 
 it('accepts context-valid negative KOH superfat and rejects invalid lye concentration', function (): void {
@@ -660,11 +660,11 @@ it('preserves private dilution material occurrences after allocation skips zero 
 
     $dilutionRow = collect(explode("\n", trim($response->streamedContent())))
         ->map(fn (string $line): array => str_getcsv($line))
-        ->first(fn (array $row): bool => ($row[10] ?? null) === 'Workspace dilution liquid');
+        ->first(fn (array $row): bool => ($row[9] ?? null) === 'Workspace dilution liquid');
 
     expect($dilutionRow)->not->toBeNull()
-        ->and((float) $dilutionRow[12])->toBe(71.25)
-        ->and($dilutionRow[14])->toBe('Current dilution occurrence')
+        ->and((float) $dilutionRow[11])->toBe(71.25)
+        ->and($dilutionRow[13])->toBe('Current dilution occurrence')
         ->and($response->streamedContent())->not->toContain('Zero occurrence');
 });
 

@@ -250,7 +250,7 @@ function flashSimulatorFixture(bool $withPrices = true): array
         'workspace_id' => $workspace->id,
         'visibility' => Visibility::Private,
         'version_number' => 1,
-        'is_current' => false,
+        'saved_at' => now(),
     ]);
     $ingredient = Ingredient::factory()->create(['display_name' => 'Flash oil']);
     $phase = RecipePhase::factory()->for($version)->create([

@@ -11,7 +11,6 @@ use App\Models\Plan;
 use App\Models\ProductFamily;
 use App\Models\ProductType;
 use App\Models\Recipe;
-use App\Models\RecipeVersion;
 use App\Models\RegulatoryRegime;
 use App\Models\User;
 use App\Models\UserEntitlement;
@@ -102,7 +101,7 @@ final class FormulaSharingFixtures
         };
         $current = app(RecipeWorkbenchService::class)->publish($owner, $family, $payload);
         $recipe = Recipe::withoutGlobalScopes()->findOrFail($current->recipe_id);
-        $saved = RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', false)->firstOrFail();
+        $saved = $current;
         app(RecipeContentUpdater::class)->update($recipe, ['description' => '<p>Description &amp; details.</p>', 'manufacturing_instructions' => '<p>Mix &amp; rest.</p>']);
         $options ??= ['include_procedure' => true, 'include_description' => true, 'include_line_notes' => true];
         $builder = app(FormulaShareSnapshotBuilder::class);

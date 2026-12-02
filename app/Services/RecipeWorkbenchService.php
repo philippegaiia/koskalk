@@ -185,6 +185,10 @@ class RecipeWorkbenchService
             Gate::forUser($user)->authorize('update', $recipe);
         }
 
+        if ($recipe?->hasSavedFormula()) {
+            throw ValidationException::withMessages(['formula' => __('workbench.validation.saved_formula_requires_save')]);
+        }
+
         $normalizedPayload = $this->recipeWorkbenchPayloadNormalizer->normalize($payload, $productFamily, false, $recipe);
         if ($recipe instanceof Recipe) {
             $this->recipeFormulaItemLimitService->assertUpdateAllowed($user, $normalizedPayload, $recipe);

@@ -320,7 +320,7 @@ it('keeps selected zero-quantity ingredients across draft and saved cosmetic for
     $savedPayload = $service->versionPayload($recipe, $savedVersion->id);
     $publishedVersion = RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
+        ->whereNotNull('saved_at')
         ->latest('version_number')
         ->firstOrFail();
     $phaseSections = app(RecipeVersionViewDataBuilder::class)
@@ -488,7 +488,7 @@ it('lets the shared recipe workbench save incomplete cosmetic drafts', function 
         ->and($recipe->product_type_id)->toBe($productType->id)
         ->and(RecipeVersion::withoutGlobalScopes()
             ->where('recipe_id', $recipe->id)
-            ->where('is_current', false)
+            ->whereNotNull('saved_at')
             ->exists())->toBeFalse()
         ->and(RecipeVersion::withoutGlobalScopes()
             ->where('recipe_id', $recipe->id)

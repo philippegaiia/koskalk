@@ -284,43 +284,6 @@ it('deletes an attachment after the last saved SOP referencing it is deleted', f
     expect(Storage::disk('local')->exists($path))->toBeFalse();
 });
 
-it('deletes only newly orphaned attachments when old recovery snapshots are pruned', function (): void {
-    Storage::fake('local');
-    config(['media.recipe_disk' => 'local']);
-
-    $recipe = Recipe::factory()->create();
-    $directory = MediaStorage::recipeDirectory($recipe, 'rich-content');
-    $orphanedPath = $directory.'/pruned-only.webp';
-    $sharedPath = $directory.'/shared-with-retained.webp';
-
-    RecipeVersion::factory()->create([
-        'recipe_id' => $recipe->id,
-        'version_number' => 1,
-        'is_current' => false,
-        'manufacturing_instructions' => '<p><img data-id="'.$orphanedPath.'"><img data-id="'.$sharedPath.'"></p>',
-    ]);
-    RecipeVersion::factory()->create([
-        'recipe_id' => $recipe->id,
-        'version_number' => 2,
-        'is_current' => false,
-        'manufacturing_instructions' => '<p><img data-id="'.$sharedPath.'"></p>',
-    ]);
-    RecipeVersion::factory()->create([
-        'recipe_id' => $recipe->id,
-        'version_number' => 3,
-        'is_current' => false,
-        'manufacturing_instructions' => '<p>Newest saved SOP.</p>',
-    ]);
-    Storage::disk('local')->put($orphanedPath, 'orphaned-after-prune');
-    Storage::disk('local')->put($sharedPath, 'still-referenced');
-
-    app(RecipeVersionDeletionService::class)->pruneHiddenRecoverySnapshots($recipe, 2);
-
-    expect(RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', false)->count())->toBe(2)
-        ->and(Storage::disk('local')->exists($orphanedPath))->toBeFalse()
-        ->and(Storage::disk('local')->exists($sharedPath))->toBeTrue();
-});
-
 it('does not delete an attachment when version deletion is rolled back', function (): void {
     Storage::fake('local');
     config(['media.recipe_disk' => 'local']);

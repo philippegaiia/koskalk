@@ -17,7 +17,7 @@ class IngredientFormulaUsageService
 
     /**
      * @param  Collection<int, Ingredient>  $ingredients
-     * @return array<int, array<int, array{recipe_id: int, name: string, is_current: bool, version_count: int, url: string}>>
+     * @return array<int, array<int, array{recipe_id: int, name: string, is_current: bool, url: string}>>
      */
     public function forIngredients(User $user, Collection $ingredients): array
     {
@@ -47,6 +47,7 @@ class IngredientFormulaUsageService
             ->join('recipe_versions', 'recipe_items.recipe_version_id', '=', 'recipe_versions.id')
             ->join('recipes', 'recipe_versions.recipe_id', '=', 'recipes.id')
             ->whereIn('recipe_items.ingredient_id', $allUsageIngredientIds)
+            ->where('recipe_versions.is_current', true)
             ->where(function (Builder $query): void {
                 $query->whereColumn('recipe_versions.workspace_id', 'recipes.workspace_id')
                     ->orWhere(fn (Builder $query): Builder => $query
@@ -60,8 +61,6 @@ class IngredientFormulaUsageService
             ->where(fn (Builder $query): Builder => $this->whereAccessibleRecipe($query, $user, $workspaceIds))
             ->get([
                 'recipe_items.ingredient_id',
-                'recipe_items.recipe_version_id as version_id',
-                'recipe_versions.is_current as version_is_current',
                 'recipes.id as recipe_id',
                 'recipes.public_id as recipe_public_id',
                 'recipes.name as recipe_name',
@@ -79,13 +78,7 @@ class IngredientFormulaUsageService
                     return [
                         'recipe_id' => $firstRow['recipe_id'],
                         'name' => $firstRow['recipe_name'],
-                        'is_current' => $recipeRows
-                            ->contains(fn (array $row): bool => $row['version_is_current']),
-                        'version_count' => $recipeRows
-                            ->reject(fn (array $row): bool => $row['version_is_current'])
-                            ->pluck('version_id')
-                            ->unique()
-                            ->count(),
+                        'is_current' => true,
                         'url' => route('recipes.edit', $firstRow['recipe_public_id']),
                     ];
                 })
@@ -124,7 +117,7 @@ class IngredientFormulaUsageService
     /**
      * @param  Collection<int, RecipeItem>  $usageItems
      * @param  Collection<int, Collection<int, int>>  $sourceIngredientIdsByUsageIngredientId
-     * @return Collection<int, array{ingredient_id: int, recipe_id: int, recipe_public_id: string, recipe_name: string, version_id: int, version_is_current: bool}>
+     * @return Collection<int, array{ingredient_id: int, recipe_id: int, recipe_public_id: string, recipe_name: string}>
      */
     private function usageRows(Collection $usageItems, Collection $sourceIngredientIdsByUsageIngredientId): Collection
     {
@@ -135,8 +128,6 @@ class IngredientFormulaUsageService
                 'recipe_id' => $usageItem->recipe_id,
                 'recipe_public_id' => $usageItem->recipe_public_id,
                 'recipe_name' => $usageItem->recipe_name,
-                'version_id' => $usageItem->version_id,
-                'version_is_current' => (bool) $usageItem->version_is_current,
             ]));
     }
 }

@@ -953,7 +953,7 @@ it('shows record production controls after opening a legacy version link', funct
     [$user, $recipe, , $ingredient] = productionSnapshotSoapRecipe();
     $savedVersion = RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
+        ->whereNotNull('saved_at')
         ->orderByDesc('version_number')
         ->firstOrFail();
     productionSnapshotAttachCosting($user, $savedVersion, $ingredient, ingredientPrice: 8.5, packagingPrice: 0.25);
@@ -1329,7 +1329,7 @@ it('records an unpriced production batch as a snapshot and shows its cost as inc
 
 it('records only the chosen size and freezes its label on a basic batch', function (): void {
     [$user, $recipe, $version, $ingredient] = productionSnapshotSoapRecipe();
-    $version->update(['is_current' => false]);
+    $version->update(['saved_at' => now()]);
     ['packaging_item' => $packagingItem] = productionSnapshotAttachCosting($user, $version, $ingredient, ingredientPrice: 8.5, packagingPrice: 0.25);
     $large = ProductSize::factory()->for($recipe)->create(['name' => 'Large bar']);
     $small = ProductSize::factory()->for($recipe)->create(['name' => 'Small bar', 'position' => 2]);

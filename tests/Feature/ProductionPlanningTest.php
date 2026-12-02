@@ -268,7 +268,7 @@ it('pins the latest published version and keeps that version when a newer one is
         'workspace_id' => $fixture['workspace']->id,
         'visibility' => Visibility::Private,
         'version_number' => 2,
-        'is_current' => false,
+        'saved_at' => now(),
         'batch_mass_grams' => '1000.000000000',
     ]);
     $secondPhase = productionPlanningTask2Phase($secondVersion, $fixture['workspace'], 'Second phase');
@@ -1448,7 +1448,7 @@ function productionPlanningTask2Fixture(string $calculationBasis = 'initial_oils
         'owner_id' => $workspace->id,
         'workspace_id' => $workspace->id,
         'visibility' => Visibility::Private,
-        'is_current' => $withPublishedVersion ? false : true,
+        'saved_at' => $withPublishedVersion ? now() : null,
         'batch_mass_grams' => '1000.000000000',
         // Blend-only formulas have no saponified-oils phase, so the production
         // snapshot copies ingredient lines without a lye calculation.

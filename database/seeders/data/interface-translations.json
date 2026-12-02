@@ -55812,6 +55812,18 @@
     },
     {
       "group": "workbench",
+      "key": "validation.saved_formula_requires_save",
+      "text": {
+        "de": "Verwende „Speichern“, um eine gespeicherte Rezeptur zu aktualisieren.",
+        "es": "Usa Guardar para actualizar una fórmula guardada.",
+        "fr": "Utilisez Enregistrer pour mettre à jour une formule enregistrée.",
+        "it": "Usa Salva per aggiornare una formula salvata.",
+        "nl": "Gebruik Opslaan om een opgeslagen formule bij te werken.",
+        "pt_BR": "Use Salvar para atualizar uma fórmula salva."
+      }
+    },
+    {
+      "group": "workbench",
       "key": "validation.superfat_bar_floor",
       "text": {
         "de": "Die Überfettung fester Seife darf nicht unter :floor % liegen.",

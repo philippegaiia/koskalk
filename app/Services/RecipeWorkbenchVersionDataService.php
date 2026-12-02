@@ -183,9 +183,9 @@ class RecipeWorkbenchVersionDataService
 
         $version ??= RecipeVersion::withoutGlobalScopes()
             ->where('recipe_id', $recipe->id)
-            ->where('is_current', false)
+            ->whereNotNull('saved_at')
             ->with($this->catalogBackedVersionRelations())
-            ->orderByDesc('version_number')
+            ->orderByDesc('saved_at')->orderByDesc('id')
             ->first();
 
         $version?->setRelation('recipe', $recipe);
@@ -218,9 +218,9 @@ class RecipeWorkbenchVersionDataService
 
         $version = RecipeVersion::withoutGlobalScopes()
             ->where('recipe_id', $recipe->id)
-            ->where('is_current', false)
+            ->whereNotNull('saved_at')
             ->with($this->versionWorkbenchRelations())
-            ->orderByDesc('version_number')
+            ->orderByDesc('saved_at')->orderByDesc('id')
             ->first();
 
         $version?->setRelation('recipe', $recipe);

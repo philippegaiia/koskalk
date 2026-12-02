@@ -194,7 +194,7 @@ function flashPlannerFixture(): array
         'owner_id' => $workspace->id,
         'workspace_id' => $workspace->id,
         'visibility' => Visibility::Private,
-        'is_current' => false,
+        'saved_at' => now(),
         'manufacturing_mode' => 'blend_only',
     ]);
     $preset = ProductionBatchPreset::factory()->for($workspace)->create([

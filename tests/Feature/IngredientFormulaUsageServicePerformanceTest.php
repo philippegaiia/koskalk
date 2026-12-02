@@ -75,7 +75,6 @@ it('deduplicates current direct formula usage while ignoring costing overlap', f
             'recipe_id' => $recipe->id,
             'name' => 'Overlap Formula',
             'is_current' => true,
-            'version_count' => 0,
         ]);
 });
 

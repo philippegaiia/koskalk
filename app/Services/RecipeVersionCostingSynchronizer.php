@@ -158,7 +158,7 @@ class RecipeVersionCostingSynchronizer
         $workspace = Workspace::withoutGlobalScopes()->findOrFail($recipeVersion->workspace_id);
 
         return DB::transaction(function () use ($payload, $recipeVersion, $user, $workspace): array {
-            $costing = $this->ensureCosting($recipeVersion, $user);
+            $costing = $this->findOrCreateCosting($recipeVersion, $user, $workspace);
             $oilUnit = $this->normalizeOilUnit($payload['oil_unit_for_costing'] ?? $costing->oil_unit_for_costing);
             $oilWeight = $this->nullableFloat($payload['oil_weight_for_costing'] ?? null);
 
@@ -186,7 +186,9 @@ class RecipeVersionCostingSynchronizer
 
             $this->syncFormulaItems($costing);
             $this->applyItemPrices($costing, $user, $payload['items'] ?? []);
-            $this->replacePackagingItems($costing, $user, $payload['packaging_items'] ?? []);
+            if (array_key_exists('packaging_items', $payload)) {
+                $this->savePackagingItems($costing, $user, $payload['packaging_items']);
+            }
 
             return $this->payload($recipeVersion->recipe, $user);
         });
@@ -195,10 +197,8 @@ class RecipeVersionCostingSynchronizer
     /**
      * Copy costing from a source version to a target version.
      *
-     * Used when publishing a draft (the published version and the new draft both
-     * get a copy). Settings, packaging rows, and item prices (matched by
-     * ingredient_id + phase_key + position) are all forwarded so the user does
-     * not lose their costing work during the version lifecycle.
+     * Used when duplicating a recipe. Settings, packaging rows, and item prices
+     * (matched by ingredient_id + phase_key + position) carry over to the copy.
      */
     public function copyToVersion(?RecipeVersion $sourceVersion, RecipeVersion $targetVersion, User $user): void
     {
@@ -538,30 +538,27 @@ class RecipeVersionCostingSynchronizer
         $workspace = Workspace::withoutGlobalScopes()->findOrFail($recipeVersion->workspace_id);
 
         return DB::transaction(function () use ($recipeVersion, $user, $workspace): RecipeVersionCosting {
-            $oilUnit = $this->normalizeOilUnit($recipeVersion->batch_unit);
-            $canonicalMass = $this->formulaCanonicalMass($recipeVersion, $oilUnit);
-
-            $costing = RecipeVersionCosting::query()->firstOrCreate(
-                [
-                    'recipe_version_id' => $recipeVersion->id,
-                ],
-                [
-                    'user_id' => $user->id,
-                    'oil_weight_for_costing' => $canonicalMass === null
-                        ? $recipeVersion->batch_size
-                        : $this->massConverter->fromGrams($canonicalMass, $oilUnit),
-                    'oil_unit_for_costing' => $oilUnit,
-                    'oil_mass_grams_for_costing' => $canonicalMass,
-                    'currency' => $workspace->default_currency,
-                ],
-            );
-
+            $costing = $this->findOrCreateCosting($recipeVersion, $user, $workspace);
             $this->syncFormulaItems($costing);
             $this->syncPackagingItems($costing);
 
             return $costing->fresh(['items', 'packagingItems.packagingItem'])
                 ?? $costing->load(['items', 'packagingItems.packagingItem']);
         });
+    }
+
+    private function findOrCreateCosting(RecipeVersion $version, User $user, Workspace $workspace): RecipeVersionCosting
+    {
+        $unit = $this->normalizeOilUnit($version->batch_unit);
+        $mass = $this->formulaCanonicalMass($version, $unit);
+
+        return RecipeVersionCosting::query()->firstOrCreate(['recipe_version_id' => $version->id], [
+            'user_id' => $user->id,
+            'oil_weight_for_costing' => $mass === null ? $version->batch_size : $this->massConverter->fromGrams($mass, $unit),
+            'oil_unit_for_costing' => $unit,
+            'oil_mass_grams_for_costing' => $mass,
+            'currency' => $workspace->default_currency,
+        ]);
     }
 
     /**
@@ -585,7 +582,7 @@ class RecipeVersionCostingSynchronizer
         });
     }
 
-    /** Reconcile formula rows without changing separately managed packaging costs. */
+    /** Reconcile formula rows and add newly planned packaging, preserving entered packaging costs. */
     public function reconcileExistingFormulaCosting(RecipeVersion $recipeVersion, User $user): void
     {
         Gate::forUser($user)->authorize('update', $recipeVersion);
@@ -600,20 +597,12 @@ class RecipeVersionCostingSynchronizer
 
         DB::transaction(function () use ($costing): void {
             $this->syncFormulaItems($costing);
+            $this->addMissingPlanPackagingRows($costing);
         });
     }
 
     /**
-     * Rebuild costing items from the current formula structure.
-     *
-     * Reconciliation rules:
-     * - New formula rows → create costing row, prefilled from the workspace current price
-     * - Deleted formula rows → their costing rows are removed
-     * - Unchanged rows → preserve the saved costing price
-     * - Reordered rows → preserve price, update position
-     *
-     * This runs inside ensureCosting() and save(), so the costing items always
-     * reflect the current formula state.
+     * Keep existing costing items whose ingredient, phase and position still match.
      */
     private function syncFormulaItems(RecipeVersionCosting $costing): void
     {
@@ -624,9 +613,17 @@ class RecipeVersionCostingSynchronizer
             ])
             ->findOrFail($costing->recipe_version_id);
 
-        $rows = $this->projectFormulaItems($recipeVersion, (clone $costing)->load('items'));
-        $costing->items()->delete();
-        $rows->each(fn (RecipeVersionCostingItem $item) => $costing->items()->create($item->getAttributes()));
+        $stored = $costing->items()->get();
+        $key = fn (RecipeVersionCostingItem $item): string => $this->costingKey((int) $item->ingredient_id, $item->phase_key, (int) $item->position);
+        $existing = $stored->keyBy($key);
+        $desired = $this->projectFormulaItems($recipeVersion, (clone $costing)->setRelation('items', $stored))->keyBy($key);
+        $removed = $existing->diffKeys($desired)->modelKeys();
+
+        if ($removed !== []) {
+            $costing->items()->whereKey($removed)->delete();
+        }
+
+        $desired->diffKeys($existing)->each(fn (RecipeVersionCostingItem $item) => $costing->items()->create($item->getAttributes()));
     }
 
     /** @return Collection<int, RecipeVersionCostingItem> */
@@ -835,8 +832,7 @@ class RecipeVersionCostingSynchronizer
             ->findOrFail($costing->recipe_version_id);
 
         $rows = $this->projectPackagingItems($recipeVersion, (clone $costing)->load('packagingItems'));
-        $costing->packagingItems()->delete();
-        $rows->each(fn (RecipeVersionCostingPackagingItem $item) => $costing->packagingItems()->create([
+        $this->writePackagingRows($costing, $rows->map(fn (RecipeVersionCostingPackagingItem $item): array => [
             ...$item->getAttributes(),
             'unit_cost' => $item->unit_cost ?? 0,
         ]));
@@ -916,13 +912,10 @@ class RecipeVersionCostingSynchronizer
     }
 
     /**
-     * Replace all packaging rows on the costing with the submitted set.
-     *
-     * Uses a full replace strategy (delete all, then recreate) to keep the
-     * persistence logic simple. Accepts both 'components_per_unit' and 'quantity'
-     * keys for backward compatibility with older frontend payloads.
+     * Save submitted packaging prices and quantities. Both quantity keys are
+     * supported for older frontend payloads.
      */
-    private function replacePackagingItems(RecipeVersionCosting $costing, User $user, mixed $rawItems): void
+    private function savePackagingItems(RecipeVersionCosting $costing, User $user, mixed $rawItems): void
     {
         $workspace = Workspace::withoutGlobalScopes()->findOrFail($costing->recipeVersion->workspace_id);
         $submittedItems = collect(is_array($rawItems) ? $rawItems : [])
@@ -943,16 +936,14 @@ class RecipeVersionCostingSynchronizer
             ->where('recipe_id', $costing->recipeVersion->recipe_id)
             ->pluck('id', 'public_id');
 
-        $costing->packagingItems()->delete();
-
-        $submittedItems
-            ->each(function (array $row) use ($costing, $linkedPackagingItems, $productSizeIdsByKey, $user, $workspace): void {
+        $rows = $submittedItems
+            ->map(function (array $row) use ($productSizeIdsByKey): array {
                 $linkedPackagingItemId = isset($row['packaging_item_id']) && is_numeric($row['packaging_item_id'])
                     ? (int) $row['packaging_item_id']
                     : null;
                 $unitCost = (float) ($row['unit_cost'] ?? 0);
 
-                $costing->packagingItems()->create([
+                return [
                     'product_size_id' => is_string($row['product_size_key'] ?? null)
                         ? $productSizeIdsByKey->get($row['product_size_key'])
                         : null,
@@ -960,25 +951,59 @@ class RecipeVersionCostingSynchronizer
                     'name' => trim((string) $row['name']),
                     'unit_cost' => $unitCost,
                     'quantity' => (float) ($row['components_per_unit'] ?? $row['quantity'] ?? 0),
-                ]);
-
-                $linkedPackagingItem = $linkedPackagingItems->get($linkedPackagingItemId);
-
-                if (! $linkedPackagingItem instanceof PackagingItem) {
-                    return;
-                }
-
-                $this->currentMaterialPriceService->rememberPackaging(
-                    workspace: $workspace,
-                    packagingItem: $linkedPackagingItem,
-                    pricePerItem: (string) $unitCost,
-                    currency: $costing->currency,
-                    source: MaterialPriceSource::ManualCosting,
-                    sourceId: $costing->id,
-                    actor: $user,
-                    exceptCostingId: $costing->id,
-                );
+                ];
             });
+
+        $this->writePackagingRows($costing, $rows);
+
+        foreach ($rows as $row) {
+            $linkedPackagingItem = $linkedPackagingItems->get($row['packaging_item_id']);
+
+            if (! $linkedPackagingItem instanceof PackagingItem) {
+                continue;
+            }
+
+            $this->currentMaterialPriceService->rememberPackaging(
+                workspace: $workspace,
+                packagingItem: $linkedPackagingItem,
+                pricePerItem: (string) $row['unit_cost'],
+                currency: $costing->currency,
+                source: MaterialPriceSource::ManualCosting,
+                sourceId: $costing->id,
+                actor: $user,
+                exceptCostingId: $costing->id,
+            );
+        }
+    }
+
+    /**
+     * Packaging uses creation order, including repeated occurrences of a line.
+     * Preserve row IDs when the submitted order and identities still match.
+     *
+     * @param  Collection<int, array<string, mixed>>  $rows
+     */
+    private function writePackagingRows(RecipeVersionCosting $costing, Collection $rows): void
+    {
+        $stored = $costing->packagingItems()->get();
+        $key = fn (array $row): string => $this->packagingKey(
+            isset($row['product_size_id']) ? (int) $row['product_size_id'] : null,
+            isset($row['packaging_item_id']) ? (int) $row['packaging_item_id'] : null,
+            $row['name'],
+        );
+
+        if ($stored->map(fn (RecipeVersionCostingPackagingItem $item): string => $key($item->getAttributes()))->all() !== $rows->map($key)->all()) {
+            $costing->packagingItems()->delete();
+            $costing->packagingItems()->createMany($rows);
+
+            return;
+        }
+
+        foreach ($rows as $index => $attributes) {
+            $item = $stored[$index]->fill($attributes);
+            if ($item->isDirty()) {
+                $item->save();
+            }
+        }
     }
 
     /** Build a composite key for matching costing rows to formula rows. */

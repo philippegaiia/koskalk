@@ -120,8 +120,8 @@ class FormulaShareSnapshotBuilder
         if ($recipe->production_output_type === ProductionOutputType::ManufacturedIngredient) {
             $this->invalid('manufactured_output');
         }
-        $saved = RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', false)
-            ->orderByDesc('version_number')->orderByDesc('id')->lockForUpdate()->first();
+        $saved = RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->whereNotNull('saved_at')
+            ->orderByDesc('saved_at')->orderByDesc('id')->lockForUpdate()->first();
         if ($saved === null || $saved->workspace_id !== $source->id) {
             $this->invalid('saved_required');
         }

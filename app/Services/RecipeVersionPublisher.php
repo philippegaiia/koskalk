@@ -9,13 +9,6 @@ use App\Models\User;
 use Closure;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Publishes a recipe version by creating a published snapshot and a new current version.
- *
- * When publishing, the current version becomes a published snapshot and a fresh current
- * version is created for continued editing. The costing synchronizer copies pricing and
- * packaging data forward so the user does not lose their costing work.
- */
 class RecipeVersionPublisher
 {
     public function __construct(
@@ -25,17 +18,9 @@ class RecipeVersionPublisher
         private readonly RecipeSopSnapshotService $recipeSopSnapshotService,
         private readonly RecipeSopMediaAssetSynchronizer $recipeSopMediaAssetSynchronizer,
         private readonly RecipeMediaRollbackGuard $recipeMediaRollbackGuard,
-        private readonly RecipeVersionDeletionService $recipeVersionDeletionService,
     ) {}
 
     /**
-     * Publish a recipe: turn the current state into a numbered published snapshot,
-     * then create a fresh current version for continued editing.
-     *
-     * Costing is copied to both the published snapshot (for historical accuracy)
-     * and the new current version (for continued editing). Hidden recovery snapshots are
-     * pruned to the configured limit.
-     *
      * @param  array<string, mixed>  $normalizedPayload
      */
     public function publish(
@@ -76,58 +61,32 @@ class RecipeVersionPublisher
                         $normalizedPayload['manufacturing_instructions'] ?? null,
                     );
 
-                    $currentVersion = RecipeVersion::withoutGlobalScopes()
+                    $version = RecipeVersion::withoutGlobalScopes()
                         ->where('recipe_id', $recipe->id)
                         ->where('is_current', true)
                         ->first();
 
-                    $publishedVersion = $currentVersion;
-
-                    if (! $publishedVersion instanceof RecipeVersion) {
-                        $publishedVersion = new RecipeVersion;
-                        $publishedVersion->recipe()->associate($recipe);
-                        $publishedVersion->version_number = $this->recipeVersionRecordService->nextVersionNumber($recipe);
+                    if (! $version instanceof RecipeVersion) {
+                        $version = new RecipeVersion;
+                        $version->recipe()->associate($recipe);
+                        $version->version_number = $this->recipeVersionRecordService->nextVersionNumber($recipe);
                     }
 
                     $this->recipeVersionRecordService->fillVersion(
-                        $publishedVersion,
+                        $version,
                         $recipe,
                         $user,
                         $normalizedPayload,
-                        false,
+                        markSaved: true,
                     );
-                    $publishedVersion->save();
-                    $this->recipeVersionStructureSynchronizer->sync($publishedVersion, $user, $normalizedPayload);
-                    $this->recipeVersionCostingSynchronizer->reconcileExistingFormulaCosting($publishedVersion, $user);
-                    $this->recipeSopSnapshotService->copySopMediaAssets($recipe, $publishedVersion);
+                    $version->save();
+                    $this->recipeVersionStructureSynchronizer->sync($version, $user, $normalizedPayload);
+                    $this->recipeVersionCostingSynchronizer->reconcileExistingFormulaCosting($version, $user);
+                    $this->recipeSopSnapshotService->copySopMediaAssets($recipe, $version);
 
-                    $newCurrentVersion = new RecipeVersion;
-                    $newCurrentVersion->recipe()->associate($recipe);
-                    $newCurrentVersion->version_number = $this->recipeVersionRecordService->nextVersionNumber($recipe);
-                    $this->recipeVersionRecordService->fillVersion(
-                        $newCurrentVersion,
-                        $recipe,
-                        $user,
-                        $normalizedPayload,
-                        true,
-                    );
-                    $newCurrentVersion->save();
-                    $this->recipeVersionStructureSynchronizer->sync($newCurrentVersion, $user, $normalizedPayload);
-                    $this->recipeVersionCostingSynchronizer->copyToVersion($publishedVersion, $newCurrentVersion, $user);
-                    $this->recipeSopSnapshotService->copySopMediaAssets($publishedVersion, $newCurrentVersion);
-                    $this->recipeVersionDeletionService->pruneHiddenRecoverySnapshots(
-                        $recipe,
-                        $this->retainedPublishedVersionCountFor(),
-                    );
-
-                    return $newCurrentVersion->fresh($this->recipeVersionRecordService->freshWorkbenchRelations());
+                    return $version->fresh($this->recipeVersionRecordService->freshWorkbenchRelations());
                 });
             },
         );
-    }
-
-    private function retainedPublishedVersionCountFor(): int
-    {
-        return 1;
     }
 }

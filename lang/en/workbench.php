@@ -599,6 +599,7 @@ return [
         'lye_liquid_max_rows' => 'You can add up to :max dilution liquids here; plain water is added automatically and does not count toward this limit.',
         'lye_liquid_percentage_range' => 'Each dilution-liquid percentage must be between 0 and 100.',
         'lye_liquid_percentage_total' => 'Dilution-liquid substitutions cannot exceed 100 percent.',
+        'saved_formula_requires_save' => 'Use Save to update a saved formula.',
         'superfat_bar_floor' => 'Bar soap superfat cannot be below :floor%.',
         'superfat_liquid_floor' => 'Liquid soap superfat cannot be below :floor% with KOH :purity%.',
     ],

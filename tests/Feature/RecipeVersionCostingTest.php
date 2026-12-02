@@ -98,7 +98,7 @@ it('derives costing packaging rows from the packaging plan', function () {
         ->and($costing['packaging_items'][0]['unit_cost'])->toBe(0.08);
 });
 
-it('refreshes packaging costing rows against the plan before publishing copies them forward', function () {
+it('adds newly planned packaging to existing costing on Save', function () {
     $user = User::factory()->create();
     $soapFamily = ProductFamily::factory()->create([
         'slug' => 'soap',
@@ -915,7 +915,7 @@ it('propagates packaging catalog unit cost changes to linked live costing rows',
             ->value('unit_cost'))->toBe('0.8800');
 });
 
-it('copies pricing and packaging rows forward when a draft is published into a new version', function () {
+it('preserves entered pricing and packaging when a draft is saved', function () {
     $user = User::factory()->create();
     $soapFamily = ProductFamily::factory()->create([
         'slug' => 'soap',
@@ -976,14 +976,10 @@ it('copies pricing and packaging rows forward when a draft is published into a n
         ->and($newDraftCosting->packagingItems->first()->name)->toBe('Bow 100 g')
         ->and((float) $newDraftCosting->packagingItems->first()->quantity)->toBe(2.0);
 
-    $publishedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->latest('version_number')
-        ->firstOrFail();
+    expect($newDraftVersion->id)->toBe($draftVersion->id);
 
     expect(RecipeVersionCosting::query()
-        ->where('recipe_version_id', $publishedVersion->id)
+        ->where('recipe_version_id', $draftVersion->id)
         ->where('user_id', $user->id)
         ->exists())->toBeTrue();
 });
@@ -1009,22 +1005,14 @@ it('removes obsolete costing rows from the published version when formula ingred
         $recipe,
     );
 
-    $publishedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->latest('version_number')
-        ->firstOrFail();
+    expect($newDraftVersion->id)->toBe($draftVersion->id);
 
     $canonicalNaoh = Ingredient::query()->where('catalog_key', 'CH1')->sole();
 
     expect(RecipeVersionCostingItem::query()
-        ->whereHas('costing', fn ($query) => $query->where('recipe_version_id', $publishedVersion->id))
+        ->whereHas('costing', fn ($query) => $query->where('recipe_version_id', $newDraftVersion->id))
         ->pluck('ingredient_id')
-        ->sort()->values()->all())->toBe([$canonicalNaoh->id, $retainedIngredient->id])
-        ->and(RecipeVersionCostingItem::query()
-            ->whereHas('costing', fn ($query) => $query->where('recipe_version_id', $newDraftVersion->id))
-            ->pluck('ingredient_id')
-            ->sort()->values()->all())->toBe([$canonicalNaoh->id, $retainedIngredient->id]);
+        ->sort()->values()->all())->toBe([$canonicalNaoh->id, $retainedIngredient->id]);
 });
 
 function makeSharedCarrierOilIngredient(): Ingredient

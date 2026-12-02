@@ -772,16 +772,9 @@ it('uses the requested saved-sheet batch basis and units for its optional costin
 
 it('renders the procedure stored on the selected formula snapshot', function () {
     [$user, $recipe, $historicalVersion] = createSavedRecipeVersion();
-    $currentVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', true)
-        ->firstOrFail();
 
     $historicalVersion->update([
         'manufacturing_instructions' => '<p>Original procedure</p>',
-    ]);
-    $currentVersion->update([
-        'manufacturing_instructions' => '<p>Revised procedure</p>',
     ]);
     $recipe->update([
         'manufacturing_instructions' => '<p>Revised procedure</p>',
@@ -799,8 +792,8 @@ it('renders the procedure stored on the selected formula snapshot', function () 
     $this->actingAs($user)
         ->get(route('recipes.saved', ['recipe' => $recipe]))
         ->assertSuccessful()
-        ->assertSee('Revised procedure')
-        ->assertDontSee('Original procedure');
+        ->assertSee('Original procedure')
+        ->assertDontSee('Revised procedure');
 });
 
 it('renders inline SOP media stored on the saved formula snapshot', function () {
@@ -867,7 +860,7 @@ it('renders inline SOP media from the current version rather than the mutable re
         ->assertDontSee('Mutable recipe SOP.webp');
 });
 
-it('copies SOP media from the synchronized current version to both versions created by publish', function () {
+it('keeps SOP media attached to the saved formula', function () {
     [$user, $recipe] = createSavedRecipeVersion();
     $workspace = $user->company();
     $recipe->update(['workspace_id' => $workspace->id]);
@@ -898,7 +891,7 @@ it('copies SOP media from the synchronized current version to both versions crea
 
     $publishedVersion = RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
+        ->whereNotNull('saved_at')
         ->latest('version_number')
         ->firstOrFail();
 
@@ -1320,7 +1313,7 @@ it('shows the selected KOH purity on a saved costing-only print', function (): v
     $version = RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $recipe->id)
         ->where('name', 'KOH costing formula')
-        ->where('is_current', false)
+        ->whereNotNull('saved_at')
         ->firstOrFail();
     $costing = RecipeVersionCosting::query()->create([
         'recipe_version_id' => $version->id,
@@ -1346,17 +1339,11 @@ it('shows the selected KOH purity on a saved costing-only print', function (): v
 
 it('uses the latest saved formula when sheet outputs do not request a version', function () {
     [$user, $recipe] = createRecipeWithResavedFormula();
-    RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', true)
-        ->firstOrFail()
-        ->update(['name' => 'Formula C Draft']);
 
     $this->actingAs($user)
         ->get(route('recipes.print.production', ['recipe' => $recipe]))
         ->assertSuccessful()
         ->assertSee('<title>Formula B · Formula sheet', false)
-        ->assertDontSee('Formula C Draft')
         ->assertSee('Coconut Oil')
         ->assertDontSee('Olive Oil');
 
@@ -1391,11 +1378,9 @@ it('rejects cross-recipe and inaccessible formula versions in sheet outputs', fu
 ]);
 
 it('rejects the mutable draft when requested from a saved formula output', function (string $routeName) {
-    [$user, $recipe] = createRecipeWithResavedFormula();
-    $draft = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', true)
-        ->firstOrFail();
+    [$user, $savedRecipe] = createRecipeWithResavedFormula();
+    $draft = app(RecipeWorkbenchService::class)->duplicateRecipe($user, $savedRecipe);
+    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draft->recipe_id);
 
     $this->actingAs($user)
         ->get(route($routeName, [
@@ -1453,7 +1438,7 @@ function createSavedRecipeVersion(): array
 
     $publishedVersion = RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
+        ->whereNotNull('saved_at')
         ->latest('version_number')
         ->firstOrFail();
 
@@ -1495,7 +1480,7 @@ function createRecipeWithResavedFormula(?User $user = null): array
 
     $savedVersion = RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
+        ->whereNotNull('saved_at')
         ->latest('version_number')
         ->firstOrFail();
 

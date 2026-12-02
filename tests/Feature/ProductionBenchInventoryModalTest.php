@@ -91,7 +91,7 @@ it('reports finished stock by size including archived and unrecorded sizes', fun
         ->and((int) $balances[$small->id]->quarantined)->toBe(19)
         ->and((int) $balances['']->available)->toBe(2);
 
-    $published = RecipeVersion::factory()->for($recipe)->for($workspace)->create(['is_current' => false]);
+    $published = RecipeVersion::factory()->for($recipe)->for($workspace)->create(['saved_at' => now()]);
     $published->productSizes()->attach($small);
     $catalogue = Livewire::test(InventoryIndex::class, ['mode' => 'finished-products']);
     $balances = $catalogue->viewData('finishedStock')->keyBy('product_size_id');
@@ -100,27 +100,19 @@ it('reports finished stock by size including archived and unrecorded sizes', fun
         ->and((int) $balances[$large->id]->available)->toBe(44);
 });
 
-it('lists the latest published sizes at zero stock before the first run', function (): void {
+it('lists active sizes of a saved formula at zero stock before the first run', function (): void {
     [$user, $workspace] = inventoryModalWorkspace();
     $recipe = Recipe::factory()->for($workspace)->create(['name' => 'Turmeric soap']);
-    $old = ProductSize::factory()->for($recipe)->create(['name' => 'Old format']);
+    ProductSize::factory()->for($recipe)->create(['name' => 'Old format', 'archived_at' => now()]);
     $published = ProductSize::factory()->for($recipe)->create(['name' => '50 g bar']);
-    $draft = ProductSize::factory()->for($recipe)->create(['name' => 'Draft format']);
-    foreach ([$old, $published, $draft] as $index => $size) {
-        $version = RecipeVersion::factory()->for($recipe)->for($workspace)->create([
-            'version_number' => $index + 1,
-            'is_current' => $size->is($draft),
-        ]);
-        $version->productSizes()->attach($size);
-    }
+    RecipeVersion::factory()->for($recipe)->for($workspace)->create(['saved_at' => now()]);
 
     $this->actingAs($user)->get(route('production-bench.inventory.finished-products'))
         ->assertOk()
         ->assertSee('Finished products')
         ->assertSee('Turmeric soap')
         ->assertSee('50 g bar')
-        ->assertDontSee('Old format')
-        ->assertDontSee('Draft format');
+        ->assertDontSee('Old format');
 
     $page = Livewire::test(InventoryIndex::class, ['mode' => 'finished-products'])
         ->set('finishedPerPage', 10)
@@ -153,7 +145,7 @@ it('edits and searches finished product SKUs and filters inherited organization'
         'declared_content_unit' => NominalContentUnit::Millilitre,
     ]);
     foreach ([[$recipe, $soapSize], [$mint, $mintSize]] as [$product, $size]) {
-        RecipeVersion::factory()->for($product)->for($workspace)->create(['is_current' => false])
+        RecipeVersion::factory()->for($product)->for($workspace)->create(['saved_at' => now()])
             ->productSizes()->attach($size);
     }
 

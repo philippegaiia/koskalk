@@ -331,7 +331,7 @@ function productionCreateFixture(): array
     $recipe = productionCreateRecipe($workspace, $family, 'Workshop soap');
     $version = RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
+        ->whereNotNull('saved_at')
         ->firstOrFail();
     $ingredient = Ingredient::factory()->create(['display_name' => 'Olive oil']);
     $phase = RecipePhase::factory()->for($version)->create([
@@ -417,7 +417,7 @@ function productionCreateRecipe(Workspace $workspace, ProductFamily $family, str
         'owner_id' => $workspace->id,
         'workspace_id' => $workspace->id,
         'visibility' => Visibility::Private,
-        'is_current' => $unpublished,
+        'saved_at' => $unpublished ? null : now(),
         'batch_mass_grams' => '1000.000000000',
         'manufacturing_mode' => 'blend_only',
     ]);

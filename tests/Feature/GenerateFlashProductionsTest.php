@@ -256,7 +256,7 @@ function generateFlashFixture(): array
         'owner_type' => OwnerType::Workspace,
         'owner_id' => $workspace->id,
         'visibility' => Visibility::Private,
-        'is_current' => false,
+        'saved_at' => now(),
     ]);
     $ingredient = Ingredient::factory()->create(['display_name' => 'Olive oil']);
     Ingredient::factory()->create([
@@ -269,7 +269,7 @@ function generateFlashFixture(): array
     IngredientSapProfile::factory()->create(['ingredient_id' => $ingredient->id, 'koh_sap_value' => 0.188]);
     $version = RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
+        ->whereNotNull('saved_at')
         ->firstOrFail();
     $phase = RecipePhase::factory()->for($version)->create([
         'workspace_id' => $workspace->id,

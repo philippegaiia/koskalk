@@ -40,7 +40,7 @@ it('rejects foreign, unsaved and manufactured Products in the sharing picker', f
     $fixture = FormulaSharingFixtures::offer();
     match ($case) {
         'foreign' => $fixture['recipe']->forceFill(['workspace_id' => $fixture['recipient']->id])->save(),
-        'unsaved' => $fixture['recipe']->versions()->withoutGlobalScopes()->where('is_current', false)->delete(),
+        'unsaved' => $fixture['recipe']->versions()->withoutGlobalScopes()->whereNotNull('saved_at')->update(['saved_at' => null]),
         'manufactured' => $fixture['recipe']->forceFill(['production_output_type' => 'manufactured_ingredient'])->save(),
     };
     $this->actingAs($fixture['owner']);

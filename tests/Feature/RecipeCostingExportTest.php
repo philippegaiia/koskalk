@@ -20,10 +20,10 @@ it('formats costing workbook prices with two decimals and retains additional pre
 
     $xlsx = app(RecipeWorkbookExporter::class)->exportCosting($data);
 
-    expect(xlsxCellNumberFormat($xlsx, 'G15'))->toBe('0.00');
-    expect(xlsxCellNumberFormat($xlsx, 'I15'))->toBe('0.00######');
-    expect(xlsxCellNumberFormat($xlsx, 'D15', 2))->toBe('0.00######');
-    expect(xlsxCellNumberFormat($xlsx, 'B15', 3))->toBe('0.00######');
+    expect(xlsxCellNumberFormat($xlsx, 'G14'))->toBe('0.00');
+    expect(xlsxCellNumberFormat($xlsx, 'I14'))->toBe('0.00######');
+    expect(xlsxCellNumberFormat($xlsx, 'D14', 2))->toBe('0.00######');
+    expect(xlsxCellNumberFormat($xlsx, 'B14', 3))->toBe('0.00######');
     expect($data['ingredientRows'][0]['line_cost'])->toBe('0.00000001');
     expect($data['summary']['cost_per_unit'])->toBe('0.035000003333');
 });

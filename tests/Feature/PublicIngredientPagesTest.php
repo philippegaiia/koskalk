@@ -871,7 +871,7 @@ it('explains which current formulas use a private ingredient', function () {
     expect(Ingredient::query()->whereKey($ingredient->id)->exists())->toBeTrue();
 });
 
-it('shows history-only usage in the catalog while preserving deletion safeguards', function () {
+it('preserves ingredient deletion safeguards for legacy formula rows', function () {
     $user = User::factory()->create();
     $ingredient = Ingredient::factory()->create([
         'display_name' => 'Single Backup Preservative',
@@ -905,10 +905,10 @@ it('shows history-only usage in the catalog while preserving deletion safeguards
     $this->actingAs($user);
 
     Livewire::test(IngredientsIndex::class)
-        ->assertSee('Used in the history of 1 formula')
+        ->assertDontSee('Used in the history of 1 formula')
         ->call('toggleUsage', $ingredient->id)
-        ->assertSee($recipe->name)
-        ->assertSee('History only')
+        ->assertDontSee($recipe->name)
+        ->assertDontSee('History only')
         ->call('confirmDelete', $ingredient->id)
         ->assertSee('Replace everywhere and delete');
 });

@@ -236,7 +236,7 @@ function productionLocationUiFixture(bool $withRecipe = false, int $dailyLimit =
         'owner_id' => $workspace->id,
         'workspace_id' => $workspace->id,
         'visibility' => Visibility::Private,
-        'is_current' => false,
+        'saved_at' => now(),
     ]);
 
     return [...$fixture, 'recipe' => $recipe];

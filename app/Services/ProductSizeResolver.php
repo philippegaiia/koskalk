@@ -6,6 +6,7 @@ use App\Models\ProductSize;
 use App\Models\Recipe;
 use App\Models\RecipeVersion;
 use App\Services\Production\ProductionSizeSelection;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as BaseCollection;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +18,7 @@ class ProductSizeResolver
     public function forVersion(RecipeVersion $version, bool $costing = false, bool $preferPackaged = false): Collection
     {
         $packagedFirst = $costing || $preferPackaged;
-        [$sizes, $packagedSizeIds] = $this->resolveSizes($version, referencedOnly: $packagedFirst && ! $version->is_current);
+        [$sizes, $packagedSizeIds] = $this->resolveSizes($version);
 
         return $packagedFirst ? $this->prioritizePackagedSizes($sizes, $packagedSizeIds) : $sizes;
     }
@@ -25,42 +26,23 @@ class ProductSizeResolver
     /** @return array{draft: Collection<int, ProductSize>, costing: Collection<int, ProductSize>} */
     public function forVersionAndCosting(RecipeVersion $version): array
     {
-        [$sizes, $packagedSizeIds, $versionSizeIds] = $this->resolveSizes($version);
-        $costing = $version->is_current ? $sizes : $sizes->whereIn('id', $versionSizeIds);
+        [$sizes, $packagedSizeIds] = $this->resolveSizes($version);
 
-        return ['draft' => $sizes, 'costing' => $this->prioritizePackagedSizes($costing, $packagedSizeIds)];
+        return ['draft' => $sizes, 'costing' => $this->prioritizePackagedSizes($sizes, $packagedSizeIds)];
     }
 
-    /** @return array{Collection<int, ProductSize>, BaseCollection<int, int>, BaseCollection<int, int>} */
-    private function resolveSizes(RecipeVersion $version, bool $referencedOnly = false): array
+    /** @return array{Collection<int, ProductSize>, BaseCollection<int, int>} */
+    private function resolveSizes(RecipeVersion $version): array
     {
         $packagedSizeIds = $version->relationLoaded('packagingItems')
             ? $version->packagingItems->pluck('product_size_id')
             : $version->packagingItems()->pluck('product_size_id');
         $packagedSizeIds = $packagedSizeIds->filter()->unique();
-        $versionSizeIds = $packagedSizeIds;
-
-        if (! $version->is_current) {
-            $versionSizeIds = $versionSizeIds
-                ->merge($version->productSizes()->pluck('product_sizes.id'))
-                ->merge(DB::table('recipe_version_costing_size_yields')
-                    ->whereIn('recipe_version_costing_id', $version->costings()->select('recipe_version_costings.id'))
-                    ->pluck('product_size_id'))->unique();
-        }
-
         $sizes = ProductSize::query()->where('recipe_id', $version->recipe_id)
-            ->where(function ($query) use ($referencedOnly, $versionSizeIds): void {
-                if ($referencedOnly) {
-                    $query->whereIn('id', $versionSizeIds);
-
-                    return;
-                }
-
-                $query->whereNull('archived_at')->orWhereIn('id', $versionSizeIds);
-            })
+            ->where(fn (Builder $query): Builder => $query->whereNull('archived_at')->orWhereIn('id', $packagedSizeIds))
             ->orderBy('position')->orderBy('id')->get();
 
-        return [$sizes, $packagedSizeIds, $versionSizeIds];
+        return [$sizes, $packagedSizeIds];
     }
 
     /**

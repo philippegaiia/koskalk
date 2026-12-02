@@ -632,8 +632,8 @@ class RecipeController extends Controller
         $recipe = $this->accessibleRecipe($recipePublicId, $currentAppUserResolver);
         $version = RecipeVersion::withoutGlobalScopes()
             ->where('recipe_id', $recipe->id)
-            ->where('is_current', false)
-            ->orderByDesc('version_number')
+            ->whereNotNull('saved_at')
+            ->orderByDesc('saved_at')->orderByDesc('id')
             ->firstOrFail();
 
         return [$recipe, $version];
@@ -718,7 +718,7 @@ class RecipeController extends Controller
         $recipe = $this->accessibleRecipe($recipePublicId, $currentAppUserResolver);
         $version = RecipeVersion::withoutGlobalScopes()
             ->where('recipe_id', $recipe->id)
-            ->orderByDesc('version_number')
+            ->orderByDesc('is_current')->orderByDesc('id')
             ->firstOrFail();
 
         return [$recipe, $version];

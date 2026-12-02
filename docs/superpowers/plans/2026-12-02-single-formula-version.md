@@ -38,7 +38,7 @@
 
 1. **Package later after a re-save.** A run is created from the formula and packaged after the user saves the formula again with a size changed. Expected: packaging offers the recipe's sizes and keeps the run's own snapshot labels. Test in Task 2.
 2. **Stale second tab.** Two tabs hold the same `expectedVersionId`, which no longer changes. The second Save must still fail on `edit_revision`. Test in Task 2.
-3. **Costing edited after the last save.** It must survive the next Save unchanged (same costing id and items). Test in Task 2.
+3. **Costing edited after the last save.** Keep the costing record, matching item IDs and entered prices through Save. A price edit should keep the existing costing rows. Test in Task 2.
 4. **Never-saved formulas** (duplicates). They have `saved_at` null, so they aren't offered to production or sharing, and Product Type stays editable until the first Save. Test in Task 2.
 5. **Shares and batches created before the collapse.** After the collapse they point at the surviving row and still open. Test in Task 3.
 6. **An incomplete draft over a saved formula.** The draft `save` action must not overwrite a saved formula, because production and sharing would treat the incomplete formula as saved. Test in Task 2.
@@ -96,7 +96,8 @@ The publisher still creates the saved copy during this task. Only the history fe
 - [ ] **Step 1: Write the failing tests.** Use the save path that `RecipeWorkbenchPersistenceTest` uses (`RecipeWorkbenchService::publish`).
   - `it('keeps one version row when a new formula is saved')`: after the first publish, `RecipeVersion::withoutGlobalScopes()->where('recipe_id', $id)->count()` is 1, `is_current` is true and `saved_at` is not null.
   - `it('updates the same row on every save')`: save twice, changing one oil percentage. The row id and `version_number` are unchanged, the row count is 1, `saved_at` moved forward and the recipe items reflect the second payload.
-  - `it('keeps costing edited after the last save')`: save, then `saveCosting` with a changed price, then save again. The `recipe_version_costings` row id is unchanged, it's the only costing row for the recipe, and each ingredient's price matches what was entered. Costing **item** ids may change: the reconciler already rebuilds items on every save today, and no table references them. Don't change `RecipeVersionCostingSynchronizer` in this plan.
+  - `it('keeps costing edited after the last save')`: save, then `saveCosting` with a changed price, then save again. The `recipe_version_costings` row id is unchanged, it's the only costing row for the recipe, and each ingredient's price matches what was entered. Matching costing item IDs stay the same.
+  - `it('updates one price without replacing ingredient or packaging costing rows')`: change one ingredient price and verify the ingredient IDs, unchanged prices and packaging rows are preserved.
   - `it('rejects a stale second tab after a save')`: two drafts carry the same `expectedVersionId` and `edit_revision`. The first save succeeds. The second throws a `ValidationException` with the key `edit_revision`.
   - `it('keeps a duplicated formula as a draft')`: `duplicateRecipe` gives a row with `saved_at` null. The recipe is missing from `ProductionCreate`'s recipe options and can't be shared.
   - `it('refuses an incomplete draft over a saved formula')`: save a complete cosmetic formula, then call the Livewire `save` action with a 90% draft. The response is not ok, the row's items are unchanged and `saved_at` is unchanged.
@@ -110,6 +111,7 @@ The publisher still creates the saved copy during this task. Only the history fe
   - Then call `fillVersion(..., markSaved: true)`, save, `structureSynchronizer->sync`, `costingSynchronizer->reconcileExistingFormulaCosting` and `sopSnapshotService->copySopMediaAssets($recipe, $version)`. Return `$version->fresh(freshWorkbenchRelations())`.
   - Remove the second row, `copyToVersion` and the pruning. Drop the constructor dependencies that become unused.
   - `RecipeDraftSaver` passes `markSaved: false`.
+- Reconcile costing items by ingredient, phase and position. Keep packaging costing rows in place when the submitted order and identities match. Preserve existing price propagation.
 - [ ] **Step 4: Implement the reader changes** listed above. Search with `grep -rnE "is_current', false|is_current\", false|! ?\\\$\w+->is_current" app` until only `IfraCertificate` matches.
 - [ ] **Step 5: Run** the new tests plus `ProductionFormulaSnapshotTest`, `ProductionBenchProductionCreateTest`, `FormulaShareRoundTripTest`, `IngredientFormulaUsageServiceTest`, `ProductSizeTest`, `RecipeEditingServiceTest` and `RecipeWorkbenchPersistenceTest`. Expected: all pass, or each failure is an assertion about two rows. Update those assertions to the single row.
 - [ ] **Step 6: Commit** with the message `refactor: save formulas in place on one version row`.

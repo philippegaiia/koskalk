@@ -86,7 +86,7 @@ function sendAndAcceptLiquidSoap(User $owner, Recipe $recipe, Workspace $recipie
 
 function savedLiquidSoapVersion(Recipe $recipe): RecipeVersion
 {
-    return RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', false)->latest('version_number')->firstOrFail();
+    return RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->whereNotNull('saved_at')->latest('version_number')->firstOrFail();
 }
 
 it('round trips a liquid soap with its entered neutralizer and process settings', function (float $dose, string $share): void {

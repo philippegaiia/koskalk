@@ -264,8 +264,8 @@ class FlashProductionSimulator
             $this->versionsByRecipeId[$recipe->id] = RecipeVersion::withoutGlobalScopes()
                 ->where('recipe_id', $recipe->id)
                 ->where('workspace_id', $workspace->id)
-                ->where('is_current', false)
-                ->orderByDesc('version_number')
+                ->whereNotNull('saved_at')
+                ->orderByDesc('saved_at')
                 ->orderByDesc('id')
                 ->first();
         }

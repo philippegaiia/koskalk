@@ -155,8 +155,8 @@ class Recipe extends Model implements HasRichContent
     public function publishedVersions(): HasMany
     {
         return $this->hasMany(RecipeVersion::class)
-            ->where('is_current', false)
-            ->orderByDesc('version_number');
+            ->whereNotNull('saved_at')
+            ->orderByDesc('saved_at')->orderByDesc('id');
     }
 
     public function productionBatches(): HasMany
@@ -209,8 +209,8 @@ class Recipe extends Model implements HasRichContent
     public function latestPublishedVersion(): HasOne
     {
         return $this->hasOne(RecipeVersion::class)
-            ->ofMany(['version_number' => 'max'], function ($query): void {
-                $query->where('is_current', false);
+            ->ofMany(['saved_at' => 'max'], function ($query): void {
+                $query->whereNotNull('saved_at');
             });
     }
 
@@ -218,7 +218,7 @@ class Recipe extends Model implements HasRichContent
     {
         return RecipeVersion::withoutGlobalScopes()
             ->where('recipe_id', $this->id)
-            ->where('is_current', false)
+            ->whereNotNull('saved_at')
             ->exists();
     }
 

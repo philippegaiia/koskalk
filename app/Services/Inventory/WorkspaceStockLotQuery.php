@@ -15,8 +15,8 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Services\ProductionBenchAccess;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class WorkspaceStockLotQuery
@@ -95,26 +95,20 @@ class WorkspaceStockLotQuery
 
     private function publishedFinishedSizes(Workspace $workspace): Builder
     {
-        $latestVersion = DB::table('recipe_versions')
-            ->select('id')
-            ->whereColumn('recipe_id', 'product_sizes.recipe_id')
-            ->where('workspace_id', $workspace->id)
-            ->where('is_current', false)
-            ->orderByDesc('version_number')
-            ->orderByDesc('id')
-            ->limit(1);
-
         return ProductSize::query()
             ->select(['product_sizes.recipe_id', 'product_sizes.id as product_size_id'])
             ->selectRaw('0 AS available, 0 AS quarantined')
             ->join('recipes', 'recipes.id', '=', 'product_sizes.recipe_id')
-            ->join('recipe_version_product_sizes as membership', 'membership.product_size_id', '=', 'product_sizes.id')
             ->where('recipes.workspace_id', $workspace->id)
             ->whereNull('recipes.archived_at')
+            ->whereNull('product_sizes.archived_at')
             ->where(fn (Builder $product): Builder => $product
                 ->where('recipes.production_output_type', ProductionOutputType::FinishedProduct)
                 ->orWhereNull('recipes.production_output_type'))
-            ->where('membership.recipe_version_id', '=', $latestVersion);
+            ->whereExists(fn (QueryBuilder $versions): QueryBuilder => $versions->selectRaw('1')->from('recipe_versions')
+                ->whereColumn('recipe_versions.recipe_id', 'recipes.id')
+                ->whereColumn('recipe_versions.workspace_id', 'recipes.workspace_id')
+                ->whereNotNull('recipe_versions.saved_at'));
     }
 
     /**

@@ -439,7 +439,7 @@ it('returns the liquid soap process in the snapshots of saved and published vers
     $draft = $service->save($user, $family, liquidSoapPreviewPayload($oil, ['product_type_id' => $productType->id]));
     $recipe = Recipe::withoutGlobalScopes()->findOrFail($draft->recipe_id);
     $service->publish($user, $family, liquidSoapPreviewPayload($oil, ['product_type_id' => $productType->id]), $recipe);
-    $published = RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', false)->latest('version_number')->firstOrFail();
+    $published = RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->whereNotNull('saved_at')->latest('version_number')->firstOrFail();
 
     $currentSnapshot = $service->currentVersionSnapshot($recipe->fresh());
     $publishedSnapshot = $service->versionSnapshot($recipe->fresh(), $published->id);

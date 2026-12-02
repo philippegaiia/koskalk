@@ -45,7 +45,7 @@ class RecipeVersionRecordService
         Recipe $recipe,
         User $user,
         array $normalizedPayload,
-        bool $isCurrent,
+        bool $markSaved,
     ): void {
         if ($recipe->workspace_id === null) {
             $workspace = $this->workspaceProvisioner->ensureCompanyWorkspace($user);
@@ -74,9 +74,7 @@ class RecipeVersionRecordService
         $recipe->nominal_content_value = $normalizedPayload['nominal_content_value'];
         $recipe->nominal_content_unit = $normalizedPayload['nominal_content_unit'];
 
-        if ($isCurrent) {
-            $recipe->manufacturing_instructions = $normalizedPayload['manufacturing_instructions'] ?? null;
-        }
+        $recipe->manufacturing_instructions = $normalizedPayload['manufacturing_instructions'] ?? null;
 
         if ($recipe->isDirty()) {
             $recipe->save();
@@ -86,7 +84,7 @@ class RecipeVersionRecordService
         $recipeVersion->owner_type = OwnerType::Workspace;
         $recipeVersion->owner_id = $recipe->workspace_id;
         $recipeVersion->workspace_id = $recipe->workspace_id;
-        $recipeVersion->is_current = $isCurrent;
+        $recipeVersion->is_current = true;
         $recipeVersion->name = $normalizedPayload['name'];
         $recipeVersion->batch_size = $normalizedPayload['oil_weight'];
         $recipeVersion->batch_unit = $normalizedPayload['oil_unit'];
@@ -108,7 +106,7 @@ class RecipeVersionRecordService
         $recipeVersion->final_plain_ingredient_list_basis_hash = $normalizedPayload['final_plain_ingredient_list_basis_hash'];
         $recipeVersion->water_settings = $normalizedPayload['water_settings'];
         $recipeVersion->calculation_context = $normalizedPayload['calculation_context'];
-        $recipeVersion->saved_at = $isCurrent ? null : ($recipeVersion->saved_at ?? now());
+        $recipeVersion->saved_at = $markSaved ? now() : $recipeVersion->saved_at;
         $recipeVersion->catalog_reviewed_at = now();
         $recipeVersion->archived_at = null;
     }

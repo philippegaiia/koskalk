@@ -93,7 +93,7 @@ it('saves and publishes packaging rows with the recipe version', function () {
 
     $published = RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
+        ->whereNotNull('saved_at')
         ->latest('version_number')
         ->firstOrFail();
 
@@ -138,11 +138,11 @@ it('puts saved packaging rows on one product size shared by the current and save
         ->get()
         ->flatMap(fn (RecipeVersion $version) => $version->packagingItems->pluck('product_size_id'));
 
-    expect($lineSizeIds)->toHaveCount(4)
+    expect($lineSizeIds)->toHaveCount(2)
         ->and($lineSizeIds->unique()->all())->toBe([$size->id]);
 });
 
-it('keeps unpackaged sizes available on their published formula and excludes sizes added later', function (): void {
+it('offers both original and newly added unpackaged sizes for production', function (): void {
     $user = User::factory()->create();
     $this->actingAs($user);
     $family = ProductFamily::factory()->create(['slug' => 'soap', 'name' => 'Soap']);
@@ -157,14 +157,14 @@ it('keeps unpackaged sizes available on their published formula and excludes siz
     $recipe = Recipe::withoutGlobalScopes()->findOrFail($draft->recipe_id);
     $workbench->publish($user, $family, $payload, $recipe);
     $published = $recipe->publishedVersions()->firstOrFail();
-    $workbench->save($user, $family, $base + [
+    $workbench->publish($user, $family, $base + [
         'product_sizes' => [$publishedSize, productSizeRow($draftKey, 'Large bar')],
     ], $recipe);
 
     $sizes = app(ProductSizeResolver::class);
-    expect($sizes->selectForProduction($published)->size?->public_id)->toBe($publishedKey)
-        ->and($sizes->forLatestPublishedVersion($recipe)->pluck('public_id')->all())->toBe([$publishedKey]);
-    expect(fn () => $sizes->selectForProduction($published, $draftKey))->toThrow(ValidationException::class);
+    expect($sizes->selectForProduction($published, $publishedKey)->size?->public_id)->toBe($publishedKey)
+        ->and($sizes->selectForProduction($published, $draftKey)->size?->public_id)->toBe($draftKey)
+        ->and($sizes->forLatestPublishedVersion($recipe)->pluck('public_id')->all())->toBe([$publishedKey, $draftKey]);
 });
 
 it('requires a new size when changing declared content after planning production', function (): void {
@@ -433,13 +433,13 @@ it('saves several product sizes, each with its own packaging, and keeps the brow
     expect($sizes->pluck('public_id')->all())->toBe([$large, $small])
         ->and($sizes->pluck('name')->all())->toBe(['100 g bar', '50 g bar'])
         ->and($sizes->first()->declared_content_value)->toBe('100.0000')
-        ->and($sizes->first()->packagingItems()->count())->toBe(2)
-        ->and($sizes->last()->packagingItems()->count())->toBe(4)
+        ->and($sizes->first()->packagingItems()->count())->toBe(1)
+        ->and($sizes->last()->packagingItems()->count())->toBe(2)
         ->and(collect($workbench['productSizes'])->pluck('key')->all())->toBe([$large, $small])
         ->and(collect($workbench['packagingItems'])->pluck('product_size_key')->all())->toBe([$large, $small, $small]);
 });
 
-it('archives a removed size that saved history still uses and deletes one that nothing uses', function () {
+it('archives a removed size referenced by production and deletes one that nothing uses', function () {
     $user = User::factory()->create();
     $this->actingAs($user);
     $soapFamily = ProductFamily::factory()->create(['slug' => 'soap', 'name' => 'Soap']);
@@ -459,12 +459,18 @@ it('archives a removed size that saved history still uses and deletes one that n
         'product_sizes' => [productSizeRow($kept, 'Kept'), productSizeRow($published, 'Published')],
         'packaging_items' => [sizedPackagingRow($kept, 'Box'), sizedPackagingRow($published, 'Jar')],
     ], $recipe);
-    $service->save($user, $soapFamily, $base + [
+    ProductionRun::factory()->for($recipe)->create([
+        'workspace_id' => $recipe->workspace_id,
+        'recipe_version_id' => $draft->id,
+        'product_size_id' => ProductSize::query()->where('public_id', $published)->value('id'),
+        'production_output_type' => ProductionOutputType::FinishedProduct,
+    ]);
+    $service->publish($user, $soapFamily, $base + [
         'product_sizes' => [productSizeRow($kept, 'Kept'), productSizeRow($unpublished, 'Never published')],
         'packaging_items' => [sizedPackagingRow($kept, 'Box'), sizedPackagingRow($unpublished, 'Tin')],
     ], $recipe);
 
-    $service->save($user, $soapFamily, $base + [
+    $service->publish($user, $soapFamily, $base + [
         'product_sizes' => [productSizeRow($kept, 'Kept')],
         'packaging_items' => [sizedPackagingRow($kept, 'Box')],
     ], $recipe);
@@ -474,7 +480,7 @@ it('archives a removed size that saved history still uses and deletes one that n
         ->and(ProductSize::query()->where('public_id', $unpublished)->exists())->toBeFalse();
 });
 
-it('tells the workbench which sizes saved history or production still use', function () {
+it('tells the workbench which sizes production still uses', function () {
     $user = User::factory()->create();
     $this->actingAs($user);
     $soapFamily = ProductFamily::factory()->create(['slug' => 'soap', 'name' => 'Soap']);
@@ -486,7 +492,7 @@ it('tells the workbench which sizes saved history or production still use', func
     $draft = $service->save($user, $soapFamily, $published);
     $recipe = Recipe::withoutGlobalScopes()->findOrFail($draft->recipe_id);
     $service->publish($user, $soapFamily, $published, $recipe);
-    $service->save($user, $soapFamily, $base + [
+    $service->publish($user, $soapFamily, $base + [
         'product_sizes' => [productSizeRow($produced, 'Produced'), productSizeRow($draftOnly, 'Draft only')],
     ], $recipe);
     ProductionRun::factory()->for($recipe)->create([
@@ -511,7 +517,7 @@ it('tells the workbench which sizes saved history or production still use', func
 
     expect($usageQueries)->toHaveCount(1)
         ->and($usage[$produced]['in_use'])->toBeTrue()
-        ->and($usage[$produced]['saved_versions'])->toBeGreaterThan(0)
+        ->and($usage[$produced]['saved_versions'])->toBe(0)
         ->and($usage[$produced]['production_runs'])->toBe(1)
         ->and($usage[$draftOnly])->toBe([
             'in_use' => false, 'saved_versions' => 0, 'production_runs' => 0, 'batch_records' => 0, 'stock_lots' => 0,
@@ -541,7 +547,7 @@ it('gives a duplicated formula its own sizes instead of reusing the source produ
         ->and($source->productSizes()->sole()->public_id)->toBe($key)
         ->and($copySize->public_id)->not->toBe($key)
         ->and($copySize->name)->toBe('100 g bar')
-        ->and($copySize->packagingItems()->pluck('recipe_version_id')->unique()->count())->toBe(2);
+        ->and($copySize->packagingItems()->pluck('recipe_version_id')->unique()->count())->toBe(1);
 });
 
 it('keeps each size\'s packaging price when another size using the same item is removed', function () {
@@ -635,7 +641,7 @@ it('uses the selected size yield and packaging for saved formula output', functi
         ],
     ]);
     $service->publish($user, $family, $payload, $recipe);
-    $saved = RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', false)->sole();
+    $saved = RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->whereNotNull('saved_at')->sole();
     $view = app(RecipeVersionViewDataBuilder::class);
     $largeCosts = $view->build($recipe, $saved)['costingProjection'];
     $smallView = $view->build($recipe, $saved, batchContext: ['product_size' => $small]);

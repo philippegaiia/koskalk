@@ -192,7 +192,7 @@ function taskSetPagesFixture(): array
         'owner_id' => $workspace->id,
         'workspace_id' => $workspace->id,
         'visibility' => Visibility::Private,
-        'is_current' => false,
+        'saved_at' => now(),
         'batch_mass_grams' => '1000.000000000',
     ]);
 

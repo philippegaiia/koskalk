@@ -106,7 +106,7 @@ function roundTripSoapFixture(): array
     $payload['phase_items']['saponified_oils'] = [['ingredient_id' => $fixture['oil']->id, 'percentage' => '70.1234'], ['ingredient_id' => $platformOil->id, 'percentage' => '29.8766']];
     $payload['phase_items']['fragrance'] = [['ingredient_id' => $outer->id, 'percentage' => '1.2345'], ['ingredient_id' => $essentialOil->id, 'percentage' => '0.1234']];
     $current = app(RecipeWorkbenchService::class)->publish($fixture['owner'], $fixture['family'], $payload, $fixture['recipe']);
-    $saved = RecipeVersion::withoutGlobalScopes()->where('recipe_id', $fixture['recipe']->id)->where('is_current', false)->latest('version_number')->firstOrFail();
+    $saved = RecipeVersion::withoutGlobalScopes()->where('recipe_id', $fixture['recipe']->id)->whereNotNull('saved_at')->latest('saved_at')->firstOrFail();
 
     return array_replace($fixture, compact('platformOil', 'essentialOil', 'inner', 'outer', 'acid', 'current', 'saved'));
 }
@@ -277,15 +277,15 @@ it('excludes structured private source data from immutable offers, HTML, Livewir
     $this->get(route('formula-shares.show', $offer))->assertNotFound();
 });
 
-it('keeps captured offers usable after normal saved-history pruning and surfaces platform drift before acceptance', function (): void {
+it('keeps captured offers usable after saving again and surfaces platform drift before acceptance', function (): void {
     $fixture = roundTripSoapFixture();
     $offer = roundTripSend($fixture['owner'], $fixture['recipe'], $fixture['recipient']);
     $sourceVersionId = $offer->source_version_id;
-    $fixture['owner']->entitlements()->first()->plan->limits()->where('key', 'saved_formula_history')->update(['value' => 1]);
+    $snapshot = $offer->snapshot;
     app(RecipeWorkbenchService::class)->publish($fixture['owner'], $fixture['family'], $fixture['payload'], $fixture['recipe']);
     app(RecipeWorkbenchService::class)->publish($fixture['owner'], $fixture['family'], $fixture['payload'], $fixture['recipe']);
-    expect(RecipeVersion::withoutGlobalScopes()->find($sourceVersionId))->toBeNull()
-        ->and($offer->refresh()->source_version_id)->toBeNull()->and($offer->snapshot)->not->toBeNull();
+    expect($offer->refresh()->source_version_id)->toBe($sourceVersionId)
+        ->and($offer->snapshot)->toBe($snapshot);
     $fixture['platformOil']->sapProfile()->update(['koh_sap_value' => '0.200000']);
     $review = app(FormulaSharePreview::class)->build($fixture['recipient']->owner, $offer, []);
     expect($review['warnings'])->toContain('platform_changed');

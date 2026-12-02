@@ -296,7 +296,7 @@ function createRecipeWithDraftAndPublishedVersion(?User $user = null): array
 
     $publishedVersion = RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
+        ->whereNotNull('saved_at')
         ->latest('version_number')
         ->firstOrFail();
 

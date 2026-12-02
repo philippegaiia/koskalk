@@ -24,7 +24,7 @@
  <div class="overflow-hidden">
  <template x-if="restrictionRows.length > 0">
  <div class="overflow-x-auto">
- <table class="min-w-full divide-y divide-[var(--color-line)] text-sm">
+ <table class="min-w-full text-sm">
  <caption class="sr-only">{{ __('workbench.output.restrictions.title') }}</caption>
  <thead class="bg-[var(--color-field-muted)] text-left text-xs font-semibold tracking-[0.14em] text-[var(--color-ink-soft)] uppercase">
  <tr>
@@ -36,7 +36,7 @@
  <th scope="col" class="px-5 py-3">{{ __('workbench.output.common.sources') }}</th>
  </tr>
  </thead>
- <tbody class="divide-y divide-[var(--color-line)] bg-white">
+ <tbody class="bg-white">
  <template x-for="(row, index) in restrictionRows" :key="`${row.substance_id}-${row.rule_type}`">
  <tr :class="index % 2 === 1 ? 'sk-row-stripe' : ''">
  <td class="px-5 py-2 align-top">

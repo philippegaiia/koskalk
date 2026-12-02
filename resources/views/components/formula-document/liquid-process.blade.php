@@ -51,9 +51,9 @@
                         <th scope="col" class="px-4 py-3 text-right">{{ __('formula_documents.liquid.columns.anhydrous') }}</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-[var(--color-line)]">
+                <tbody class="print:divide-y print:divide-[var(--color-line)]">
                     @foreach ($process['steps'] as $step)
-                        <tr>
+                        <tr @class(['sk-row-stripe' => $loop->even])>
                             <td class="px-4 py-2.5">
                                 <p class="font-medium text-[var(--color-ink-strong)]">{{ $step['label'] }}</p>
                                 <p class="mt-0.5 text-xs text-[var(--color-ink-soft)]">{{ $step['instruction'] }}</p>

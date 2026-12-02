@@ -332,9 +332,9 @@
                     </div>
 
                     @if ($productionBatches?->isNotEmpty())
-                        <div class="divide-y divide-[var(--color-line)]">
+                        <div>
                             @foreach ($productionBatches as $productionBatch)
-                                <div class="flex flex-col gap-2 px-5 py-3 lg:flex-row lg:items-center lg:justify-between">
+                                <div @class(['flex flex-col gap-2 px-5 py-3 lg:flex-row lg:items-center lg:justify-between', 'sk-row-stripe' => $loop->even])>
                                     <div class="min-w-0">
                                         <p class="text-sm font-medium text-[var(--color-ink-strong)]">
                                             {{ $productionBatch->recipe_name }}
@@ -419,9 +419,9 @@
                                 <th class="px-5 py-3">{{ __('formula_documents.packaging_plan.notes') }}</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-[var(--color-line)] bg-white">
+                        <tbody class="bg-white">
                             @foreach ($packagingPlanRows as $packagingRow)
-                                <tr>
+                                <tr @class(['sk-row-stripe' => $loop->even])>
                                     <td class="px-5 py-3 font-medium text-[var(--color-ink-strong)]">{{ $packagingRow['name'] }}</td>
                                     <td class="numeric px-5 py-3 text-[var(--color-ink-soft)]">{{ __('formula_documents.packaging_plan.per_unit_value', ['count' => $formatNumber($packagingRow['components_per_unit'], 3)]) }}</td>
                                     <td class="numeric px-5 py-3 text-[var(--color-ink-soft)]">

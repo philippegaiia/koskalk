@@ -43,9 +43,9 @@
 
  <template x-if="cosmeticOutputIngredientRows.length > 0">
  <div class="mt-4 overflow-x-auto rounded-lg border border-[var(--color-line)] bg-white">
- <table class="min-w-full divide-y divide-[var(--color-line)] text-sm">
+ <table class="min-w-full text-sm">
  <caption class="sr-only">{{ __('workbench.output.cosmetic.ingredients_title') }}</caption>
- <thead class="text-left text-xs font-semibold tracking-[0.14em] text-[var(--color-ink-soft)] uppercase">
+ <thead class="bg-[var(--color-field-muted)] text-left text-xs font-semibold tracking-[0.14em] text-[var(--color-ink-soft)] uppercase">
  <tr>
  <th scope="col" class="px-4 py-3">{{ __('workbench.output.common.ingredient') }}</th>
  <th scope="col" class="px-4 py-3">{{ __('workbench.output.common.phase') }}</th>
@@ -53,9 +53,9 @@
  <th scope="col" class="px-4 py-3" x-text="t('output.common.weight', { unit: oilUnit })"></th>
  </tr>
  </thead>
- <tbody class="divide-y divide-[var(--color-line)]">
- <template x-for="row in cosmeticOutputIngredientRows" :key="row.id">
- <tr>
+ <tbody>
+ <template x-for="(row, index) in cosmeticOutputIngredientRows" :key="row.id">
+ <tr :class="index % 2 === 1 ? 'sk-row-stripe' : ''">
  <td class="px-4 py-2 align-top">
  <p class="font-medium text-[var(--color-ink-strong)]" x-text="row.label_name"></p>
  <p x-show="row.common_name && row.common_name !== row.label_name" class="mt-1 text-xs text-[var(--color-ink-soft)]" x-text="row.common_name"></p>
@@ -110,7 +110,7 @@
  @endif
  <template x-if="curedSoapIngredientRows.length > 0">
  <div class="overflow-x-auto">
- <table class="w-full min-w-[52rem] table-fixed divide-y divide-[var(--color-line)] text-sm">
+ <table class="w-full min-w-[52rem] table-fixed text-sm">
  <caption class="sr-only">{{ ($isLiquidSoapWorkbench ?? false) ? __('workbench.output.soap.liquid_composition') : __('workbench.output.soap.composition') }}</caption>
  <colgroup>
  <col class="w-12">
@@ -128,7 +128,7 @@
  <th scope="col" class="px-4 py-3">{{ __('workbench.output.common.sources') }}</th>
  </tr>
  </thead>
- <tbody class="divide-y divide-[var(--color-line)]">
+ <tbody>
  <template x-for="(row, index) in curedSoapIngredientRows" :key="row.label">
  <tr :class="index % 2 === 1 ? 'sk-row-stripe' : ''" :data-excess-lye="isExcessLyeRow(row) ? 'true' : null">
  <td class="numeric px-4 py-2 align-middle text-center text-xs text-[var(--color-ink-soft)]" x-text="index + 1"></td>
@@ -173,7 +173,7 @@
  <p class="border-t border-[var(--color-line)] px-4 py-3 text-xs leading-5 text-[var(--color-ink-soft)]">{{ __('workbench.output.soap.incorporated_help') }}</p>
  <template x-if="incorporatedSoapIngredientRows.length > 0">
  <div class="overflow-x-auto">
- <table class="w-full min-w-[60rem] table-fixed divide-y divide-[var(--color-line)] text-sm">
+ <table class="w-full min-w-[60rem] table-fixed text-sm">
  <caption class="sr-only">{{ __('workbench.output.soap.incorporated_composition') }}</caption>
  <colgroup>
  <col class="w-12">
@@ -191,7 +191,7 @@
  <th scope="col" class="px-4 py-3 text-center">{{ __('workbench.output.soap.percent_of_oils') }}</th>
  </tr>
  </thead>
- <tbody class="divide-y divide-[var(--color-line)]">
+ <tbody class="bg-white">
  <template x-for="(row, index) in incorporatedSoapIngredientRows" :key="row.label">
  <tr :class="index % 2 === 1 ? 'sk-row-stripe' : ''">
  <td class="numeric px-4 py-2 text-center text-xs text-[var(--color-ink-soft)]" x-text="index + 1"></td>

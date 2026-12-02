@@ -2629,3 +2629,33 @@ it('marks exact formula insertion boundaries without tinting data cells', functi
         ->toContain('height: 2px;')
         ->toContain('pointer-events: none;');
 });
+
+it('stripes composition and product sheet tables without row dividers on screen', function (): void {
+    $partials = collect(['output-tab', 'ingredient-list-preview', 'restrictions-preview'])
+        ->mapWithKeys(fn (string $partial): array => [$partial => file_get_contents(resource_path("views/livewire/dashboard/partials/recipe-workbench/{$partial}.blade.php"))]);
+
+    foreach ($partials as $source) {
+        expect($source)
+            ->not->toMatch('/<(table|tbody)\b[^>]*divide-y/')
+            ->toContain("index % 2 === 1 ? 'sk-row-stripe' : ''");
+    }
+
+    expect($partials['output-tab'])
+        ->toContain('<tbody class="bg-white">'."\n".' <template x-for="(row, index) in incorporatedSoapIngredientRows"')
+        ->toContain('x-for="(row, index) in cosmeticOutputIngredientRows"');
+
+    $productSheetTables = [
+        file_get_contents(resource_path('views/components/formula-document/table.blade.php')),
+        file_get_contents(resource_path('views/components/formula-document/liquid-process.blade.php')),
+    ];
+
+    foreach ($productSheetTables as $source) {
+        expect($source)
+            ->toContain('<tbody class="print:divide-y print:divide-[var(--color-line)]">')
+            ->toContain("@class(['sk-row-stripe' => \$loop->even])");
+    }
+
+    expect(file_get_contents(resource_path('views/recipes/version.blade.php')))
+        ->toContain("<tr @class(['sk-row-stripe' => \$loop->even])>")
+        ->not->toContain('<tbody class="divide-y divide-[var(--color-line)] bg-white">');
+});

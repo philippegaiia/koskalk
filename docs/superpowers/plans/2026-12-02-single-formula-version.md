@@ -161,8 +161,16 @@ The rules, applied per recipe inside one transaction (the recipe row is locked f
     - the `loadCosting` payload;
     - the batch ids that point at the recipe.
   - Run `DB_DATABASE=koskalk_collapse_rehearsal php artisan recipes:collapse-formula-versions` (preview), then with `--apply`, then `migrate`.
-  - Record the same JSON again and diff it. Expected: 38 kept, 0 skipped, and no difference apart from `saved_at` and the version metadata.
+  - Record the same JSON again and diff it. Expected: 38 kept, 0 skipped, and no difference apart from `saved_at`, the version metadata and the size usage change described in Step 1a.
   - **Stop and report on any other difference** or any skipped recipe. Don't adjust the data or the command to make the diff pass.
+- [ ] **Step 1a: Retire the "saved versions" reason for keeping a size** (decided after the first rehearsal, 2026-12-02).
+  - **Why:** `ProductSizeResolver` marked a size as in use when another formula row used it (`saved_versions`). That other row was always the duplicate saved copy. After the collapse, 24 sizes across 23 recipes lose that flag. This is intended: removing such a size from the formula now deletes it instead of retiring it.
+  - **Code:** remove the `saved_versions` counter, the `versionPairs` query and the matching `packaging.sizes.removal.usage.saved_versions` line. That means `ProductSizeResolver.php`, `packaging-section.js`, `lang/en/*.php` and `interface-translations.json` (follow `.ai/rules/data.md`). `in_use` stays true for a SKU, production runs, batches and stock lots.
+  - **Tests** (in `ProductSizeTest`):
+    - `it('lets a size used only by its own formula be deleted')`: the size is referenced only by the formula's packaging and costing yields, and `in_use` is false.
+    - `it('keeps protecting sizes with a SKU, run, batch or stock lot')`: one size per reason, and each has `in_use` true.
+  - **Rehearsal:** re-run Step 1. The only size difference allowed is those 24 sizes losing `in_use`, each with `saved_versions` as its only former reason. Any size that loses a SKU, run, batch or stock-lot reason is a stop.
+  - Commit with `refactor: stop counting duplicate formula rows as size usage`.
 - [ ] **Step 2: Full suite.** Ask the user to run `php artisan test --compact`. Fix the remaining failures, which should be assertions about two rows or about removed history, in the files listed by `grep -rlE "is_current|publish\(|latestPublishedVersion|version_number" tests`.
 - [ ] **Step 3: Docs and tooling.** Update the docs above, then run `vendor/bin/pint --dirty --format agent` and `graphify update .`.
 - [ ] **Step 4: Commit** with the message `docs: describe single-row formula saving`.

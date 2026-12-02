@@ -677,10 +677,6 @@
         padding: 0.25rem;
     }
 
-    .sk-workbench .sk-ingredient-image-tile.is-fallback {
-        padding: 0.4375rem;
-    }
-
     .sk-ingredient-image-tile img {
         width: 100%;
         height: 100%;

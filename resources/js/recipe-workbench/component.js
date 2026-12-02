@@ -608,6 +608,7 @@ function createRecipeWorkbenchState(payload, dirtyStateRegistry) {
 function createCatalogSection() {
     let dropSettlingGeneration = 0;
     let dropSettlingAnimation = null;
+    let keyboardAddedRowId = null;
 
     return {
         get categoryOptions() {
@@ -616,6 +617,58 @@ function createCatalogSection() {
 
         get filteredIngredients() {
             return filterIngredientCatalog(this.ingredients, this.search, this.activeCategory);
+        },
+
+        ingredientPickerAnnouncement: '',
+
+        navigateIngredientResults(event) {
+            if (event.isComposing || !['ArrowDown', 'ArrowUp'].includes(event.key)) {
+                return;
+            }
+
+            const searchInput = this.$refs.ingredientSearch;
+            const fromSearch = event.target === searchInput;
+            const buttons = Array.from(this.$refs.ingredientResults.querySelectorAll('[data-ingredient-picker-add]:not(:disabled)'));
+            const focusedIndex = buttons.indexOf(event.target);
+
+            if (!buttons.length || (!fromSearch && focusedIndex === -1)) {
+                return;
+            }
+
+            event.preventDefault();
+
+            if (fromSearch) {
+                buttons[event.key === 'ArrowDown' ? 0 : buttons.length - 1].focus();
+
+                return;
+            }
+
+            const nextIndex = focusedIndex + (event.key === 'ArrowDown' ? 1 : -1);
+            const nextControl = nextIndex === -1 ? searchInput : buttons[nextIndex];
+
+            nextControl?.focus();
+        },
+
+        addIngredientFromBrowser(ingredient, requestedPhase, keyboard) {
+            if (!this.canWriteRecipe || (this.isSaving && !this.hasSavedRecipe)) {
+                return false;
+            }
+
+            const row = this.addIngredient(ingredient, requestedPhase);
+
+            if (!row) {
+                return false;
+            }
+
+            if (keyboard) {
+                keyboardAddedRowId = row.id;
+                this.ingredientPickerAnnouncement = this.t('ingredients.added_to_formula', { ingredient: ingredient.name });
+                this.search = '';
+                this.$refs.ingredientResults.scrollTop = 0;
+                this.$refs.ingredientSearch.focus({ preventScroll: true });
+            }
+
+            return true;
         },
 
         get selectedIfraProductCategory() {
@@ -770,7 +823,7 @@ function createCatalogSection() {
             this.removedFormulaRowUndo = null;
 
             if (!shouldAnimate) {
-                return;
+                return nextRow;
             }
 
             this.lastAddedIngredientRowId = nextRow.id;
@@ -780,6 +833,8 @@ function createCatalogSection() {
             } else {
                 this.highlightSoapPhase(targetPhase, false);
             }
+
+            return nextRow;
         },
 
         addLyeLiquidIngredient(ingredientId) {
@@ -857,6 +912,12 @@ function createCatalogSection() {
             }
 
             element.dataset.addedIngredientAnimation = rowId;
+
+            if (rowId === keyboardAddedRowId) {
+                this.highlightFormulaTarget(element, false);
+
+                return;
+            }
 
             this.highlightFormulaTarget(element, true, 'center');
 

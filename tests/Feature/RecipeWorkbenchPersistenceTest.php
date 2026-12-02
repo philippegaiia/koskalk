@@ -38,6 +38,7 @@ use App\Services\RecipeVersionViewDataBuilder;
 use App\Services\RecipeWorkbenchService;
 use App\Services\RecipeWorkbenchViewDataBuilder;
 use App\Support\RichContentAttachmentPaths;
+use Dom\HTMLDocument;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -5833,7 +5834,11 @@ it('keeps packaging catalog controls below the intro in a horizontal row', funct
 it('keeps formula visual states distinct and softly selected', function () {
     $reactionCore = view('livewire.dashboard.partials.recipe-workbench.reaction-core')->render();
     $formulaAnalysis = view('livewire.dashboard.partials.recipe-workbench.formula-analysis')->render();
-    $ingredientBrowser = view('livewire.dashboard.partials.recipe-workbench.ingredient-browser')->render();
+    $ingredientBrowser = HTMLDocument::createFromString(
+        view('livewire.dashboard.partials.recipe-workbench.ingredient-browser')->render(),
+        LIBXML_NOERROR,
+    );
+    $ingredientResults = $ingredientBrowser->querySelector('[role="region"][aria-label="Ingredient list"]');
     $fattyAcidProfile = view('livewire.dashboard.partials.recipe-workbench.fatty-acid-profile')->render();
     $navigation = view('livewire.dashboard.partials.recipe-workbench.navigation')->render();
     $appStylesSource = file_get_contents(resource_path('css/app.css'));
@@ -5844,8 +5849,7 @@ it('keeps formula visual states distinct and softly selected', function () {
         ->not->toContain('numeric rounded-full bg-white')
         ->and($formulaAnalysis)
         ->toContain('border-r border-b px-4 py-3 text-sm')
-        ->and($ingredientBrowser)
-        ->toContain('max-h-[18rem] space-y-0.5 overflow-y-auto px-2 py-2 md:max-h-[22rem] lg:max-h-[24rem] xl:max-h-[600px]')
+        ->and($ingredientResults?->classList->contains('overflow-y-auto'))->toBeTrue()
         ->and($fattyAcidProfile)
         ->toContain('flex min-w-0 items-center justify-between gap-3 rounded-lg bg-[var(--color-field)] px-3 py-2 text-xs')
         ->toContain('min-w-0 flex-1 truncate text-[var(--color-ink-strong)]')

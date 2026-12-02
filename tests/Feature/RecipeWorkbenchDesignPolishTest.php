@@ -18,6 +18,19 @@ use Symfony\Component\Process\Process;
 
 uses(RefreshDatabase::class);
 
+function renderIngredientPickerDom(bool $isCosmeticWorkbench = false): HTMLDocument
+{
+    $markup = view('livewire.dashboard.partials.recipe-workbench.ingredient-browser', [
+        'isCosmeticWorkbench' => $isCosmeticWorkbench,
+    ])->render();
+
+    // Make Alpine's inert templates inspectable by the static DOM parser.
+    return HTMLDocument::createFromString(
+        str_replace(['<template', '</template>'], ['<div', '</div>'], $markup),
+        LIBXML_NOERROR,
+    );
+}
+
 it('starts soap users in lipids and builds the selector from canonical catalogue categories', function (): void {
     $componentSource = file_get_contents(resource_path('js/recipe-workbench/component.js'));
     $catalogSource = file_get_contents(resource_path('js/recipe-workbench/catalog.js'));
@@ -236,7 +249,6 @@ it('uses deliberate spacing between workbench breadcrumbs, title, actions, and n
 
 it('hardens compact workbench controls for touch and keyboard use', function () {
     $partials = [
-        view('livewire.dashboard.partials.recipe-workbench.ingredient-browser')->render(),
         view('livewire.dashboard.partials.recipe-workbench.reaction-core')->render(),
         view('livewire.dashboard.partials.recipe-workbench.post-reaction')->render(),
         view('livewire.dashboard.partials.recipe-workbench.cosmetic-formula')->render(),
@@ -254,6 +266,16 @@ it('hardens compact workbench controls for touch and keyboard use', function () 
         ->toContain('aria-haspopup="dialog"')
         ->toContain(':aria-expanded="open.toString()"')
         ->toContain('@keydown.escape.window="open = false"');
+
+    $picker = renderIngredientPickerDom();
+    $add = $picker->querySelector('button[data-ingredient-picker-add]');
+    $details = $picker->querySelector('button[aria-label="Show ingredient details"]');
+
+    foreach ([$add, $details] as $action) {
+        expect($action)->not->toBeNull()
+            ->and($action->classList->contains('any-pointer-coarse:size-11'))->toBeTrue()
+            ->and($action->classList->contains('focus-visible:outline-2'))->toBeTrue();
+    }
 
     expect($header)
         ->toContain('class="sk-btn sk-btn-outline')
@@ -708,21 +730,15 @@ it('renders formula row removal undo as a compact dismissible status', function 
         ->toContain('<x-action-icon name="close"');
 });
 
-it('keeps only one cosmetic phase chooser open', function (): void {
-    $ingredientBrowserSource = file_get_contents(resource_path('views/livewire/dashboard/partials/recipe-workbench/ingredient-browser.blade.php'));
+it('links the cosmetic phase trigger to its row-specific choice group', function (): void {
+    $picker = renderIngredientPickerDom(isCosmeticWorkbench: true);
 
-    expect($ingredientBrowserSource)
-        ->toContain("\$dispatch('phase-chooser-opened', { ingredientId: ingredient.id })")
-        ->toContain('@phase-chooser-opened.window="if ($event.detail.ingredientId !== ingredient.id) { open = false; }"')
-        ->toContain('if (open) { open = false; } else {')
-        ->toContain('open = true; $nextTick(() => reposition());')
-        ->toContain('aria-haspopup="menu"')
-        ->toContain('@click.outside="open = false"')
-        ->toContain('@keydown.escape.window="open = false"')
-        ->toContain('@scroll.window="if (open) { reposition(); }"')
-        ->toContain('@click.stop="addIngredient(ingredient, phase.key); open = false"')
-        ->not->toContain('ingredient-list-scrolled')
-        ->not->toContain('x-ref="phaseOptions"');
+    $trigger = $picker->querySelector('button[aria-label="Choose a phase for this ingredient"]');
+    $group = $picker->querySelector('[role="group"][aria-label="Choose a phase for this ingredient"]');
+
+    expect($trigger)->not->toBeNull()
+        ->and($group)->not->toBeNull()
+        ->and($trigger->getAttribute(':aria-controls'))->toBe($group->getAttribute(':id'));
 });
 
 it('keeps formula table lines compact with responsive vertical padding', function () {
@@ -903,17 +919,10 @@ it('describes soap post-reaction percentages as oil-basis percentages', function
         ->toContain('@dragover.window="autoScrollDuringRowDrag($event)"');
 });
 
-it('uses shared primary button colors for bench saves and ingredient additions', function () {
-    $saveBar = file_get_contents(resource_path('views/livewire/dashboard/partials/recipe-workbench/formula-bottom-action-bar.blade.php'));
-    $ingredientBrowser = file_get_contents(resource_path('views/livewire/dashboard/partials/recipe-workbench/ingredient-browser.blade.php'));
+it('uses shared primary button colors for bench saves', function () {
+    $saveBar = view('livewire.dashboard.partials.recipe-workbench.formula-bottom-action-bar')->render();
 
     expect($saveBar)
-        ->not->toContain('bg-[var(--color-accent)]')
-        ->not->toContain('hover:bg-[var(--color-accent-hover)]');
-
-    expect(substr_count($ingredientBrowser, 'bg-[var(--color-button-primary)]'))->toBe(3);
-    expect(substr_count($ingredientBrowser, 'hover:bg-[var(--color-button-primary-hover)]'))->toBe(3);
-    expect($ingredientBrowser)
         ->not->toContain('bg-[var(--color-accent)]')
         ->not->toContain('hover:bg-[var(--color-accent-hover)]');
 });
@@ -1250,7 +1259,6 @@ it('keeps compact ingredient names readable and moves inci into the inspector', 
         ->toContain(':title="ingredient.name"')
         ->toContain('text-sm font-medium leading-5')
         ->toContain('sk-ingredient-image-tile')
-        ->toContain('grid size-9 place-items-center')
         ->toContain('User-created or modified ingredient')
         ->toContain('<p class="sk-eyebrow">Ingredient</p>')
         ->toContain('x-ref="ingredientInspectorPanel"')
@@ -1874,7 +1882,7 @@ it('highlights the cosmetic phase and reveals the added ingredient row', functio
         ->toContain("behavior: this.prefersReducedMotion() ? 'auto' : 'smooth'");
 });
 
-it('focuses the newly added amount on eligible desktop rows without disturbing row scrolling', function (): void {
+it('returns keyboard additions to search and focuses pointer-added amounts on eligible desktops', function (): void {
     $script = <<<'JS'
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -2150,6 +2158,79 @@ branchWorkbench.lyeLiquidAdditionLimitReached = () => true;
 branchWorkbench.ingredients.push({ id: 12, name: 'Lye limit', available_phases: ['lye_water'] });
 branchWorkbench.addLyeLiquidIngredient(12);
 assert.equal(branchWorkbench.lastAddedIngredientRowId, successfulMarker);
+
+setEligibleDesktop();
+const keyboardWorkbench = createWorkbench();
+keyboardWorkbench.canWriteRecipe = true;
+keyboardWorkbench.search = 'Olive';
+keyboardWorkbench.activeCategory = 'lipids';
+const focusEvents = [];
+const searchInput = {
+    focus: (options) => focusEvents.push(['search', options]),
+};
+const firstAdd = {
+    focus: () => focusEvents.push(['first']),
+};
+const secondAdd = {
+    focus: () => focusEvents.push(['second']),
+};
+keyboardWorkbench.$refs = {
+    ingredientSearch: searchInput,
+    ingredientResults: {
+        scrollTop: 140,
+        querySelectorAll: () => [firstAdd, secondAdd],
+    },
+};
+const keydown = (key, target, isComposing = false) => keyboardWorkbench.navigateIngredientResults({
+    key,
+    target,
+    isComposing,
+    preventDefault: () => {},
+});
+
+keydown('ArrowDown', searchInput, true);
+keydown('ArrowDown', searchInput);
+keydown('ArrowDown', firstAdd);
+keydown('ArrowUp', secondAdd);
+keydown('ArrowUp', firstAdd);
+keydown('Enter', searchInput);
+assert.deepEqual(focusEvents, [['first'], ['second'], ['first'], ['search', undefined]]);
+focusEvents.length = 0;
+
+const keyboardOil = { id: 13, name: 'Olive oil', available_phases: ['saponified_oils'] };
+assert.equal(keyboardWorkbench.addIngredientFromBrowser(keyboardOil, null, true), true);
+assert.equal(keyboardWorkbench.search, '');
+assert.equal(keyboardWorkbench.activeCategory, 'lipids');
+assert.equal(keyboardWorkbench.$refs.ingredientResults.scrollTop, 0);
+assert.deepEqual(focusEvents, [['search', { preventScroll: true }]]);
+
+const keyboardRow = keyboardWorkbench.phaseItems.saponified_oils[0];
+const keyboardRowEvents = [];
+keyboardWorkbench.$nextTick = (callback) => callback();
+keyboardWorkbench.animateAddedIngredientRow(createRowElement(keyboardRowEvents, 'percentage'), keyboardRow.id);
+assert.deepEqual(keyboardRowEvents, []);
+assert.deepEqual(keyboardWorkbench.highlightCalls, [
+    { type: 'soap-phase', phaseKey: 'saponified_oils', shouldScroll: false },
+]);
+
+keyboardWorkbench.search = 'Olive';
+assert.equal(keyboardWorkbench.addIngredientFromBrowser(keyboardOil, null, true), false);
+keyboardWorkbench.formulaItemLimitReached = () => true;
+assert.equal(keyboardWorkbench.addIngredientFromBrowser({ ...keyboardOil, id: 14 }, null, true), false);
+keyboardWorkbench.formulaItemLimitReached = () => false;
+keyboardWorkbench.canWriteRecipe = false;
+assert.equal(keyboardWorkbench.addIngredientFromBrowser({ ...keyboardOil, id: 15 }, null, true), false);
+assert.equal(keyboardWorkbench.search, 'Olive');
+assert.equal(keyboardWorkbench.phaseItems.saponified_oils.length, 1);
+assert.equal(focusEvents.length, 1);
+
+const cosmeticKeyboardWorkbench = createWorkbench({ isCosmeticFormula: true });
+cosmeticKeyboardWorkbench.canWriteRecipe = true;
+cosmeticKeyboardWorkbench.phaseItems.phase_b = [];
+cosmeticKeyboardWorkbench.$refs = keyboardWorkbench.$refs;
+assert.equal(cosmeticKeyboardWorkbench.addIngredientFromBrowser({ id: 16, name: 'Glycerin' }, 'phase_b', true), true);
+assert.equal(cosmeticKeyboardWorkbench.phaseItems.phase_a.length, 0);
+assert.equal(cosmeticKeyboardWorkbench.phaseItems.phase_b[0].ingredient_id, 16);
 JS;
 
     $process = Process::fromShellCommandline(
@@ -2200,7 +2281,6 @@ it('uses a restrained semantic color system for live workbench diagnostics', fun
     $formulaSettings = view('livewire.dashboard.partials.recipe-workbench.formula-settings')->render();
     $costingTab = view('livewire.dashboard.partials.recipe-workbench.costing-tab')->render();
     $ingredientBrowser = view('livewire.dashboard.partials.recipe-workbench.ingredient-browser')->render();
-    $ingredientBrowserSource = file_get_contents(resource_path('views/livewire/dashboard/partials/recipe-workbench/ingredient-browser.blade.php'));
     $reactionCore = view('livewire.dashboard.partials.recipe-workbench.reaction-core')->render();
     $postReaction = view('livewire.dashboard.partials.recipe-workbench.post-reaction')->render();
     $cosmeticFormula = view('livewire.dashboard.partials.recipe-workbench.cosmetic-formula')->render();
@@ -2278,10 +2358,7 @@ it('uses a restrained semantic color system for live workbench diagnostics', fun
         ->and($ingredientBrowser)
         ->not->toContain('sk-section-header-reference')
         ->toContain('sk-tone-catalog')
-        ->toContain('text-[var(--color-on-accent)]')
-        ->and($ingredientBrowserSource)
-        ->toContain('class="grid size-9 place-items-center rounded-full bg-[var(--color-button-primary)]')
-        ->toContain('hover:bg-[var(--color-active-soft)]')
+        ->not->toContain('bg-[var(--color-button-primary)]')
         ->and($reactionCore)
         ->toContain('sk-section-header-formula')
         ->toContain('sk-tone-chemistry')
@@ -2493,29 +2570,18 @@ it('uses the open setup tone surfaces for collapsed and sticky formula summaries
         ->toContain('background: color-mix(in oklab, var(--sk-tone-soft) 34%, var(--color-panel) 66%);');
 });
 
-it('uses category fallback tiles for both soap and cosmetic ingredient browsers', function (): void {
-    $stylesheet = file_get_contents(resource_path('css/app.css'));
-    preg_match('/\.sk-ingredient-image-tile\s*\{([^}]*)\}/', $stylesheet, $tileRule);
-
-    expect($stylesheet)
-        ->toContain('.sk-ingredient-image-tile')
-        ->toContain('.sk-ingredient-image-tile.is-fallback')
-        ->and($tileRule[1] ?? null)
-        ->not->toContain('box-shadow:')
-        ->and($tileRule[1] ?? null)
-        ->toContain('border: 1px solid var(--color-line)')
-        ->toContain('border-radius: 0.5rem');
-
+it('shows only ingredient photos in compact soap and cosmetic picker rows', function (): void {
     foreach ([false, true] as $isCosmeticWorkbench) {
-        $rendered = view('livewire.dashboard.partials.recipe-workbench.ingredient-browser', [
-            'isCosmeticWorkbench' => $isCosmeticWorkbench,
-        ])->render();
+        $picker = renderIngredientPickerDom($isCosmeticWorkbench);
 
-        expect($rendered)
-            ->toContain('ingredient.fallback_image_url')
-            ->toContain("ingredient.image_url && !imageFailed ? '' : 'is-fallback'")
-            ->toContain('x-on:error="imageFailed = true"')
-            ->not->toContain('ingredientCategoryCode(ingredient)');
+        $count = $picker->querySelector('h3 + [role="status"]');
+        $results = $picker->querySelector('[role="region"][aria-label="Ingredient list"]');
+        $photo = $results->querySelector('img');
+
+        expect($count)->not->toBeNull()
+            ->and($results->querySelectorAll('img')->length)->toBe(1)
+            ->and($photo->getAttribute(':src'))->toBe('ingredient.image_url')
+            ->and($photo->getAttribute('alt'))->toBe('');
     }
 });
 

@@ -1,13 +1,18 @@
-@php($isCosmeticWorkbench = $isCosmeticWorkbench ?? false)
+@php
+    $isCosmeticWorkbench = $isCosmeticWorkbench ?? false;
+    $ingredientActionClasses = 'grid size-8 shrink-0 place-items-center rounded-lg text-[var(--color-ink-soft)] transition hover:bg-[var(--color-panel-strong)] hover:text-[var(--color-ink-strong)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-40 any-pointer-coarse:size-11';
+@endphp
 
 <aside class="space-y-4">
  <div class="overflow-visible sk-card sk-zone-rail sk-tone-catalog">
- <div class="sk-section-header px-4 pt-4">
+ <div class="sk-section-header flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 pt-4">
  <h3 class="text-lg font-semibold text-[var(--color-ink-strong)]">{{ __('workbench.ingredients.title') }}</h3>
+ <p role="status" class="text-xs tabular-nums text-[var(--color-ink-soft)]" x-text="filteredIngredients.length === 1 ? t('ingredients.count_singular') : t('ingredients.count_plural', { count: filteredIngredients.length })"></p>
  </div>
+ <p role="status" class="sr-only" x-text="ingredientPickerAnnouncement"></p>
 
  <div class="relative z-20 space-y-3 border-b border-[var(--color-line)] px-4 py-4">
- <input autocomplete="off" x-model="search" type="search" placeholder="{{ __('workbench.ingredients.search_placeholder') }}" aria-label="{{ __('workbench.ingredients.search_label') }}" class="sk-ingredient-filter-control w-full px-4 py-3 text-sm text-[var(--color-ink-strong)] placeholder:text-[var(--color-ink-soft)]" />
+ <input x-ref="ingredientSearch" autocomplete="off" x-model="search" @input="ingredientPickerAnnouncement = ''" @keydown="navigateIngredientResults($event)" aria-controls="ingredient-picker-results" type="search" placeholder="{{ __('workbench.ingredients.search_placeholder') }}" aria-label="{{ __('workbench.ingredients.search_label') }}" class="sk-ingredient-filter-control w-full px-4 py-3 text-sm text-[var(--color-ink-strong)] placeholder:text-[var(--color-ink-soft)]" />
 
  <x-search-combobox
  id="ingredient-category-search"
@@ -23,30 +28,20 @@
  />
  </div>
 
- <div class="px-5 pt-3 pb-1">
- <p class="text-sm text-[var(--color-ink-soft)]" x-text="filteredIngredients.length === 1 ? t('ingredients.count_singular') : t('ingredients.count_plural', { count: filteredIngredients.length })"></p>
- </div>
-
- <div class="relative z-10 max-h-[18rem] space-y-0.5 overflow-y-auto px-2 py-2 md:max-h-[22rem] lg:max-h-[24rem] xl:max-h-[600px]" role="region" aria-label="{{ __('workbench.accessibility.ingredient_list') }}">
+ <div id="ingredient-picker-results" x-ref="ingredientResults" @keydown="navigateIngredientResults($event)" class="relative z-10 max-h-[18rem] overflow-y-auto px-2 py-2 md:max-h-[22rem] lg:max-h-[24rem] xl:max-h-[600px]" role="region" aria-label="{{ __('workbench.accessibility.ingredient_list') }}">
  <template x-for="ingredient in filteredIngredients" :key="ingredient.id">
- <div class="group rounded-lg px-2 py-2 transition hover:bg-[var(--color-panel)] focus-within:bg-[var(--color-panel)]">
- <div class="flex items-center gap-3">
- <div x-data="{ imageFailed: false }" class="sk-ingredient-image-tile" :class="ingredient.image_url && !imageFailed ? '' : 'is-fallback'">
- <template x-if="ingredient.image_url && !imageFailed">
- <img x-on:error="imageFailed = true" :src="ingredient.image_url" :alt="ingredient.name" loading="lazy" decoding="async" />
- </template>
- <template x-if="! ingredient.image_url || imageFailed">
- <img :src="ingredient.fallback_image_url" :alt="ingredient.name" loading="lazy" decoding="async" />
- </template>
+ <div x-id="['ingredient-picker-name', 'ingredient-picker-phases']" class="flex min-h-10 items-center gap-2 rounded-lg px-2 transition hover:bg-[var(--color-panel)] focus-within:bg-[var(--color-panel)] any-pointer-coarse:min-h-11">
+ <template x-if="ingredient.image_url">
+ <div x-data="{ imageFailed: false }" x-show="!imageFailed" class="sk-ingredient-image-tile size-6">
+ <img x-on:error="imageFailed = true" :src="ingredient.image_url" alt="" loading="lazy" decoding="async" />
  </div>
- <div class="min-w-0 flex-1">
- <p class="flex items-center gap-1.5 text-sm font-medium leading-5 text-[var(--color-ink-strong)]" :title="ingredient.name">
- <span class="line-clamp-2" x-text="ingredient.name"></span>
+ </template>
+ <p class="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium leading-5 text-[var(--color-ink-strong)]" :title="ingredient.name">
+ <span :id="$id('ingredient-picker-name')" class="line-clamp-2" x-text="ingredient.name"></span>
  <span x-show="ingredient.is_user_owned" class="inline-block size-1.5 shrink-0 rounded-full bg-[var(--color-ink-soft)] opacity-60" role="img" aria-label="{{ __('workbench.accessibility.user_owned') }}" title="{{ __('workbench.accessibility.user_owned') }}"></span>
  </p>
- </div>
 
- <div class="flex shrink-0 items-center gap-2">
+ <div class="flex shrink-0 items-center">
  <div x-data="{
  open: false,
  panelStyle: '',
@@ -74,10 +69,10 @@
  x-ref="trigger"
  @mouseenter="open = true; reposition()"
  @mouseleave="open = false"
- @focus="open = true; reposition()"
+ @focus="if ($el.matches(':focus-visible')) { open = true; reposition(); }"
  @blur="open = false"
  @click.prevent="open = !open; if (open) { reposition(); }"
-	 class="grid size-9 place-items-center rounded-full text-[var(--color-ink-soft)] transition hover:bg-[var(--color-field)] hover:text-[var(--color-ink-strong)] focus-visible:bg-[var(--color-field)]" aria-label="{{ __('workbench.accessibility.show_ingredient_details') }}" aria-haspopup="dialog" :aria-expanded="open.toString()">
+	 class="{{ $ingredientActionClasses }}" aria-label="{{ __('workbench.accessibility.show_ingredient_details') }}" :aria-describedby="$id('ingredient-picker-name')" aria-haspopup="dialog" :aria-expanded="open.toString()">
  <x-action-icon name="info" />
  </button>
  </template>
@@ -128,17 +123,53 @@
  <div class="flex justify-end">
  @if ($isCosmeticWorkbench)
  <template x-if="phaseOrder.length <= 1">
- <button type="button" @click.stop="addIngredient(ingredient, cosmeticDefaultPhaseKey())" :disabled="formulaItemLimitReached()" :aria-disabled="formulaItemLimitReached().toString()" :class="formulaItemLimitReached() ? 'cursor-not-allowed opacity-40' : ''" class="grid size-9 place-items-center rounded-full bg-[var(--color-button-primary)] text-lg font-semibold leading-none text-[var(--color-on-accent)] opacity-100 transition hover:bg-[var(--color-button-primary-hover)] sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100" aria-label="{{ __('workbench.accessibility.add_ingredient') }}">
- <x-action-icon name="plus" />
+ <button type="button" data-ingredient-picker-add @click.stop="addIngredientFromBrowser(ingredient, cosmeticDefaultPhaseKey(), $event.detail === 0)" :disabled="formulaItemLimitReached()" :aria-disabled="formulaItemLimitReached().toString()" class="{{ $ingredientActionClasses }}" aria-label="{{ __('workbench.accessibility.add_ingredient') }}" :aria-describedby="$id('ingredient-picker-name')">
+ <span class="grid size-6 place-items-center rounded-md border border-[var(--color-line-strong)]"><x-action-icon name="plus" /></span>
  </button>
  </template>
  <template x-if="phaseOrder.length > 1">
  <div x-data="{
  open: false,
  panelStyle: '',
+ toggle(event) {
+ if (this.open) {
+ this.close();
+ return;
+ }
+
+ this.$dispatch('phase-chooser-opened', { ingredientId: ingredient.id });
+ this.open = true;
+ this.reposition();
+
+ if (event.detail === 0) {
+ this.$nextTick(() => {
+ if (this.open) {
+ this.$refs.phaseOptions?.querySelector('button:not(:disabled)')?.focus();
+ }
+ });
+ }
+ },
+ close(restoreFocus = false) {
+ this.open = false;
+
+ if (restoreFocus) {
+ this.$refs.trigger.focus({ preventScroll: true });
+ }
+ },
+ choose(phaseKey, event) {
+ const keyboard = event.detail === 0;
+ const added = this.addIngredientFromBrowser(ingredient, phaseKey, keyboard);
+ this.close(keyboard && !added);
+ },
+ moveFocus(event, offset) {
+ const options = Array.from(this.$refs.phaseOptions.querySelectorAll('button:not(:disabled)'));
+ const nextIndex = options.indexOf(event.target) + offset;
+ options[nextIndex]?.focus();
+ },
  reposition() {
- const panelWidth = 192;
- const panelHeight = Math.min(256, Math.max(48, (this.phaseOrder?.length ?? 1) * 40 + 8));
+ this.$nextTick(() => {
+ const panelWidth = this.$refs.phaseOptions?.offsetWidth ?? 192;
+ const panelHeight = this.$refs.phaseOptions?.offsetHeight ?? 0;
  const gutter = 16;
  const rect = this.$refs.trigger.getBoundingClientRect();
  const left = Math.max(gutter, Math.min(window.innerWidth - panelWidth - gutter, rect.right - panelWidth));
@@ -149,23 +180,31 @@
  : belowTop;
 
  this.panelStyle = `position: fixed; top: ${top}px; left: ${left}px; width: ${panelWidth}px;`;
+ });
  },
- }" @phase-chooser-opened.window="if ($event.detail.ingredientId !== ingredient.id) { open = false; }" class="relative">
- <button type="button" x-ref="trigger" @click.stop="if (open) { open = false; } else { $dispatch('phase-chooser-opened', { ingredientId: ingredient.id }); open = true; $nextTick(() => reposition()); }" class="grid size-9 place-items-center rounded-full bg-[var(--color-button-primary)] text-lg font-semibold leading-none text-[var(--color-on-accent)] opacity-100 transition hover:bg-[var(--color-button-primary-hover)] sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100" aria-label="{{ __('workbench.accessibility.choose_phase') }}" aria-haspopup="menu" :aria-expanded="open.toString()">
- <x-action-icon name="plus" />
+ }" @phase-chooser-opened.window="if ($event.detail.ingredientId !== ingredient.id) { close(); }" class="relative">
+ <button type="button" x-ref="trigger" data-ingredient-picker-add @click.stop="toggle($event)" :disabled="formulaItemLimitReached()" :aria-disabled="formulaItemLimitReached().toString()" class="{{ $ingredientActionClasses }}" aria-label="{{ __('workbench.accessibility.choose_phase') }}" :aria-describedby="$id('ingredient-picker-name')" :aria-controls="$id('ingredient-picker-phases')" :aria-expanded="open.toString()">
+ <span class="grid size-6 place-items-center rounded-md border border-[var(--color-line-strong)]"><x-action-icon name="plus" /></span>
  </button>
  <template x-teleport="body">
  <div x-show="open"
  x-transition.opacity
  x-cloak
- @click.outside="open = false"
- @keydown.escape.window="open = false"
+ x-ref="phaseOptions"
+ :id="$id('ingredient-picker-phases')"
+ role="group"
+ aria-label="{{ __('workbench.accessibility.choose_phase') }}"
+ @click.outside="close()"
+ @keydown.escape.window="if (open) { close(true); }"
+ @keydown.arrow-down.prevent="moveFocus($event, 1)"
+ @keydown.arrow-up.prevent="moveFocus($event, -1)"
+ @keydown.tab="close(true)"
  @scroll.window="if (open) { reposition(); }"
  @resize.window="if (open) { reposition(); }"
  :style="panelStyle"
- class="z-[90] max-h-[min(16rem,calc(100vh-2rem))] overflow-y-auto rounded-lg border border-[var(--color-line)] bg-[var(--color-field)] p-1 shadow-lg">
+ class="fixed z-[90] max-h-[min(16rem,calc(100vh-2rem))] w-48 overflow-y-auto rounded-lg border border-[var(--color-line)] bg-[var(--color-field)] p-1 shadow-lg">
  <template x-for="phase in phaseOrder" :key="`${ingredient.id}-${phase.key}-add-option`">
- <button type="button" @click.stop="addIngredient(ingredient, phase.key); open = false" :disabled="formulaItemLimitReached()" :aria-disabled="formulaItemLimitReached().toString()" :class="formulaItemLimitReached() ? 'cursor-not-allowed opacity-40' : ''" class="flex w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-xs font-medium text-[var(--color-ink-strong)] transition hover:bg-[var(--color-active-soft)]">
+ <button type="button" @click.stop="choose(phase.key, $event)" :disabled="formulaItemLimitReached()" :aria-disabled="formulaItemLimitReached().toString()" :class="formulaItemLimitReached() ? 'cursor-not-allowed opacity-40' : ''" class="flex min-h-8 w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-xs font-medium text-[var(--color-ink-strong)] transition hover:bg-[var(--color-active-soft)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-accent)] any-pointer-coarse:min-h-11">
  <span class="truncate" x-text="t('cosmetic.add_to_phase', { phase: phase.name || humanizeKey(phase.key) })"></span>
  <span class="numeric text-[var(--color-ink-soft)]" x-text="`${format(cosmeticPhasePercentageTotal(phase.key), 1)}%`"></span>
  </button>
@@ -175,11 +214,10 @@
  </div>
  </template>
  @else
- <button type="button" @click.stop="addIngredient(ingredient)" :disabled="formulaItemLimitReached()" :aria-disabled="formulaItemLimitReached().toString()" :class="formulaItemLimitReached() ? 'cursor-not-allowed opacity-40' : ''" class="grid size-9 place-items-center rounded-full bg-[var(--color-button-primary)] text-lg font-semibold leading-none text-[var(--color-on-accent)] opacity-100 transition hover:bg-[var(--color-button-primary-hover)] sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100" aria-label="{{ __('workbench.accessibility.add_ingredient') }}">
- <x-action-icon name="plus" />
+ <button type="button" data-ingredient-picker-add @click.stop="addIngredientFromBrowser(ingredient, null, $event.detail === 0)" :disabled="formulaItemLimitReached()" :aria-disabled="formulaItemLimitReached().toString()" class="{{ $ingredientActionClasses }}" aria-label="{{ __('workbench.accessibility.add_ingredient') }}" :aria-describedby="$id('ingredient-picker-name')">
+ <span class="grid size-6 place-items-center rounded-md border border-[var(--color-line-strong)]"><x-action-icon name="plus" /></span>
  </button>
  @endif
- </div>
  </div>
  </div>
  </div>

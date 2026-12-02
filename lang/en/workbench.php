@@ -265,6 +265,7 @@ return [
         'search_label' => 'Search ingredients',
         'count_singular' => '1 ingredient',
         'count_plural' => ':count ingredients',
+        'added_to_formula' => ':ingredient added to the formula.',
         'properties' => 'Properties',
         'ownership_note' => 'User-created or modified ingredients are marked with a dot. Soapkraft has not verified their data.',
     ],

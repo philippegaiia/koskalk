@@ -40,6 +40,7 @@
 3. **Costing edited after the last save.** It must survive the next Save unchanged (same costing id and items). Test in Task 2.
 4. **Never-saved formulas** (duplicates). They have `saved_at` null, so they aren't offered to production or sharing, and Product Type stays editable until the first Save. Test in Task 2.
 5. **Shares and batches created before the collapse.** After the collapse they point at the surviving row and still open. Test in Task 3.
+6. **An incomplete draft over a saved formula.** The draft `save` action must not overwrite a saved formula, because production and sharing would treat the incomplete formula as saved. Test in Task 2.
 
 ---
 
@@ -51,7 +52,8 @@ The publisher still creates the saved copy during this task. Only the history fe
 - Modify: `routes/web.php`.
   - Delete `recipes.saved.restore`, `recipes.versions.destroy` and `recipes.use-version-as-current`.
   - Replace `recipes.version` and the two `versions/{version}/print*` routes with permanent redirects to `recipes.saved`, `recipes.print.recipe` and `recipes.print.details`.
-- Modify: `app/Http/Controllers/RecipeController.php`. Delete `restorePublishedFormula`, `restoreCurrentVersion`, `destroyVersion`, `accessibleBackupVersion` and their history view data.
+  - Delete `recipes.saved.edit-current` too. Today it calls `restoreCurrentVersion()` to replace the working copy with the saved one. With one row there is nothing to replace, so the saved formula page's Edit action becomes a plain link to `route('recipes.edit', $recipe)`.
+- Modify: `app/Http/Controllers/RecipeController.php`. Delete `restorePublishedFormula`, `restoreCurrentVersion`, `destroyVersion`, `editCurrentFormula`, `accessibleBackupVersion`, the `currentReplaceConfirmation` view data and the other history view data.
 - Modify: `app/Livewire/Dashboard/RecipeWorkbench.php`. Delete `deleteVersion`, `comparisonVersion`, `loadVersion` and `saveAsNewVersion`, and stop passing `publishedVersionHistory`.
 - Modify: `app/Services/RecipeWorkbenchService.php` and `RecipeWorkbenchVersionDataService.php`. Delete `saveAsNewVersion`, `restoreCurrentVersion`, `restorePublishedFormula` and `publishedVersionHistory`.
 - Modify: `app/Services/RecipeVersionPublisher.php`. Delete `restore()`. `retainedPublishedVersionCountFor` returns `1` (today's behaviour, since every plan's limit is 0) until Task 2 removes pruning.
@@ -64,6 +66,7 @@ The publisher still creates the saved copy during this task. Only the history fe
   - `it('redirects an old version link to the saved formula')`: GET `route('recipes.version', [$recipe, $version])` gives a 301 to `route('recipes.saved', $recipe)`.
   - `it('redirects an old version print link')`: the same for `versions/{version}/print`.
   - `it('shows no version number on the saved formula page')`: the response doesn't contain the version label or number (`assertDontSee`).
+  - `it('links the saved formula page straight to the workbench')`: the saved page contains `route('recipes.edit', $recipe)`, shows no replace-working-copy confirmation, and `Route::has('recipes.saved.edit-current')` is false.
   - Delete the tests for restore, use-as-current, history pruning, version comparison and version deletion. These are removed features, and the user approved their removal with this plan. List them in the commit message.
 - [ ] **Step 2: Run** `php artisan test --compact tests/Feature/RecipeVersionPagesTest.php`. Expected: the new tests fail.
 - [ ] **Step 3: Implement** the removals and the redirects. Run `vendor/bin/filacheck --fix`.
@@ -76,6 +79,8 @@ The publisher still creates the saved copy during this task. Only the history fe
 - Modify: `app/Services/RecipeVersionRecordService.php` (`fillVersion`)
 - Modify: `app/Services/RecipeVersionPublisher.php` (`publish`; delete `retainedPublishedVersionCountFor`)
 - Modify: `app/Services/RecipeDraftSaver.php` (new `fillVersion` argument)
+- Modify: `app/Services/RecipeWorkbenchService.php` (`save`). The draft path may create a new formula (duplicates, first draft) or update a formula that has never been saved. If `$recipe?->hasSavedFormula()` is true, it throws `ValidationException::withMessages(['formula' => __('workbench.validation.saved_formula_requires_save')])`, with a new lang key in `lang/en/workbench.php` (follow `.ai/rules/lang.md` and `.ai/rules/data.md`). Every write to a saved formula goes through `publish()`, which validates completeness (`normalize(..., true, ...)`).
+- Check: the Alpine `save()` calls in `resources/js/recipe-workbench/component.js` and `instructions-media.blade.php`. If any UI path can call the Livewire `save` action on a saved formula, switch it to `publish`.
 - Modify: `app/Services/RecipeVersionDeletionService.php`. Delete `pruneHiddenRecoverySnapshots`, and keep whatever recipe deletion still calls.
 - Modify: `app/Models/Recipe.php`. `publishedVersions()` and `latestPublishedVersion()` filter on `whereNotNull('saved_at')` instead of `is_current = false`. `hasSavedFormula()` checks that a row with `saved_at` exists. The names stay for now and are renamed in stage 2.
 - Modify every `where('is_current', false)` / `! $version->is_current` reader: `app/Actions/Production/CreateProductionDraft.php`, `app/Services/Inventory/WorkspaceStockLotQuery.php`, `app/Services/Production/ProductionAvailabilityPreview.php`, `app/Services/Production/FlashProductionSimulator.php`, `app/Services/FormulaShareSnapshotBuilder.php`, `app/Http/Controllers/RecipeController.php`, `app/Services/RecipeWorkbenchVersionDataService.php`, `app/Services/RecipeWorkbenchViewDataBuilder.php`, `app/Services/RecipeVersionViewDataBuilder.php`, `app/Services/IngredientFormulaUsageService.php`, `app/Services/IngredientDataEntryService.php`, `app/Livewire/Dashboard/FormulaSharesIndex.php`, `app/Livewire/ProductionBench/Production/ProductionCreate.php`, `app/Services/ProductClassificationService.php`. (`IfraCertificate.is_current` is the certificate's own flag. Leave it.)
@@ -93,6 +98,8 @@ The publisher still creates the saved copy during this task. Only the history fe
   - `it('keeps costing edited after the last save')`: save, then `saveCosting` with a changed price, then save again. The costing id is unchanged, the price is unchanged, and `recipe_version_costings` has 1 row for the recipe.
   - `it('rejects a stale second tab after a save')`: two drafts carry the same `expectedVersionId` and `edit_revision`. The first save succeeds. The second throws a `ValidationException` with the key `edit_revision`.
   - `it('keeps a duplicated formula as a draft')`: `duplicateRecipe` gives a row with `saved_at` null. The recipe is missing from `ProductionCreate`'s recipe options and can't be shared.
+  - `it('refuses an incomplete draft over a saved formula')`: save a complete cosmetic formula, then call the Livewire `save` action with a 90% draft. The response is not ok, the row's items are unchanged and `saved_at` is unchanged.
+  - `it('still saves a draft for a formula that was never saved')`: after `duplicateRecipe`, the Livewire `save` action with a 90% cosmetic draft succeeds and `saved_at` stays null.
   - `it('locks product type after the first save only')`: before the first save a changed `product_type_id` is stored. After it, the stored value is unchanged.
   - `PackageLaterTest`: `it('packages a run after the formula was saved again with a new size')`. Create a run, add a size to the recipe, save the formula again, then package the run. The packaged label equals the size chosen, and the run's `product_size_label_snapshot` is unchanged.
 - [ ] **Step 2: Run the tests and confirm they fail.** Run: `php artisan test --compact tests/Feature/SingleFormulaVersionTest.php` and `php artisan test --compact --filter='saved again with a new size'`.

@@ -54,7 +54,7 @@
  </div>
 		 <div class="col-span-2 row-start-2 flex flex-col justify-center bg-white sk-formula-table-cell lg:col-span-1 lg:col-start-2 lg:px-4 lg:row-start-auto">
  <p class="sk-formula-table-name flex items-center gap-1.5 font-medium text-[var(--color-ink-strong)]"><span x-text="row.name"></span><span x-show="row.is_user_owned" class="inline-block size-1.5 rounded-full bg-[var(--color-ink-soft)] opacity-60" title="User-created or user-modified ingredient"></span></p>
- <p class="sk-formula-table-inci mt-1 lg:mt-0.5 text-[var(--color-ink-soft)]" x-text="row.inci_name"></p>
+ <p class="sk-formula-table-inci mt-1 text-[var(--color-ink-soft)]" x-text="row.inci_name"></p>
  </div>
  <div class="col-span-full row-start-3 grid grid-cols-2 gap-3 lg:contents">
 		 <div class="flex flex-col gap-2 bg-white sk-formula-table-cell lg:flex-row lg:items-center lg:px-3">
@@ -144,7 +144,7 @@
  </div>
 		 <div class="col-span-2 row-start-2 flex flex-col justify-center bg-white sk-formula-table-cell lg:col-span-1 lg:col-start-2 lg:px-4 lg:row-start-auto">
  <p class="sk-formula-table-name flex items-center gap-1.5 font-medium text-[var(--color-ink-strong)]"><span x-text="row.name"></span><span x-show="row.is_user_owned" class="inline-block size-1.5 rounded-full bg-[var(--color-ink-soft)] opacity-60" title="User-created or user-modified ingredient"></span></p>
- <p class="sk-formula-table-inci mt-1 lg:mt-0.5 text-[var(--color-ink-soft)]" x-text="row.inci_name"></p>
+ <p class="sk-formula-table-inci mt-1 text-[var(--color-ink-soft)]" x-text="row.inci_name"></p>
  </div>
  <div class="col-span-full row-start-3 grid grid-cols-2 gap-3 lg:contents">
 		 <div class="flex flex-col gap-2 bg-white sk-formula-table-cell lg:flex-row lg:items-center lg:px-3">

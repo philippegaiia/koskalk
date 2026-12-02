@@ -36,7 +36,7 @@
  <span class="sk-ingredient-category-glyph" aria-hidden="true">
  <img x-show="ingredient.fallback_image_url" :src="ingredient.fallback_image_url" alt="" loading="lazy" decoding="async" />
  </span>
- <p class="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium leading-5 text-[var(--color-ink-strong)]" :title="ingredient.name">
+ <p class="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 text-sm font-medium leading-5 text-[var(--color-ink-strong)]" :title="ingredient.name">
  <span :id="$id('ingredient-picker-name')" class="line-clamp-2" x-text="ingredient.name"></span>
  <span x-show="ingredient.is_user_owned" class="inline-block size-1.5 shrink-0 rounded-full bg-[var(--color-ink-soft)] opacity-60" role="img" aria-label="{{ __('workbench.accessibility.user_owned') }}" title="{{ __('workbench.accessibility.user_owned') }}"></span>
  </p>

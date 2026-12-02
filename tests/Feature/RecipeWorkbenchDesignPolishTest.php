@@ -340,7 +340,7 @@ it('presents batch totals as one compact neutral summary grid', function () {
         ->not->toContain('sk-inset flex h-full flex-col justify-between p-4')
         ->not->toContain('numeric pt-6')
         ->and($reactionCore)
-        ->toContain('numeric mt-2 whitespace-nowrap text-xl')
+        ->toContain('numeric whitespace-nowrap text-lg font-semibold')
         ->not->toContain('flex-col justify-between px-3 py-2.5')
         ->and($appStylesSource)
         ->toContain('.sk-phase-craft .sk-section-header')
@@ -1478,10 +1478,12 @@ it('renders the lye and water summary without a redundant outer card', function 
     $reactionCore = view('livewire.dashboard.partials.recipe-workbench.reaction-core')->render();
 
     expect($reactionCore)
-        ->toContain('<section class="mt-5" aria-labelledby="lye-water-summary-heading">')
-        ->toContain('<h4 id="lye-water-summary-heading" class="text-sm font-semibold text-[var(--color-ink-strong)]">')
+        ->toContain('aria-labelledby="lye-water-summary-heading"')
+        ->toContain('<h4 id="lye-water-summary-heading"')
         ->toContain('<template x-for="card in lyeSummaryCards"')
-        ->toContain('class="sk-inset flex min-h-[4.25rem] min-w-0 flex-col px-3 py-2.5"')
+        ->toContain('class="sk-inset flex min-h-11 min-w-0 items-center justify-between gap-3 px-3 py-2"')
+        ->toContain('<dt class="min-w-0 truncate text-xs font-medium text-[var(--color-ink-soft)]" :title="card.label"')
+        ->not->toContain('min-h-[4.25rem]')
         ->not->toContain('class="sk-inset mt-5 p-4"');
 });
 

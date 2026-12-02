@@ -853,10 +853,10 @@
         text-align: start;
     }
 
-    /* 17px leading plus a 2px gap before the INCI line (lg:mt-0.5 in the
-       partials) keeps the two-line block at 33px, but lifts the name's cap
-       height so the ink above the name matches the ink below the INCI
-       descenders, and opens the name/INCI gap that read as cramped. */
+    /* 17px leading plus a 4px gap before the INCI line (mt-1 in the
+       partials) lifts the name's cap height so the ink above the name
+       matches the ink below the INCI descenders, and keeps the name and
+       INCI from reading as one cramped block. */
     .sk-formula-table-name {
         line-height: 17px;
     }
@@ -891,13 +891,16 @@
             padding-block: 8px;
         }
 
+        /* 7px keeps a 40px amount field from filling the row (54px rows),
+           so two-line name/INCI blocks get breathing room; 3px read as
+           cramped with real oil names (owner feedback 2026-12-02). */
         .sk-soap-worksheet .sk-formula-table-cell,
         .sk-soap-worksheet .sk-formula-table-handle-cell {
-            padding-block: 3px;
+            padding-block: 7px;
         }
 
         .sk-soap-worksheet .sk-formula-table-action-cell {
-            padding-block: 1px;
+            padding-block: 5px;
         }
     }
 

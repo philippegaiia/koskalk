@@ -47,7 +47,7 @@
  <div class="flex w-full items-center justify-between gap-3">
  <div class="min-w-0 flex-1">
  <p class="sk-formula-table-name flex items-center gap-1.5 font-medium text-[var(--color-ink-strong)]"><span x-text="row.name"></span><span x-show="row.is_user_owned" class="inline-block size-1.5 rounded-full bg-[var(--color-ink-soft)] opacity-60" title="User-created or user-modified ingredient"></span></p>
- <p class="sk-formula-table-inci mt-1 lg:mt-0.5 text-[var(--color-ink-soft)]" x-text="row.inci_name"></p>
+ <p class="sk-formula-table-inci mt-1 text-[var(--color-ink-soft)]" x-text="row.inci_name"></p>
  </div>
  <div x-data="{
  open: false,
@@ -164,17 +164,17 @@
  </div>
  </div>
 
- <section class="mt-5" aria-labelledby="lye-water-summary-heading">
- <h4 id="lye-water-summary-heading" class="text-sm font-semibold text-[var(--color-ink-strong)]">{{ __('workbench.saponification.lye_water') }}</h4>
+ <section class="mt-4 grid gap-2 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start lg:gap-4" aria-labelledby="lye-water-summary-heading">
+ <h4 id="lye-water-summary-heading" class="text-sm font-semibold text-[var(--color-ink-strong)] lg:flex lg:min-h-11 lg:items-center">{{ __('workbench.saponification.lye_water') }}</h4>
 
- <div class="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3">
+ <dl class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-2">
  <template x-for="card in lyeSummaryCards" :key="`${lyeType}-${card.id}`">
- <div class="sk-inset flex min-h-[4.25rem] min-w-0 flex-col px-3 py-2.5">
- <p class="text-xs font-medium leading-4 text-[var(--color-ink-soft)]" x-text="card.label"></p>
- <p class="numeric mt-2 whitespace-nowrap text-xl font-semibold text-[var(--color-ink-strong)]" x-text="formatLyeSummaryCardValue(card)"></p>
+ <div class="sk-inset flex min-h-11 min-w-0 items-center justify-between gap-3 px-3 py-2">
+ <dt class="min-w-0 truncate text-xs font-medium text-[var(--color-ink-soft)]" :title="card.label" x-text="card.label"></dt>
+ <dd class="numeric whitespace-nowrap text-lg font-semibold text-[var(--color-ink-strong)]" x-text="formatLyeSummaryCardValue(card)"></dd>
  </div>
  </template>
- </div>
+ </dl>
  </section>
  </div>
 </section>

@@ -1,0 +1,232 @@
+{
+    "format_version": 1,
+    "export_uuid": "e725cba9-61af-41e0-88b7-6639e06543f0",
+    "captured_at": "2026-12-01T15:35:50+00:00",
+    "topics": [
+        {
+            "public_id": "2f249fd2-09f4-5eb9-8289-45ca58f74590",
+            "key": "ingredients.composition",
+            "domain": "material_library",
+            "archived_at": null,
+            "locales": [
+                {
+                    "locale": "en",
+                    "latest_revision_uuid": "cdfe06da-51be-41ff-b38d-e43b771350c1",
+                    "published_revision_uuid": null,
+                    "lock_version": 1,
+                    "published_by_uuid": null,
+                    "published_at": null,
+                    "revisions": [
+                        {
+                            "public_id": "cdfe06da-51be-41ff-b38d-e43b771350c1",
+                            "revision_number": 1,
+                            "title": "Enter a blend composition",
+                            "summary": "Component percentages describe the blend itself. They are different from the blend's percentage in your finished formula.",
+                            "body_markdown": "1. Select **Blend**.\n2. Add its component ingredients.\n3. Enter their shares from reliable composition data.\n4. Check that the blend totals 100%, then save.\n\n**Example:** a component is 20% of a blend. You use that blend at 5% in the formula. The component contributes **1% of the formula**.\n\n### Macerates for soap\n\nAdd the carrier oil from the catalogue. When two oils have similar names, look for **Verified SAP** beside the carrier. If you need an editable carrier oil with soap chemistry, duplicate a verified catalogue oil. Use the best available composition data for what is in the macerate you actually add. For a strained infusion, check what remains in the oil before entering the plant material's share.\n\n**Verified SAP** identifies the selected component. If you plan to use the blend in **Saponification**, check the blend’s own **Soap chemistry** too. The base-oil calculation currently uses the blend’s recorded SAP, so replacing a carrier does not update that value.\n\nChanging the blend can change declarations and substance contributions in formulas that use it. Review them afterwards.\n\nDo not switch to a single ingredient to hide incomplete composition. That action removes composition information after confirmation.",
+                            "source_english_revision_uuid": null,
+                            "origin": "import",
+                            "ai_model": null,
+                            "prompt_version": null,
+                            "created_by_uuid": null,
+                            "created_at": "2026-12-01T15:35:50+00:00"
+                        }
+                    ],
+                    "translation_requests": []
+                }
+            ]
+        },
+        {
+            "public_id": "4df18aa9-6a67-4c5e-b7fb-1ae73b771f40",
+            "key": "shared.label_market",
+            "domain": "shared_workbench",
+            "archived_at": null,
+            "locales": [
+                {
+                    "locale": "en",
+                    "latest_revision_uuid": "79e98935-f913-46b1-b8cd-914994541906",
+                    "published_revision_uuid": null,
+                    "lock_version": 1,
+                    "published_by_uuid": null,
+                    "published_at": null,
+                    "revisions": [
+                        {
+                            "public_id": "79e98935-f913-46b1-b8cd-914994541906",
+                            "revision_number": 1,
+                            "title": "Choose a label market",
+                            "summary": "The label market decides which allergen thresholds and substance rules are checked. None checks nothing.",
+                            "body_markdown": "1. Choose the market where the product will be sold under **Label market** in Composition & labeling. The ingredient list, declarations and restrictions follow that market.\n2. **None** keeps the composition and INCI names but applies no allergen threshold or substance rule. Nothing is shown as passing.\n3. New formulas start on the company's default market, set in **Settings → Workspace**. Existing formulas keep their own market.\n\n### U.S. cosmetic declaration draft\n\nChoose **US FDA** to preview a U.S. ingredient declaration. Check the names and **Points to review** before copying it. The draft uses recorded U.S. names where available and marks gaps so you can check the declaration and any prepared blends.\n\n### What the restriction status means\n\n- **Not checked**: no market is selected.\n- **No rules for this market**: the market has no substance rules recorded yet, so nothing was evaluated.\n- **Includes starter rules**: some substances only have a Koskalk placeholder, not an official limit. Check them against supplier documents and the market rule.\n- **Market unavailable**: the market saved on the formula has been retired. Choose another market.\n\n### Locked formulas\n\nYou can preview another market on a locked formula without changing it. **Back to saved market** returns to the saved one. A duplicate keeps the saved market.\n\n### Soap\n\nSoap allergen percentages are compared with the cured soap, not the wet batch.\n\nA checked market is guidance from recorded reference data. It does not approve the label.",
+                            "source_english_revision_uuid": null,
+                            "origin": "import",
+                            "ai_model": null,
+                            "prompt_version": null,
+                            "created_by_uuid": null,
+                            "created_at": "2026-12-01T15:35:50+00:00"
+                        }
+                    ],
+                    "translation_requests": []
+                }
+            ]
+        },
+        {
+            "public_id": "c532e9a1-e4f2-5955-981c-d78730bf9042",
+            "key": "soap.labeling",
+            "domain": "soap_workbench",
+            "archived_at": null,
+            "locales": [
+                {
+                    "locale": "en",
+                    "latest_revision_uuid": "f01fe07f-3ef7-45d5-b10e-2c16cc172add",
+                    "published_revision_uuid": null,
+                    "lock_version": 1,
+                    "published_by_uuid": null,
+                    "published_at": null,
+                    "revisions": [
+                        {
+                            "public_id": "f01fe07f-3ef7-45d5-b10e-2c16cc172add",
+                            "revision_number": 1,
+                            "title": "Review and copy a soap ingredient list",
+                            "summary": "Choose the appropriate list in Composition & labeling, review it, then copy it or edit a final version.",
+                            "body_markdown": "1. Choose a **Label market** in **Composition & labeling**.\n2. Select **Ingredients as added** for the inputs before reaction. Select **Saponified oils + superfat** for the estimated post-reaction list.\n3. Review names, declarations and **Points to review** before copying the list or editing the final text.\n\n### Why does my macerate appear as two ingredients?\n\n**Formula** shows the prepared macerate you added. The generated list can expand its recorded composition into constituents such as sunflower oil and turmeric root powder. For a strained infusion, check which constituents remain and whether the recorded amounts describe what you actually use.\n\n### U.S. cosmetic declaration draft\n\nSelect **US FDA** to see a draft under the formula name. It uses U.S. ingredient names where recorded, such as **Water (Aqua)**. **As-added declaration** shows ingredients before reaction. Review any missing U.S. names or blend composition warnings. Confirm the final wording for the product and market before using the draft.\n\n### The list is empty or out of date\n\nCheck for missing ingredient data. After changing the formula or label market, review any final list you edited yourself. Select **Use generated** after checking the new draft.",
+                            "source_english_revision_uuid": null,
+                            "origin": "import",
+                            "ai_model": null,
+                            "prompt_version": null,
+                            "created_by_uuid": null,
+                            "created_at": "2026-12-01T15:35:50+00:00"
+                        }
+                    ],
+                    "translation_requests": []
+                }
+            ]
+        },
+        {
+            "public_id": "69cc1206-582e-5f9a-8ccd-1a3097cf8746",
+            "key": "soap.output_basis",
+            "domain": "soap_workbench",
+            "archived_at": null,
+            "locales": [
+                {
+                    "locale": "en",
+                    "latest_revision_uuid": "b9d47a19-ee6a-4681-8762-310f533639cb",
+                    "published_revision_uuid": null,
+                    "lock_version": 1,
+                    "published_by_uuid": null,
+                    "published_at": null,
+                    "revisions": [
+                        {
+                            "public_id": "b9d47a19-ee6a-4681-8762-310f533639cb",
+                            "revision_number": 1,
+                            "title": "Why do soap percentages differ between tables?",
+                            "summary": "Each table divides by a different total: the oils, the wet batch or the finished soap.",
+                            "body_markdown": "The same amount gives a different percentage depending on what it is divided by:\n\n- **% oils:** the oils in Saponification.\n- **Wet batch:** everything that goes into the pot, before any water is lost.\n- **Cured soap:** the bar after saponification and drying, with the residual water set for the formula.\n- **Finished liquid soap:** the final diluted batch, after neutralization and additions.\n\n### Total superfat and free fat\n\n**Total superfat** is a share of the oils. **Estimated free fat** is a share of the finished soap, including its water and glycerin. With 2% superfat and 6% sunflower oil added at trace, the total superfat is 8%, while the cured bar holds about 5.95% free fat at 11% residual water.\n\nChanging the residual water or the dilution changes the free fat percentage, not the amount of fat. Each saved formula keeps its own residual water; a new default only applies to new formulas.\n\n### Other rows\n\n- **Formula** shows the materials you enter, including a prepared macerate as one material. **Ingredients as added** shows ingredients before reaction and expands blends into their recorded components for declaration. **Cured soap composition** shows the estimated result of the reaction, including soap salts, free oil and any excess lye.\n- Allergens are part of the ingredients that contain them. Their rows add no weight.\n- When an acid neutralizes soap, the fatty acids it releases appear as **Estimated free fatty acids**, marked **Composition estimate only**. They count in the composition and the free fat, but they are left out of the ingredient list because that description is not an INCI name. Fatty acids you add by name, and their soap salts, keep their own names.\n- If the acid releases more than a rounding amount, check the neutralizer dose and the ingredient list. This alert does not exempt anything from labeling.\n- Values too small to display show as **<0.001%**, not zero.",
+                            "source_english_revision_uuid": null,
+                            "origin": "import",
+                            "ai_model": null,
+                            "prompt_version": null,
+                            "created_by_uuid": null,
+                            "created_at": "2026-12-01T15:35:50+00:00"
+                        }
+                    ],
+                    "translation_requests": []
+                }
+            ]
+        },
+        {
+            "public_id": "12811f4e-6cae-5b6c-8c8c-0dce1827ce6d",
+            "key": "soap.post_reaction_additions",
+            "domain": "soap_workbench",
+            "archived_at": null,
+            "locales": [
+                {
+                    "locale": "en",
+                    "latest_revision_uuid": "b9045060-b2a5-4062-b7e8-6ecc31aa2cf7",
+                    "published_revision_uuid": null,
+                    "lock_version": 1,
+                    "published_by_uuid": null,
+                    "published_at": null,
+                    "revisions": [
+                        {
+                            "public_id": "b9045060-b2a5-4062-b7e8-6ecc31aa2cf7",
+                            "revision_number": 1,
+                            "title": "Add fragrance and other finishing materials",
+                            "summary": "Check the amount basis and see how positive or negative superfat affects added oils.",
+                            "body_markdown": "1. Add the ingredient to the right group in **Formula additions**.\n2. Check its basis: weight, **% oils**, or **% final batch** for liquid soap.\n3. Check **Total superfat with added oils** and **Estimated free fat** in the settings.\n4. Recheck **Composition & labeling**, then save.\n\n**Example:** 60 g of sunflower oil added to 1,000 g of oils is 6%. With 2% superfat, the total superfat is 8%. That does not mean 8% of the bar is free fat.\n\nOnly materials with verified soap chemistry count toward the fat: oils, butters, waxes, fatty acids, and known fatty parts of mixtures such as the carrier oil in a fragrance. Anything left out is named under the setting.\n\n### How the estimate treats them\n\n- **Bar soap at 0% superfat or more.** The model keeps oils in **Additives** at their full added weight. At +5% superfat, for example, a 2% almond oil addition appears as almond oil in the cured composition.\n- **Bar soap below 0% superfat.** The model treats the base oils as fully reacted, then uses the remaining lye on added oils and fatty carriers with verified SAP. **Cured soap composition** shows the reacted share as a soap salt and any remaining share as free oil.\n- **Liquid soap.** The model handles paste neutralization before finishing additions. It withholds the free-fat estimate while excess KOH remains beyond the calculation tolerance.\n\nFor example, with 1,000 g of base oils and 100 g of added almond oil, −2% superfat supplies enough extra lye to react with about 20 g of the almond oil if its SAP matches the base oil blend. About 80 g would stay free. Koskalk calculates the split from the actual SAP values.\n\nIf the table shows **Excess lye**, correct the formula and recheck the calculation before making the batch. Check whether an added oil was left out for missing verified SAP.\n\nThe section only describes an ingredient's role. In cold process, an oil added at trace can still saponify.",
+                            "source_english_revision_uuid": null,
+                            "origin": "import",
+                            "ai_model": null,
+                            "prompt_version": null,
+                            "created_by_uuid": null,
+                            "created_at": "2026-12-01T15:35:50+00:00"
+                        }
+                    ],
+                    "translation_requests": []
+                }
+            ]
+        },
+        {
+            "public_id": "fb3cf76f-133b-533b-a894-f5b2d52c9487",
+            "key": "soap.reaction_core",
+            "domain": "soap_workbench",
+            "archived_at": null,
+            "locales": [
+                {
+                    "locale": "en",
+                    "latest_revision_uuid": "9d1c981e-52be-442e-99bd-086bfae53c8d",
+                    "published_revision_uuid": null,
+                    "lock_version": 1,
+                    "published_by_uuid": null,
+                    "published_at": null,
+                    "revisions": [
+                        {
+                            "public_id": "9d1c981e-52be-442e-99bd-086bfae53c8d",
+                            "revision_number": 1,
+                            "title": "The Saponification section",
+                            "summary": "The oils in Saponification set how much alkali the soap needs.",
+                            "body_markdown": "Put the oils that make the soap in **Saponification**: oils, butters, waxes and fatty acids with verified soap chemistry. Their total is the **% oils** base for the whole formula.\n\nThe alkali amount comes from these oils, the lye type and purity, and the **Superfat**. The amount of liquid comes from **Calculate water by**.\n\nThe base oils determine the amount of lye to weigh. For a blend such as a macerate in **Saponification**, the calculator uses the blend’s own recorded SAP. Check that SAP when you change the blend. In a bar soap with negative superfat, verified fatty components in **Formula additions** can use some of the extra lye already calculated from the base oils.\n\nAfter changing oils or settings, recheck the alkali, the liquid and any warnings.",
+                            "source_english_revision_uuid": null,
+                            "origin": "import",
+                            "ai_model": null,
+                            "prompt_version": null,
+                            "created_by_uuid": null,
+                            "created_at": "2026-12-01T15:35:50+00:00"
+                        }
+                    ],
+                    "translation_requests": []
+                }
+            ]
+        },
+        {
+            "public_id": "69b21419-1705-505a-9cec-b4cc267b0acd",
+            "key": "soap.superfat",
+            "domain": "soap_workbench",
+            "archived_at": null,
+            "locales": [
+                {
+                    "locale": "en",
+                    "latest_revision_uuid": "01be38fb-b53c-43a0-b85e-e562d9b6d63a",
+                    "published_revision_uuid": null,
+                    "lock_version": 1,
+                    "published_by_uuid": null,
+                    "published_at": null,
+                    "revisions": [
+                        {
+                            "public_id": "01be38fb-b53c-43a0-b85e-e562d9b6d63a",
+                            "revision_number": 1,
+                            "title": "Superfat, total superfat and estimated free fat",
+                            "summary": "What your superfat setting does, and how much fat ends up in the finished soap.",
+                            "body_markdown": "### Superfat\n\n**The oil you leave unsaponified on purpose.** Enter it as in any soap calculator: at 5%, the lye is calculated for 95% of the oils in **Saponification**, so about 5% of them stays free and makes the bar milder.\n\n- New bar soaps start at 5%; new liquid soaps start at 0%.\n- The value turns amber at 2% or less: little margin left if a SAP value or a weighing is slightly off.\n- Below 0% it turns red. The formula uses more lye than the **base oils** require. In a bar, verified added oils can use some or all of that extra lye. Any alkali still left after the modeled reaction appears as **Excess lye**. Correct the formula before making a batch with that warning. Liquid soap has separate paste neutralization.\n\nThe oils in Saponification include butters, waxes and fatty acids with verified soap chemistry.\n\n### Total superfat with added oils\n\n**Shown only when you add oils after the reaction**, for example an oil at trace or a butter in Formula additions.\n\nIt adds those oils to your superfat, as % of the oils in Saponification. With 1,000 g of oils (770 g shea butter and 230 g coconut oil), 2% superfat and 60 g sunflower oil added at trace: **2% + 6% = 8% total superfat**.\n\nThis is the usual soapmaker shortcut, not an exact calculation: oils with different SAP values do not need the same amount of lye.\n\n### Estimated free fat\n\n**How much unsaponified fat is in the finished soap, as % of its weight.**\n\nIn the same example, about **80 g** of fat stays free: 20 g from the saponified oils plus the 60 g of sunflower oil. The cured bar, at 11% residual water, weighs about **1,346 g**, so free fat is **about 5.95% of the cured soap**.\n\n8% and 5.95% are both right. The first is measured against your oils, the second against the whole bar, including water and glycerin.\n\nChanging residual water or dilution changes this percentage, not the amount of fat.\n\n**Liquid soap:** free fat is measured against the final diluted soap, after neutralization and additions. It includes everything modeled as left over: free fat from the paste, oils added after the reaction, fatty acid used as a neutralizer that did not react, and fatty acids released when an acid neutralizes soap. If excess KOH remains beyond the calculation tolerance, no estimate is shown, because that lye could still react with the oils you add later.\n\n### What counts, and what is assumed\n\n- **Counted:** oils, butters, waxes and fatty acids with verified soap chemistry, including known fatty parts of mixtures such as a fatty carrier in a fragrance. **Not counted:** water, glycerin and other non-fatty materials. Materials left out because their chemistry is missing are named under the setting.\n- **For bar soap at 0% superfat or more**, the model keeps added oils at their full weight. **Below 0%**, it treats the base oils as fully reacted, then allocates remaining lye to added oils and fatty carriers with verified SAP according to their alkali demand. Check **Cured soap composition** for the soap salt and remaining free oil.\n- **Liquid soap:** the paste is neutralized before finishing additions are taken into account.\n- These are estimates, not lab measurements, and they do not predict which oil stays free. In cold process, oil added at trace can still partly saponify. SAP values also do not measure the naturally unsaponifiable part of an oil.",
+                            "source_english_revision_uuid": null,
+                            "origin": "import",
+                            "ai_model": null,
+                            "prompt_version": null,
+                            "created_by_uuid": null,
+                            "created_at": "2026-12-01T15:35:50+00:00"
+                        }
+                    ],
+                    "translation_requests": []
+                }
+            ]
+        }
+    ],
+    "digest": "8e328c53afbc7f49831993ba6c124c29a5f71f12afb6055fb33d3ae1907106ba"
+}

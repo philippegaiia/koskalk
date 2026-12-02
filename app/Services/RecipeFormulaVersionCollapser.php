@@ -37,7 +37,7 @@ class RecipeFormulaVersionCollapser
             $versions = $recipe->versions()->withoutGlobalScopes()->orderByDesc('version_number')->lockForUpdate()->get();
             $current = $versions->where('is_current', true);
             $lastSaved = $versions->first(fn (RecipeVersion $version): bool => $version->saved_at !== null);
-            $kept = $current->first() ?? $lastSaved;
+            $kept = $current->first() ?? $lastSaved ?? ($versions->count() === 1 ? $versions->first() : null);
             $result = [
                 'recipe_id' => $recipeId,
                 'kept_version_id' => $kept?->id,

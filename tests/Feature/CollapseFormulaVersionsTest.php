@@ -122,6 +122,21 @@ it('leaves no orphan rows', function (): void {
         ->and($asset->fresh())->not->toBeNull();
 });
 
+it('promotes a lone unsaved formula row to the working copy', function (): void {
+    $workspace = Workspace::factory()->create();
+    $recipe = Recipe::factory()->for($workspace)->create();
+    $only = RecipeVersion::factory()->for($recipe)->for($workspace)->create([
+        'owner_type' => OwnerType::Workspace, 'owner_id' => $workspace->id, 'is_current' => false, 'saved_at' => null,
+    ]);
+
+    $this->artisan('recipes:collapse-formula-versions', ['--apply' => true])
+        ->expectsOutputToContain('Applied: 1 kept, 0 removed, 0 skipped.')
+        ->assertSuccessful();
+
+    expect($only->fresh()->is_current)->toBeTrue()
+        ->and($only->fresh()->saved_at)->toBeNull();
+});
+
 it('skips a recipe whose working formula differs', function (): void {
     [$recipe, $current] = collapseRecipeFixture();
     $current->items()->withoutGlobalScopes()->update(['percentage' => '95.0000']);

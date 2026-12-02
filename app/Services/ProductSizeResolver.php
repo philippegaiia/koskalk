@@ -56,16 +56,15 @@ class ProductSizeResolver
     }
 
     /**
-     * Records that keep each size when the maker removes it from this version.
+     * References that keep each size when the maker removes it from the formula.
      *
      * Mirrors ProductSizeSynchronizer::pruneArchived(): on save, a removed size
      * with any of these references is archived and one without is deleted.
-     * The version being edited does not count, because saving rewrites it.
      *
      * @param  Collection<int, ProductSize>  $sizes
-     * @return array<int, array{in_use: bool, saved_versions: int, production_runs: int, batch_records: int, stock_lots: int}>
+     * @return array<int, array{in_use: bool, production_runs: int, batch_records: int, stock_lots: int}>
      */
-    public function usageForVersion(RecipeVersion $version, Collection $sizes): array
+    public function removalUsage(Collection $sizes): array
     {
         $sizeIds = $sizes->modelKeys();
 
@@ -73,28 +72,11 @@ class ProductSizeResolver
             return [];
         }
 
-        $versionPairs = DB::table('recipe_version_product_sizes')
-            ->whereIn('product_size_id', $sizeIds)
-            ->where('recipe_version_id', '!=', $version->id)
-            ->select('product_size_id', 'recipe_version_id')
-            ->union(DB::table('recipe_version_packaging_items')
-                ->whereIn('product_size_id', $sizeIds)
-                ->where('recipe_version_id', '!=', $version->id)
-                ->select('product_size_id', 'recipe_version_id'))
-            ->union(DB::table('recipe_version_costing_size_yields')
-                ->join('recipe_version_costings', 'recipe_version_costings.id', '=', 'recipe_version_costing_size_yields.recipe_version_costing_id')
-                ->whereIn('recipe_version_costing_size_yields.product_size_id', $sizeIds)
-                ->where('recipe_version_costings.recipe_version_id', '!=', $version->id)
-                ->select('recipe_version_costing_size_yields.product_size_id', 'recipe_version_costings.recipe_version_id'));
         $countsFor = fn (string $table, string $usageType) => DB::table($table)
             ->whereIn('product_size_id', $sizeIds)
             ->groupBy('product_size_id')
             ->selectRaw('product_size_id, ? as usage_type, count(*) as aggregate', [$usageType]);
-        $referenceCounts = DB::query()
-            ->fromSub($versionPairs, 'version_pairs')
-            ->groupBy('product_size_id')
-            ->selectRaw("product_size_id, 'saved_versions' as usage_type, count(*) as aggregate")
-            ->unionAll($countsFor('production_runs', 'production_runs'))
+        $referenceCounts = $countsFor('production_runs', 'production_runs')
             ->unionAll($countsFor('production_batches', 'batch_records'))
             ->unionAll($countsFor('stock_lots', 'stock_lots'))
             ->get()
@@ -104,7 +86,6 @@ class ProductSizeResolver
         return $sizes->mapWithKeys(function (ProductSize $size) use ($referenceCounts): array {
             $counts = $referenceCounts->get($size->id);
             $usage = [
-                'saved_versions' => (int) ($counts['saved_versions'] ?? 0),
                 'production_runs' => (int) ($counts['production_runs'] ?? 0),
                 'batch_records' => (int) ($counts['batch_records'] ?? 0),
                 'stock_lots' => (int) ($counts['stock_lots'] ?? 0),

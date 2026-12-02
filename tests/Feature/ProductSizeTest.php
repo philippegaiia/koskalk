@@ -1,13 +1,17 @@
 <?php
 
 use App\Enums\NominalContentUnit;
+use App\Models\ProductionBatch;
 use App\Models\ProductionRun;
 use App\Models\ProductSize;
 use App\Models\Recipe;
 use App\Models\RecipeVersion;
 use App\Models\RecipeVersionCosting;
+use App\Models\StockLot;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Services\ProductSizeResolver;
+use App\Services\ProductSizeSynchronizer;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -52,6 +56,9 @@ it('carries the legacy yield to the first size packaged by each version', functi
 });
 
 it('gives a product with existing packaging one size holding every packaging line', function () {
+    // The historical link migration ran before formula rows became unique per recipe.
+    (require database_path('migrations/2026_12_02_063022_add_unique_recipe_id_to_recipe_versions.php'))->down();
+
     $user = User::factory()->create();
     $this->actingAs($user);
 
@@ -221,3 +228,75 @@ it('keeps sizes and production requirement links through a PostgreSQL rollback a
         ->and(ProductSize::query()->where('recipe_id', $recipe->id)->count())->toBe(1)
         ->and(DB::table('production_requirements')->value('recipe_version_packaging_item_id'))->toBe($line->id);
 })->skip(fn (): bool => DB::getDriverName() !== 'pgsql', 'Schema round trip runs on disposable PostgreSQL; SQLite rebuilds cannot safely run inside RefreshDatabase transactions.');
+
+it('lets a size used only by its own formula be deleted', function (): void {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+    $recipe = Recipe::factory()->create(['owner_id' => $user->id]);
+    $version = RecipeVersion::factory()->for($recipe)->create();
+    $size = ProductSize::factory()->for($recipe)->create();
+    $line = $version->packagingItems()->create([
+        'product_size_id' => $size->id,
+        'name' => 'Box',
+        'components_per_unit' => 1,
+        'position' => 1,
+    ]);
+    $costing = $version->costings()->create(['user_id' => $user->id, 'currency' => 'EUR']);
+    $costing->sizeYields()->attach($size->id, ['units_produced' => 12]);
+    $version->productSizes()->attach($size->id);
+
+    expect(app(ProductSizeResolver::class)->removalUsage($recipe->productSizes()->get())[$size->id]['in_use'])
+        ->toBeFalse();
+
+    $synchronizer = app(ProductSizeSynchronizer::class);
+    $synchronizer->sync($recipe->id, []);
+    $line->delete();
+    $synchronizer->forgetRemovedYields($version, []);
+    $version->productSizes()->detach($size->id);
+    $synchronizer->pruneArchived($recipe->id);
+
+    expect($size->fresh())->toBeNull();
+});
+
+it('keeps protecting sizes with a SKU, run, batch or stock lot', function (): void {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+    $workspace = Workspace::factory()->for($user, 'owner')->create();
+    $recipe = Recipe::factory()->for($workspace)->create(['owner_id' => $user->id]);
+    $version = RecipeVersion::factory()->for($recipe)->create();
+    $sku = ProductSize::factory()->for($recipe)->create(['sku' => 'BAR-100']);
+    $run = ProductSize::factory()->for($recipe)->create();
+    $batch = ProductSize::factory()->for($recipe)->create();
+    $lot = ProductSize::factory()->for($recipe)->create();
+
+    ProductionRun::factory()->for($recipe)->create([
+        'workspace_id' => $recipe->workspace_id,
+        'recipe_version_id' => $version->id,
+        'product_size_id' => $run->id,
+    ]);
+    ProductionBatch::factory()->for($recipe)->create([
+        'user_id' => $user->id,
+        'recipe_version_id' => $version->id,
+        'product_size_id' => $batch->id,
+    ]);
+    StockLot::factory()->forRecipe()->create([
+        'recipe_id' => $recipe->id,
+        'workspace_id' => $recipe->workspace_id,
+        'product_size_id' => $lot->id,
+    ]);
+
+    $usage = app(ProductSizeResolver::class)->removalUsage($recipe->productSizes()->get());
+    expect($usage[$sku->id])->toBe(['in_use' => true, 'production_runs' => 0, 'batch_records' => 0, 'stock_lots' => 0])
+        ->and($usage[$run->id])->toBe(['in_use' => true, 'production_runs' => 1, 'batch_records' => 0, 'stock_lots' => 0])
+        ->and($usage[$batch->id])->toBe(['in_use' => true, 'production_runs' => 0, 'batch_records' => 1, 'stock_lots' => 0])
+        ->and($usage[$lot->id])->toBe(['in_use' => true, 'production_runs' => 0, 'batch_records' => 0, 'stock_lots' => 1]);
+
+    $synchronizer = app(ProductSizeSynchronizer::class);
+    $synchronizer->sync($recipe->id, []);
+    $synchronizer->pruneArchived($recipe->id);
+
+    expect($sku->fresh()?->archived_at)->not->toBeNull()
+        ->and($run->fresh()?->archived_at)->not->toBeNull()
+        ->and($batch->fresh()?->archived_at)->not->toBeNull()
+        ->and($lot->fresh()?->archived_at)->not->toBeNull();
+});

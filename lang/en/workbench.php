@@ -344,7 +344,6 @@ return [
                 'retire_description' => ':size is already used. Saving keeps it on those records but no longer offers it for this formula.',
                 'used_by' => 'Used by',
                 'usage' => [
-                    'saved_versions' => 'Earlier saved versions: :count',
                     'production_runs' => 'Production runs: :count',
                     'batch_records' => 'Batch records: :count',
                     'stock_lots' => 'Stock lots: :count',

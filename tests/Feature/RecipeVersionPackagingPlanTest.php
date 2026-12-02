@@ -517,10 +517,9 @@ it('tells the workbench which sizes production still uses', function () {
 
     expect($usageQueries)->toHaveCount(1)
         ->and($usage[$produced]['in_use'])->toBeTrue()
-        ->and($usage[$produced]['saved_versions'])->toBe(0)
         ->and($usage[$produced]['production_runs'])->toBe(1)
         ->and($usage[$draftOnly])->toBe([
-            'in_use' => false, 'saved_versions' => 0, 'production_runs' => 0, 'batch_records' => 0, 'stock_lots' => 0,
+            'in_use' => false, 'production_runs' => 0, 'batch_records' => 0, 'stock_lots' => 0,
         ]);
 });
 

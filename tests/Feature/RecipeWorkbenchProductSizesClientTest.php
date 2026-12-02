@@ -107,8 +107,8 @@ it('offers to retire a size that saved records use, and lists what uses it', fun
 workbench.t = (key, replacements = {}) => `${key}:${replacements.count ?? ''}`;
 workbench.applyDraft({
     productSizes: [
-        { key: 'used', name: '100 g bar', declared_content_value: 100, declared_content_unit: 'g', usage: { in_use: true, saved_versions: 2, production_runs: 0, batch_records: 1, stock_lots: 3 } },
-        { key: 'unused', name: '50 g bar', declared_content_value: 50, declared_content_unit: 'g', usage: { in_use: false, saved_versions: 0, production_runs: 0, batch_records: 0, stock_lots: 0 } },
+        { key: 'used', name: '100 g bar', declared_content_value: 100, declared_content_unit: 'g', usage: { in_use: true, production_runs: 0, batch_records: 1, stock_lots: 3 } },
+        { key: 'unused', name: '50 g bar', declared_content_value: 50, declared_content_unit: 'g', usage: { in_use: false, production_runs: 0, batch_records: 0, stock_lots: 0 } },
     ],
     packagingItems: [],
 });
@@ -118,7 +118,6 @@ assert.equal(workbench.productSizeIsInUse(workbench.productSizes[1]), false);
 workbench.requestProductSizeRemoval('used');
 assert.equal(workbench.pendingProductSizeRemoval.inUse, true);
 assert.deepEqual(workbench.pendingProductSizeRemoval.usageLines, [
-    'packaging.sizes.removal.usage.saved_versions:2',
     'packaging.sizes.removal.usage.batch_records:1',
     'packaging.sizes.removal.usage.stock_lots:3',
 ]);

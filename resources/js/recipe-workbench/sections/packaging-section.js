@@ -117,7 +117,7 @@ export function createPackagingSection() {
         productSizeUsageLines(size) {
             const usage = size?.usage ?? {};
 
-            return ['saved_versions', 'production_runs', 'batch_records', 'stock_lots']
+            return ['production_runs', 'batch_records', 'stock_lots']
                 .filter((count) => (usage[count] ?? 0) > 0)
                 .map((count) => this.t(`packaging.sizes.removal.usage.${count}`, { count: usage[count] }));
         },

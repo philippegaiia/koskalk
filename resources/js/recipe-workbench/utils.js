@@ -71,7 +71,7 @@ export function productSizesFromPayload(rows) {
         }));
 }
 
-const productSizeUsageCounts = ['saved_versions', 'production_runs', 'batch_records', 'stock_lots'];
+const productSizeUsageCounts = ['production_runs', 'batch_records', 'stock_lots'];
 
 /**
  * What keeps a saved size when the maker removes it. The server decides on

@@ -37,7 +37,7 @@ class RecipeWorkbenchVersionPayloadMapper
     ): array {
         $productSizes = ($versionSizes ?? $this->productSizeResolver->forVersion($version))->keyBy('id');
         $productSizeUsage = $includeProductSizeUsage
-            ? $this->productSizeResolver->usageForVersion($version, $productSizes->values())
+            ? $this->productSizeResolver->removalUsage($productSizes->values())
             : [];
         $phaseRows = collect($phaseBlueprints)
             ->keyBy('key')

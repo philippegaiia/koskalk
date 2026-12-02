@@ -52956,18 +52956,6 @@
     },
     {
       "group": "workbench",
-      "key": "packaging.sizes.removal.usage.saved_versions",
-      "text": {
-        "de": "Frühere gespeicherte Versionen: :count",
-        "es": "Versiones guardadas anteriores: :count",
-        "fr": "Versions enregistrées antérieures : :count",
-        "it": "Versioni salvate precedenti: :count",
-        "nl": "Eerder opgeslagen versies: :count",
-        "pt_BR": "Versões salvas anteriores: :count"
-      }
-    },
-    {
-      "group": "workbench",
       "key": "packaging.sizes.removal.usage.stock_lots",
       "text": {
         "de": "Lagerchargen: :count",

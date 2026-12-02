@@ -1201,14 +1201,13 @@ it('saves explicit plan capabilities independently from unlimited capacity', fun
     expect($plan->limits()->sole()->value)->toBeNull();
 });
 
-it('lets an administrator save member capacity and formula history limits', function (): void {
+it('preserves the retired formula history limit when an administrator edits member capacity', function (): void {
     $this->actingAs(User::factory()->admin()->create());
-    $plan = Plan::factory()->create();
+    $plan = Plan::factory()->hasLimit('saved_formula_history', 20)->create();
 
     Livewire::test(EditPlan::class, ['record' => $plan->id])
         ->fillForm(['limits' => [
             ['key' => 'workspace_members', 'value' => 5],
-            ['key' => 'saved_formula_history', 'value' => 20],
         ]])
         ->call('save')
         ->assertHasNoFormErrors();

@@ -223,7 +223,7 @@ it('returns the saved version through the workbench payload and snapshot contrac
 
     $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
 
-    $service->saveAsNewVersion($user, $soapFamily, recipeWorkbenchPersistencePayload($oil, [
+    $service->publish($user, $soapFamily, recipeWorkbenchPersistencePayload($oil, [
         'name' => 'Published Contract',
         'product_type_id' => $productType->id,
         'oil_unit' => 'oz',
@@ -434,7 +434,7 @@ it('falls back to the latest saved version when no working draft exists', functi
 
     $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
 
-    $service->saveAsNewVersion($user, $soapFamily, recipeWorkbenchPersistencePayload($oil, [
+    $service->publish($user, $soapFamily, recipeWorkbenchPersistencePayload($oil, [
         'name' => 'Fallback Published',
         'product_type_id' => $productType->id,
     ]), $recipe);

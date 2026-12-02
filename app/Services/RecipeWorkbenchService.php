@@ -12,7 +12,6 @@ use App\Models\RegulatoryRegime;
 use App\Models\User;
 use App\Models\Workspace;
 use Closure;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -80,14 +79,6 @@ class RecipeWorkbenchService
     public function currentVersionSnapshot(?Recipe $recipe): ?array
     {
         return $this->recipeWorkbenchVersionDataService->currentVersionSnapshot($recipe);
-    }
-
-    /**
-     * @return array<int, array<string, mixed>>
-     */
-    public function publishedVersionHistory(Recipe $recipe): array
-    {
-        return $this->recipeWorkbenchVersionDataService->publishedVersionHistory($recipe);
     }
 
     /**
@@ -301,11 +292,6 @@ class RecipeWorkbenchService
         );
     }
 
-    public function saveAsNewVersion(User $user, ProductFamily $productFamily, array $payload, ?Recipe $recipe = null): RecipeVersion
-    {
-        return $this->publish($user, $productFamily, $payload, $recipe);
-    }
-
     public function duplicate(
         User $user,
         ProductFamily $productFamily,
@@ -350,71 +336,6 @@ class RecipeWorkbenchService
         $this->recipeVersionCostingSynchronizer->copyToVersion($sourceVersion, $duplicate, $user);
 
         return $duplicate;
-    }
-
-    public function restoreCurrentVersion(User $user, Recipe $recipe, int $versionId): RecipeVersion
-    {
-        $productFamily = $recipe->productFamily()->withoutGlobalScopes()->firstOrFail();
-        $targetPayload = $this->recipeWorkbenchDraftPayloadMapper->toSavePayload(
-            $this->recipeWorkbenchVersionDataService->publishedVersionPayload($recipe, $versionId),
-        );
-        $normalizedTargetPayload = $this->recipeWorkbenchPayloadNormalizer->normalize($targetPayload, $productFamily, false, $recipe);
-        $this->recipeFormulaItemLimitService->assertRestoreAllowed($user, $normalizedTargetPayload);
-
-        return DB::transaction(function () use ($recipe, $user, $versionId, $productFamily, $targetPayload): RecipeVersion {
-            $currentVersion = $this->save(
-                $user,
-                $productFamily,
-                $targetPayload,
-                $recipe,
-            );
-
-            $sourceVersion = RecipeVersion::withoutGlobalScopes()
-                ->where('recipe_id', $recipe->id)
-                ->findOrFail($versionId);
-
-            $this->recipeVersionCostingSynchronizer->copyToVersion($sourceVersion, $currentVersion, $user);
-            app(RecipeSopSnapshotService::class)->copySopMediaAssets($sourceVersion, $recipe);
-            app(RecipeSopSnapshotService::class)->copySopMediaAssets($sourceVersion, $currentVersion);
-
-            return $currentVersion;
-        });
-    }
-
-    public function currentVersionWouldBeReplacedByVersion(Recipe $recipe, int $versionId): bool
-    {
-        $currentVersionPayload = $this->recipeWorkbenchVersionDataService->currentVersionPayload($recipe);
-
-        if (! is_array($currentVersionPayload)) {
-            return false;
-        }
-
-        $currentVersionSavePayload = $this->recipeWorkbenchDraftPayloadMapper->toSavePayload($currentVersionPayload);
-        $targetVersionSavePayload = $this->recipeWorkbenchDraftPayloadMapper->toSavePayload(
-            $this->recipeWorkbenchVersionDataService->publishedVersionPayload($recipe, $versionId),
-        );
-
-        $productFamily = $recipe->productFamily()->withoutGlobalScopes()->firstOrFail();
-
-        return $this->recipeWorkbenchPayloadNormalizer->normalize($currentVersionSavePayload, $productFamily, false, $recipe) !==
-            $this->recipeWorkbenchPayloadNormalizer->normalize($targetVersionSavePayload, $productFamily, false, $recipe);
-    }
-
-    public function restorePublishedFormula(User $user, Recipe $recipe, int $versionId): RecipeVersion
-    {
-        Gate::forUser($user)->authorize('update', $recipe);
-
-        $sourceVersion = RecipeVersion::withoutGlobalScopes()
-            ->where('recipe_id', $recipe->id)
-            ->findOrFail($versionId);
-
-        $productFamily = $recipe->productFamily()->withoutGlobalScopes()->firstOrFail();
-        $versionPayload = $this->recipeWorkbenchVersionDataService->publishedVersionPayload($recipe, $versionId);
-        $savePayload = $this->recipeWorkbenchDraftPayloadMapper->toSavePayload($versionPayload);
-        $normalizedPayload = $this->recipeWorkbenchPayloadNormalizer->normalize($savePayload, $productFamily, true, $recipe);
-        $this->recipeFormulaItemLimitService->assertRestoreAllowed($user, $normalizedPayload);
-
-        return $this->recipeVersionPublisher->restore($user, $recipe, $normalizedPayload, $sourceVersion);
     }
 
     /**

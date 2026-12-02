@@ -518,31 +518,6 @@ it('tells the workbench which sizes saved history or production still use', func
         ]);
 });
 
-it('brings an archived size back when restoring saved history, without removing sizes added since', function () {
-    $user = User::factory()->create();
-    $this->actingAs($user);
-    $soapFamily = ProductFamily::factory()->create(['slug' => 'soap', 'name' => 'Soap']);
-    $ingredient = packagingPlanIngredient();
-    $old = '5a3f9e5d-0b8e-4cd3-9e77-be0a7f6b4c65';
-    $new = '6b4a0f6e-1c9f-4de4-8f88-cf1b8a7c5d76';
-
-    $service = app(RecipeWorkbenchService::class);
-    $base = packagingPlanDraftPayload($ingredient, 'Turmeric soap');
-    $oldPayload = $base + ['product_sizes' => [productSizeRow($old, 'Old')], 'packaging_items' => [sizedPackagingRow($old, 'Old box')]];
-    $draft = $service->save($user, $soapFamily, $oldPayload);
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draft->recipe_id);
-    $service->publish($user, $soapFamily, $oldPayload, $recipe);
-    $oldVersion = RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', false)->latest('version_number')->firstOrFail();
-    $service->save($user, $soapFamily, $base + [
-        'product_sizes' => [productSizeRow($new, 'New')],
-        'packaging_items' => [sizedPackagingRow($new, 'New box')],
-    ], $recipe);
-
-    $service->restorePublishedFormula($user, $recipe->fresh(), $oldVersion->id);
-
-    expect($recipe->productSizes()->pluck('public_id')->all())->toBe([$old, $new]);
-});
-
 it('gives a duplicated formula its own sizes instead of reusing the source product\'s', function () {
     $user = User::factory()->create();
     $this->actingAs($user);
@@ -675,17 +650,17 @@ it('uses the selected size yield and packaging for saved formula output', functi
         ->and(array_column($smallView['costingExportData']['packagingRows'], 'packaging'))->toBe(['Small box']);
 
     $route = ['recipe' => $recipe, 'version' => $saved, 'product_size' => $small];
-    ProductSize::factory()->for($recipe)->create(['name' => 'New retail size']);
+    $newSize = ProductSize::factory()->for($recipe)->create(['name' => 'New retail size']);
     DB::flushQueryLog();
     DB::enableQueryLog();
     try {
-        $this->get(route('recipes.version', $route + ['batch_product_size' => $small, 'batch_units_produced' => 15]))
+        $this->get(route('recipes.saved', ['recipe' => $recipe, 'product_size' => $small, 'batch_product_size' => $small, 'batch_units_produced' => 15]))
             ->assertOk()
             ->assertSee(__('workbench.costing.packaging.size', ['size' => 'Small']))
             ->assertSee('30 EUR')
             ->assertViewHas('productionPreview', fn (array $preview): bool => $preview['product_size_key'] === $small
                 && array_column($preview['packaging_rows'], 'name') === ['Small box'])
-            ->assertViewHas('productionSizes', fn ($sizes): bool => $sizes->pluck('public_id')->all() === [$large, $small]);
+            ->assertViewHas('productionSizes', fn ($sizes): bool => $sizes->pluck('public_id')->contains($newSize->public_id));
         $sizeQueries = collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], 'from "product_sizes" where "recipe_id" ='));
         $sapQueries = collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], 'from "ingredient_sap_profiles"'));
     } finally {
@@ -711,35 +686,6 @@ it('uses the selected size yield and packaging for saved formula output', functi
     ])))->toBe(['units_produced_by_size']);
     expect($view->build($recipe, $saved, batchContext: ['product_size' => $small])['costingProjection']['units_produced'])
         ->toEqual(15);
-});
-
-it('keeps removed size yields in saved history and brings them back when restoring', function (): void {
-    $user = User::factory()->create();
-    $this->actingAs($user);
-    $family = ProductFamily::factory()->create(['slug' => 'soap', 'name' => 'Soap']);
-    seedCanonicalAlkalis();
-    $first = 'b19f5e1d-6b4e-4cd9-8edd-146fdb1ac2b2';
-    $second = 'c2a06f2e-7c5f-4dea-9fee-2570ec2bd3c3';
-    $base = packagingPlanDraftPayload(packagingPlanIngredient(), 'Unboxed soap');
-    $payload = $base + ['product_sizes' => [productSizeRow($first, 'Large'), productSizeRow($second, 'Small')]];
-    $workbench = app(RecipeWorkbenchService::class);
-    $synchronizer = app(RecipeVersionCostingSynchronizer::class);
-    $draft = $workbench->save($user, $family, $payload);
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draft->recipe_id);
-    $synchronizer->save($draft, $user, ['units_produced_by_size' => [$first => 12, $second => 15]]);
-    $synchronizer->save($draft, $user, ['units_produced' => 13]);
-    $workbench->publish($user, $family, $payload, $recipe);
-    $saved = RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', false)->sole();
-
-    $draft = $workbench->save($user, $family, $base + ['product_sizes' => [productSizeRow($second, 'Small')]], $recipe);
-    $history = RecipeVersionCosting::query()->where('recipe_version_id', $saved->id)->sole()->sizeYields;
-    expect($synchronizer->payload($recipe, $user)['settings']['unitsProducedBySize'])->toBe([$second => 15])
-        ->and($history->firstWhere('public_id', $first)->pivot->units_produced)->toEqual(13);
-
-    $restored = $workbench->restoreCurrentVersion($user, $recipe, $saved->id);
-    expect($restored->id)->toBe($draft->id)
-        ->and($recipe->productSizes()->where('public_id', $first)->exists())->toBeTrue()
-        ->and($synchronizer->payload($recipe, $user)['settings']['unitsProducedBySize'])->toEqual([$first => 13, $second => 15]);
 });
 
 it('refuses more product sizes than the limit instead of moving their packaging', function () {

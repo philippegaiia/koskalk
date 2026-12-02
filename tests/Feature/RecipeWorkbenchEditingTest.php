@@ -147,30 +147,6 @@ it('loads locked costing without writes and rejects saving a simulation', functi
     $this->assertDatabaseCount('recipe_version_costings', 1);
 })->with(['soap', 'cosmetic']);
 
-it('does not announce a deletion rolled back after the editing reservation expires', function (bool $current): void {
-    $this->freezeTime();
-    $workspace = Workspace::factory()->create();
-    $family = ProductFamily::factory()->create(['slug' => 'soap']);
-    $recipe = Recipe::factory()->create(['workspace_id' => $workspace->id, 'product_family_id' => $family->id]);
-    $version = RecipeVersion::factory()->create(['recipe_id' => $recipe->id, 'workspace_id' => $workspace->id, 'is_current' => $current]);
-    $this->actingAs($workspace->owner);
-    $component = Livewire::test(RecipeWorkbench::class, ['recipe' => $recipe])
-        ->call('beginEditing', (string) Str::uuid());
-    RecipeVersion::deleting(function (): void {
-        $this->travel(90)->seconds();
-    });
-
-    $component->call('deleteVersion', $version->id, $version->name)
-        ->assertHasErrors(['editing_lease'])
-        ->assertNoRedirect()
-        ->assertNotDispatched('version-deleted')
-        ->assertNotDispatched('editing-updated');
-
-    expect($version->fresh())->not->toBeNull();
-    expect(session()->has('status'))->toBeFalse();
-    expect((int) $recipe->fresh()->edit_revision)->toBe(0);
-})->with([true, false]);
-
 it('reports changes to an observing tab without reserving editing or replacing its baseline', function (): void {
     $workspace = Workspace::factory()->create();
     $family = ProductFamily::factory()->create(['slug' => 'soap']);

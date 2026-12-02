@@ -21,7 +21,6 @@ use App\Services\RecipeControlMutationGuard;
 use App\Services\RecipeCsvExporter;
 use App\Services\RecipeEditingService;
 use App\Services\RecipeExportDataBuilder;
-use App\Services\RecipeVersionDeletionService;
 use App\Services\RecipeVersionViewDataBuilder;
 use App\Services\RecipeWorkbenchService;
 use App\Services\RecipeWorkbookExporter;
@@ -158,7 +157,6 @@ class RecipeController extends Controller
             $entitlementService,
             $recipeVersionViewDataBuilder,
             $productionSnapshotService,
-            false,
         );
     }
 
@@ -170,7 +168,6 @@ class RecipeController extends Controller
         EntitlementService $entitlementService,
         RecipeVersionViewDataBuilder $recipeVersionViewDataBuilder,
         ProductionSnapshotService $productionSnapshotService,
-        bool $isHistorical,
     ): View {
         $viewData = $recipeVersionViewDataBuilder->build($recipe, $version, $request->query('oil_weight'), $request->query(), forSheetPage: true);
         $canUpdateRecipe = $user !== null && $user->can('update', $recipe);
@@ -215,11 +212,9 @@ class RecipeController extends Controller
 
         return view('recipes.version', [
             ...$viewData,
-            'isHistorical' => $isHistorical,
-            'canShareFormula' => ! $isHistorical && config('workspaces.formula_sharing.enabled', false)
-                && $viewData['recoverySnapshots'] !== [] && $user !== null && $user->can('share', $recipe),
+            'canShareFormula' => config('workspaces.formula_sharing.enabled', false)
+                && $user !== null && $user->can('share', $recipe) && $recipe->hasSavedFormula(),
             'canUpdateRecipe' => $canUpdateRecipe,
-            'canRestoreVersion' => $canUpdateRecipe,
             'canDuplicateRecipe' => $canDuplicateRecipe,
             'canRecordProduction' => $canRecordProduction,
             'productionSizes' => $canRecordProduction ? $viewData['costingSizes'] : collect(),
@@ -315,102 +310,11 @@ class RecipeController extends Controller
         );
     }
 
-    public function editCurrentFormula(
-        string $recipe,
-        Request $request,
-        CurrentAppUserResolver $currentAppUserResolver,
-        RecipeWorkbenchService $recipeWorkbenchService,
-    ): RedirectResponse {
-        $user = $currentAppUserResolver->resolve();
+    public function version(string $recipe, Request $request, CurrentAppUserResolver $currentAppUserResolver): RedirectResponse
+    {
+        $recipe = $this->accessibleRecipe($recipe, $currentAppUserResolver);
 
-        abort_unless($user !== null, 403);
-        [$recipe, $savedFormula] = $this->accessibleLatestPublishedFormula($recipe, $currentAppUserResolver);
-
-        $this->authorize('update', $recipe);
-
-        $expectedRevision = $this->expectedRevision();
-
-        return app(RecipeControlMutationGuard::class)->run(
-            $recipe, $user, $expectedRevision, 'update',
-            function (Recipe $recipe) use ($request, $recipeWorkbenchService, $user, $savedFormula): RedirectResponse {
-
-                if (
-                    $recipeWorkbenchService->currentVersionWouldBeReplacedByVersion($recipe, $savedFormula->id)
-                    && ! $request->boolean('confirm_replace_current')
-                ) {
-                    return redirect()
-                        ->route('recipes.saved', $recipe)
-                        ->with('currentReplaceConfirmation', [
-                            'title' => __('formula_documents.replace_confirmation.title'),
-                            'body' => __('formula_documents.replace_confirmation.body_snapshot'),
-                            'action_label' => __('formula_documents.replace_confirmation.action'),
-                            'action_url' => route('recipes.saved.edit-current', $recipe),
-                        ]);
-                }
-
-                $recipeWorkbenchService->restoreCurrentVersion($user, $recipe, $savedFormula->id);
-
-                return redirect()
-                    ->route('recipes.edit', $recipe)
-                    ->with('status', 'Formula refreshed from the saved snapshot.');
-            },
-            invalidateLease: false,
-            allowLocked: false,
-        );
-    }
-
-    public function restorePublishedFormula(
-        string $recipe,
-        string $version,
-        CurrentAppUserResolver $currentAppUserResolver,
-        RecipeWorkbenchService $recipeWorkbenchService,
-    ): RedirectResponse {
-        $user = $currentAppUserResolver->resolve();
-
-        abort_unless($user !== null, 403);
-        [$recipe, $version] = $this->accessibleBackupVersion($recipe, $version, $currentAppUserResolver);
-
-        $this->authorize('update', $recipe);
-
-        $expectedRevision = $this->expectedRevision();
-
-        return app(RecipeControlMutationGuard::class)->run(
-            $recipe, $user, $expectedRevision, 'update',
-            function (Recipe $recipe) use ($version, $recipeWorkbenchService, $user): RedirectResponse {
-
-                $recipeWorkbenchService->restorePublishedFormula($user, $recipe, $version->id);
-
-                return redirect()
-                    ->route('recipes.saved', $recipe)
-                    ->with('status', 'Formula restored from the selected saved backup.');
-            },
-            invalidateLease: false,
-            allowLocked: false,
-        );
-    }
-
-    public function version(
-        string $recipe,
-        string $version,
-        Request $request,
-        CurrentAppUserResolver $currentAppUserResolver,
-        EntitlementService $entitlementService,
-        RecipeVersionViewDataBuilder $recipeVersionViewDataBuilder,
-        ProductionSnapshotService $productionSnapshotService,
-    ): View {
-        $user = $currentAppUserResolver->resolve();
-        [$recipe, $version] = $this->accessibleBackupVersion($recipe, $version, $currentAppUserResolver);
-
-        return $this->renderSavedVersion(
-            $recipe,
-            $version,
-            $request,
-            $user,
-            $entitlementService,
-            $recipeVersionViewDataBuilder,
-            $productionSnapshotService,
-            true,
-        );
+        return redirect()->route('recipes.saved', ['recipe' => $recipe] + $request->except('version'), 301);
     }
 
     public function printSavedRecipe(
@@ -442,27 +346,14 @@ class RecipeController extends Controller
             $currentAppUserResolver,
             $recipeVersionViewDataBuilder,
             $formulaDocumentOptions,
-            'production',
         );
     }
 
-    public function printRecipe(
-        string $recipe,
-        string $version,
-        Request $request,
-        CurrentAppUserResolver $currentAppUserResolver,
-        RecipeVersionViewDataBuilder $recipeVersionViewDataBuilder,
-        FormulaDocumentOptions $formulaDocumentOptions,
-    ): View {
-        return $this->printSheet(
-            $recipe,
-            $request,
-            $currentAppUserResolver,
-            $recipeVersionViewDataBuilder,
-            $formulaDocumentOptions,
-            'production',
-            $version,
-        );
+    public function printRecipe(string $recipe, Request $request, CurrentAppUserResolver $currentAppUserResolver): RedirectResponse
+    {
+        $recipe = $this->accessibleRecipe($recipe, $currentAppUserResolver);
+
+        return redirect()->route('recipes.print.recipe', ['recipe' => $recipe] + $request->except('version'), 301);
     }
 
     public function printSavedDetails(
@@ -494,7 +385,6 @@ class RecipeController extends Controller
             $currentAppUserResolver,
             $recipeVersionViewDataBuilder,
             $formulaDocumentOptions,
-            'technical',
         );
     }
 
@@ -511,7 +401,6 @@ class RecipeController extends Controller
             $currentAppUserResolver,
             $recipeVersionViewDataBuilder,
             $formulaDocumentOptions,
-            'costing',
         );
     }
 
@@ -586,68 +475,11 @@ class RecipeController extends Controller
         );
     }
 
-    public function printDetails(
-        string $recipe,
-        string $version,
-        Request $request,
-        CurrentAppUserResolver $currentAppUserResolver,
-        RecipeVersionViewDataBuilder $recipeVersionViewDataBuilder,
-        FormulaDocumentOptions $formulaDocumentOptions,
-    ): View {
-        return $this->printSheet(
-            $recipe,
-            $request,
-            $currentAppUserResolver,
-            $recipeVersionViewDataBuilder,
-            $formulaDocumentOptions,
-            'technical',
-            $version,
-        );
-    }
+    public function printDetails(string $recipe, Request $request, CurrentAppUserResolver $currentAppUserResolver): RedirectResponse
+    {
+        $recipe = $this->accessibleRecipe($recipe, $currentAppUserResolver);
 
-    public function restoreCurrentVersion(
-        string $recipe,
-        string $version,
-        Request $request,
-        CurrentAppUserResolver $currentAppUserResolver,
-        RecipeWorkbenchService $recipeWorkbenchService,
-    ): RedirectResponse {
-        $user = $currentAppUserResolver->resolve();
-
-        abort_unless($user !== null, 403);
-        [$recipe, $version] = $this->accessibleSavedVersion($recipe, $version, $currentAppUserResolver);
-
-        $this->authorize('update', $recipe);
-
-        $expectedRevision = $this->expectedRevision();
-
-        return app(RecipeControlMutationGuard::class)->run(
-            $recipe, $user, $expectedRevision, 'update',
-            function (Recipe $recipe) use ($version, $request, $recipeWorkbenchService, $user): RedirectResponse {
-
-                if (
-                    $recipeWorkbenchService->currentVersionWouldBeReplacedByVersion($recipe, $version->id)
-                    && ! $request->boolean('confirm_replace_current')
-                ) {
-                    return redirect()
-                        ->route('recipes.saved', $recipe)
-                        ->with('currentReplaceConfirmation', [
-                            'title' => __('formula_documents.replace_confirmation.title'),
-                            'body' => __('formula_documents.replace_confirmation.body_backup'),
-                            'action_label' => __('formula_documents.replace_confirmation.action'),
-                            'action_url' => route('recipes.use-version-as-current', ['recipe' => $recipe, 'version' => $version]),
-                        ]);
-                }
-
-                $recipeWorkbenchService->restoreCurrentVersion($user, $recipe, $version->id);
-
-                return redirect()
-                    ->route('recipes.edit', $recipe)
-                    ->with('status', 'Formula replaced with the selected saved backup.');
-            },
-            invalidateLease: false,
-            allowLocked: false,
-        );
+        return redirect()->route('recipes.print.details', ['recipe' => $recipe] + $request->except('version'), 301);
     }
 
     public function destroy(
@@ -773,56 +605,6 @@ class RecipeController extends Controller
         );
     }
 
-    public function destroyVersion(
-        string $recipe,
-        string $version,
-        CurrentAppUserResolver $currentAppUserResolver,
-        Request $request,
-        RecipeVersionDeletionService $recipeVersionDeletionService,
-    ): RedirectResponse {
-        $user = $currentAppUserResolver->resolve();
-
-        abort_unless($user !== null, 403);
-
-        $recipe = Recipe::withoutGlobalScopes()->where('public_id', $recipe)->firstOrFail();
-        $version = RecipeVersion::withoutGlobalScopes()->where('public_id', $version)->firstOrFail();
-
-        abort_unless($version->recipe_id === $recipe->id, 404);
-
-        $this->authorize('delete', $recipe);
-
-        $expectedRevision = $this->expectedRevision();
-
-        return app(RecipeControlMutationGuard::class)->run(
-            $recipe, $user, $expectedRevision, 'delete',
-            function (Recipe $recipe) use ($version, $request, $recipeVersionDeletionService): RedirectResponse {
-                $this->authorize('delete', $version);
-
-                if (! $version->is_current) {
-                    abort_unless($request->string('confirm_name')->toString() === $version->name, 403, __('products.validation.confirmation_mismatch'));
-                }
-
-                try {
-                    $deletion = $recipeVersionDeletionService->delete($recipe, $version);
-                } catch (ValidationException $exception) {
-                    return redirect()
-                        ->route('recipes.index')
-                        ->with('error', $exception->getMessage());
-                }
-
-                $status = $deletion['last_published_deleted']
-                    ? __('products.status.last_version_deleted')
-                    : __('products.status.version_deleted');
-
-                return redirect()
-                    ->route('recipes.index')
-                    ->with('status', $status);
-            },
-            invalidateLease: false,
-            allowLocked: false,
-        );
-    }
-
     private function accessibleRecipe(string $recipePublicId, CurrentAppUserResolver $currentAppUserResolver): Recipe
     {
         $user = $currentAppUserResolver->resolve();
@@ -838,38 +620,6 @@ class RecipeController extends Controller
     private function expectedRevision(): int
     {
         return (int) app(ExpectedRecipeRevisionRequest::class)->validated('expected_revision');
-    }
-
-    /**
-     * @return array{0: Recipe, 1: RecipeVersion}
-     */
-    private function accessibleSavedVersion(
-        string $recipePublicId,
-        string $versionPublicId,
-        CurrentAppUserResolver $currentAppUserResolver,
-    ): array {
-        $recipe = $this->accessibleRecipe($recipePublicId, $currentAppUserResolver);
-        $version = RecipeVersion::withoutGlobalScopes()
-            ->where('recipe_id', $recipe->id)
-            ->where('public_id', $versionPublicId)
-            ->firstOrFail();
-
-        return [$recipe, $version];
-    }
-
-    /**
-     * @return array{0: Recipe, 1: RecipeVersion}
-     */
-    private function accessibleBackupVersion(
-        string $recipePublicId,
-        string $versionPublicId,
-        CurrentAppUserResolver $currentAppUserResolver,
-    ): array {
-        [$recipe, $version] = $this->accessibleSavedVersion($recipePublicId, $versionPublicId, $currentAppUserResolver);
-
-        abort_if($version->is_current, 404);
-
-        return [$recipe, $version];
     }
 
     /**
@@ -896,36 +646,27 @@ class RecipeController extends Controller
         string $recipePublicId,
         Request $request,
         CurrentAppUserResolver $currentAppUserResolver,
-        ?string $explicitVersionPublicId = null,
     ): array {
-        if ($explicitVersionPublicId === null && ! $request->has('version')) {
-            return $this->accessibleLatestPublishedFormula($recipePublicId, $currentAppUserResolver);
+        [$recipe, $version] = $this->accessibleLatestPublishedFormula($recipePublicId, $currentAppUserResolver);
+
+        if ($request->has('version')) {
+            abort_unless($request->query('version') === $version->public_id, 404);
         }
 
-        $requestedVersionPublicId = $explicitVersionPublicId ?? $request->string('version')->toString();
-
-        abort_unless(Str::isUuid($requestedVersionPublicId), 404);
-
-        return $this->accessibleBackupVersion($recipePublicId, $requestedVersionPublicId, $currentAppUserResolver);
+        return [$recipe, $version];
     }
 
-    /**
-     * @param  string  $printMode  Retained while legacy print routes share the canonical working-print renderer.
-     */
     private function printSheet(
         string $recipePublicId,
         Request $request,
         CurrentAppUserResolver $currentAppUserResolver,
         RecipeVersionViewDataBuilder $recipeVersionViewDataBuilder,
         FormulaDocumentOptions $formulaDocumentOptions,
-        string $printMode,
-        ?string $explicitVersionPublicId = null,
     ): View {
         [$recipe, $version] = $this->accessibleSheetVersion(
             $recipePublicId,
             $request,
             $currentAppUserResolver,
-            $explicitVersionPublicId,
         );
 
         $viewData = $recipeVersionViewDataBuilder->build($recipe, $version, $request->query('oil_weight'), $request->query());
@@ -957,10 +698,7 @@ class RecipeController extends Controller
             'availableSections' => $availableSections,
             'selectedSections' => $selectedSections,
             'numberLocale' => NumberLocale::resolve($currentAppUserResolver->resolve()?->number_locale),
-            'returnUrl' => $explicitVersionPublicId !== null || $request->has('version')
-                ? route('recipes.version', ['recipe' => $recipe, 'version' => $version])
-                : route('recipes.saved', ['recipe' => $recipe]),
-            'isVersionSelected' => $explicitVersionPublicId !== null || $request->has('version'),
+            'returnUrl' => route('recipes.saved', $recipe),
         ]);
     }
 
@@ -973,12 +711,6 @@ class RecipeController extends Controller
             || preg_match('/<img\b/i', $html) === 1;
     }
 
-    /**
-     * The "current formula" is whatever the user is editing right now:
-     * the most recent version, whether it is a current version still being polished
-     * or the latest published snapshot. The 3 older published versions
-     * stay in the database as the recovery history.
-     */
     private function accessibleCurrentVersion(
         string $recipePublicId,
         CurrentAppUserResolver $currentAppUserResolver,

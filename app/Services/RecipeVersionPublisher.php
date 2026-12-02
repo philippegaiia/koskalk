@@ -26,7 +26,6 @@ class RecipeVersionPublisher
         private readonly RecipeSopMediaAssetSynchronizer $recipeSopMediaAssetSynchronizer,
         private readonly RecipeMediaRollbackGuard $recipeMediaRollbackGuard,
         private readonly RecipeVersionDeletionService $recipeVersionDeletionService,
-        private readonly EntitlementService $entitlementService,
     ) {}
 
     /**
@@ -118,7 +117,7 @@ class RecipeVersionPublisher
                     $this->recipeSopSnapshotService->copySopMediaAssets($publishedVersion, $newCurrentVersion);
                     $this->recipeVersionDeletionService->pruneHiddenRecoverySnapshots(
                         $recipe,
-                        $this->retainedPublishedVersionCountFor($user),
+                        $this->retainedPublishedVersionCountFor(),
                     );
 
                     return $newCurrentVersion->fresh($this->recipeVersionRecordService->freshWorkbenchRelations());
@@ -127,59 +126,8 @@ class RecipeVersionPublisher
         );
     }
 
-    /**
-     * Restore a previous version by creating a new published snapshot from the given payload.
-     *
-     * Unlike publish(), this does not create a new current version — it only snapshots the
-     * restored state as a published version. Costing is copied before retention pruning so
-     * restoring the oldest retained snapshot cannot delete its costing before it is copied.
-     *
-     * @param  array<string, mixed>  $normalizedPayload
-     */
-    public function restore(
-        User $user,
-        Recipe $recipe,
-        array $normalizedPayload,
-        RecipeVersion $sourceVersion,
-    ): RecipeVersion {
-        return DB::transaction(function () use ($normalizedPayload, $recipe, $sourceVersion, $user): RecipeVersion {
-            $recipe = Recipe::withoutGlobalScopes()
-                ->whereKey($recipe->id)
-                ->lockForUpdate()
-                ->firstOrFail();
-            $sourceVersion = RecipeVersion::withoutGlobalScopes()
-                ->whereKey($sourceVersion->id)
-                ->where('recipe_id', $recipe->id)
-                ->where('is_current', false)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $publishedVersion = new RecipeVersion;
-            $publishedVersion->recipe()->associate($recipe);
-            $publishedVersion->version_number = $this->recipeVersionRecordService->nextVersionNumber($recipe);
-
-            $this->recipeVersionRecordService->fillVersion(
-                $publishedVersion,
-                $recipe,
-                $user,
-                $normalizedPayload,
-                false,
-            );
-            $publishedVersion->save();
-            $this->recipeVersionStructureSynchronizer->sync($publishedVersion, $user, $normalizedPayload);
-            $this->recipeVersionCostingSynchronizer->copyToVersion($sourceVersion, $publishedVersion, $user);
-            $this->recipeSopSnapshotService->copySopMediaAssets($sourceVersion, $publishedVersion);
-            $this->recipeVersionDeletionService->pruneHiddenRecoverySnapshots(
-                $recipe,
-                $this->retainedPublishedVersionCountFor($user),
-            );
-
-            return $publishedVersion->fresh($this->recipeVersionRecordService->freshWorkbenchRelations());
-        });
-    }
-
-    private function retainedPublishedVersionCountFor(User $user): int
+    private function retainedPublishedVersionCountFor(): int
     {
-        return 1 + $this->entitlementService->savedFormulaHistoryLimitFor($user);
+        return 1;
     }
 }

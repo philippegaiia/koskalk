@@ -127,35 +127,6 @@ class RecipeWorkbenchVersionDataService
     }
 
     /**
-     * @return array<int, array<string, mixed>>
-     */
-    public function publishedVersionHistory(Recipe $recipe): array
-    {
-        return RecipeVersion::withoutGlobalScopes()
-            ->where('recipe_id', $recipe->id)
-            ->where('is_current', false)
-            ->orderByDesc('version_number')
-            ->get()
-            ->map(fn (RecipeVersion $version): array => [
-                'id' => $version->id,
-                'public_id' => $version->public_id,
-                'version_number' => $version->version_number,
-                'name' => $version->name,
-                'saved_at' => $version->saved_at?->toIso8601String(),
-                'label' => $version->name,
-            ])
-            ->all();
-    }
-
-    /**
-     * @return array<int, array<string, mixed>>
-     */
-    public function versionHistory(Recipe $recipe): array
-    {
-        return $this->publishedVersionHistory($recipe);
-    }
-
-    /**
      * @return array<string, mixed>|null
      */
     public function versionPayload(?Recipe $recipe, int $versionId): ?array
@@ -186,23 +157,6 @@ class RecipeWorkbenchVersionDataService
     public function snapshotFromVersion(RecipeVersion $version, bool $includeProductSizeUsage = true, ?Collection $versionSizes = null): array
     {
         return $this->snapshotForVersion($version->loadMissing($this->versionWorkbenchRelations()), $includeProductSizeUsage, $versionSizes);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function publishedVersionPayload(Recipe $recipe, int $versionId): array
-    {
-        $version = RecipeVersion::withoutGlobalScopes()
-            ->where('recipe_id', $recipe->id)
-            ->where('is_current', false)
-            ->whereKey($versionId)
-            ->with($this->versionWorkbenchRelations())
-            ->firstOrFail();
-
-        $version->setRelation('recipe', $recipe);
-
-        return $this->payloadForVersion($version);
     }
 
     private function currentOrLatestVersion(?Recipe $recipe): ?RecipeVersion

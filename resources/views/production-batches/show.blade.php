@@ -6,9 +6,6 @@
         : rtrim(rtrim(number_format((float) $value, $decimals, '.', ''), '0'), '.');
     $formatMoney = static fn (mixed $value, string $currency): string => $formatNumber($value, 2).' '.$currency;
     $formatQuantity = static fn (mixed $value, string $unit): string => $formatNumber($value, $unit === 'g' ? 0 : 2).' '.$unit;
-    $versionLabel = $productionBatch->recipe_version_number
-        ? __('batch_log.snapshot.version', ['number' => $productionBatch->recipe_version_number])
-        : __('batch_log.snapshot.saved_formula');
     $sizeSuffix = filled($productionBatch->product_size_label_snapshot) ? ' · '.$productionBatch->product_size_label_snapshot : '';
     $batchTitle = $productionBatch->recipe_name.$sizeSuffix;
 @endphp
@@ -24,7 +21,7 @@
                     <p class="sk-eyebrow">{{ __('batch_log.snapshot.eyebrow') }}</p>
                     <h1 class="mt-2 text-2xl font-semibold text-[var(--color-ink-strong)]">{{ $batchTitle }}</h1>
                     <p class="mt-2 text-sm text-[var(--color-ink-soft)]">
-                        {{ $versionLabel }} · {{ $productionBatch->manufacture_date?->format('Y-m-d') ?? __('batch_log.snapshot.date_not_recorded') }}
+                        {{ __('batch_log.snapshot.saved_formula') }} · {{ $productionBatch->manufacture_date?->format('Y-m-d') ?? __('batch_log.snapshot.date_not_recorded') }}
                     </p>
                 </div>
 

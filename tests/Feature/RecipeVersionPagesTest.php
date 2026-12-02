@@ -3,8 +3,6 @@
 use App\Enums\IngredientCategory;
 use App\Enums\IngredientSubcategory;
 use App\Enums\MediaAssetUsageRole;
-use App\Enums\OwnerType;
-use App\Enums\Visibility;
 use App\Enums\WorkspaceMemberRole;
 use App\Livewire\Dashboard\RecipesIndex;
 use App\Livewire\Dashboard\RecipeWorkbench;
@@ -175,13 +173,55 @@ it('renders the formula sheet around one aligned table', function () {
         ->toBeLessThan(strpos($response->getContent(), 'Calculated results'));
 });
 
-it('keeps historical version and scale parameters in saved sheet actions', function (): void {
-    [$user, $recipe, $historicalVersion] = createSavedRecipeVersion();
+it('redirects an old version link to the saved formula', function (): void {
+    [$user, $recipe, $savedVersion] = createSavedRecipeVersion();
+
+    $this->actingAs($user)
+        ->get(route('recipes.version', ['recipe' => $recipe, 'version' => $savedVersion]))
+        ->assertMovedPermanently()
+        ->assertRedirect(route('recipes.saved', $recipe));
+});
+
+it('redirects an old version print link to the recipe print view', function (string $legacy, string $destination): void {
+    [$user, $recipe, $savedVersion] = createSavedRecipeVersion();
+
+    $this->actingAs($user)
+        ->get(route($legacy, ['recipe' => $recipe, 'version' => $savedVersion]))
+        ->assertMovedPermanently()
+        ->assertRedirect(route($destination, $recipe));
+})->with([
+    'formula' => ['recipes.legacy.print.recipe', 'recipes.print.recipe'],
+    'details' => ['recipes.legacy.print.details', 'recipes.print.details'],
+]);
+
+it('shows no version number on the saved formula page', function (): void {
+    [$user, $recipe, $savedVersion] = createSavedRecipeVersion();
+
+    $this->actingAs($user)
+        ->get(route('recipes.saved', $recipe))
+        ->assertOk()
+        ->assertDontSeeText(__('formula_documents.exports.version').': '.$savedVersion->version_number)
+        ->assertDontSeeText('v'.$savedVersion->version_number);
+});
+
+it('links the saved formula page straight to the workbench', function (): void {
+    [$user, $recipe] = createSavedRecipeVersion();
+
+    $this->actingAs($user)
+        ->get(route('recipes.saved', $recipe))
+        ->assertOk()
+        ->assertSee('href="'.route('recipes.edit', $recipe).'"', false)
+        ->assertDontSeeText(__('formula_documents.replace_confirmation.title'));
+
+    expect(app('router')->has('recipes.saved.edit-current'))->toBeFalse();
+});
+
+it('keeps scale and batch parameters in saved sheet actions', function (): void {
+    [$user, $recipe] = createSavedRecipeVersion();
 
     $response = $this->actingAs($user)
-        ->get(route('recipes.version', [
+        ->get(route('recipes.saved', [
             'recipe' => $recipe,
-            'version' => $historicalVersion,
             'oil_weight' => 750,
             'batch_number' => 'TRIAL-14',
             'batch_basis' => 750,
@@ -206,28 +246,24 @@ it('keeps historical version and scale parameters in saved sheet actions', funct
     expect($html)
         ->toContain('action="'.route('recipes.print.recipe', ['recipe' => $recipe]).'"')
         ->toContain('name="oil_weight" value="750"')
-        ->toContain('name="version" value="'.$historicalVersion->public_id.'"')
         ->toContain('name="batch_number" value="TRIAL-14"')
         ->and($exportQuery('xlsx'))->toMatchArray([
             'oil_weight' => '750',
             'batch_number' => 'TRIAL-14',
             'batch_basis' => '750',
             'units_produced' => '4',
-            'version' => $historicalVersion->public_id,
         ])
         ->and($exportQuery('csv'))->toMatchArray([
             'oil_weight' => '750',
             'batch_number' => 'TRIAL-14',
             'batch_basis' => '750',
             'units_produced' => '4',
-            'version' => $historicalVersion->public_id,
         ])
         ->and($exportQuery('composition'))->toMatchArray([
             'oil_weight' => '750',
             'batch_number' => 'TRIAL-14',
             'batch_basis' => '750',
             'units_produced' => '4',
-            'version' => $historicalVersion->public_id,
         ]);
 });
 
@@ -366,171 +402,6 @@ it('keeps an inactive saved ingredient available in the formula workbench', func
         ->get(route('recipes.edit', ['recipe' => $recipe]))
         ->assertSuccessful()
         ->assertSee('Olive Oil');
-});
-
-it('shows older backups in version history', function () {
-    $user = User::factory()->create();
-    $soapFamily = ProductFamily::factory()->create(['slug' => 'soap', 'name' => 'Soap']);
-    $ingredient = makeSavedRecipeIngredient();
-    $service = app(RecipeWorkbenchService::class);
-    grantRecipeVersionPageHistory($user, 3);
-
-    $draftVersion = $service->save($user, $soapFamily, soapVersionDraftPayload($ingredient, 'Formula A'));
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-
-    $service->publish($user, $soapFamily, soapVersionDraftPayload($ingredient, 'Formula A'), $recipe);
-    $service->publish($user, $soapFamily, soapVersionDraftPayload($ingredient, 'Formula B'), $recipe);
-
-    $olderSavedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->where('name', 'Formula A')
-        ->firstOrFail();
-
-    $olderSavedVersion->update([
-        'saved_at' => '2026-07-12 09:30:00',
-    ]);
-
-    $this->actingAs($user)
-        ->get(route('recipes.saved', ['recipe' => $recipe]))
-        ->assertSuccessful()
-        ->assertSee('Saved history')
-        ->assertSee('Earlier saved formula')
-        ->assertDontSee('Formula A')
-        ->assertSee('2026-07-12 09:30')
-        ->assertSee('View saved formula')
-        ->assertSee('href="'.route('recipes.version', ['recipe' => $recipe, 'version' => $olderSavedVersion]).'"', false)
-        ->assertSee('Use as current formula')
-        ->assertSee('method="POST" action="'.route('recipes.use-version-as-current', ['recipe' => $recipe, 'version' => $olderSavedVersion]).'"', false)
-        ->assertDontSee('action="'.route('recipes.saved.restore', ['recipe' => $recipe, 'version' => $olderSavedVersion]).'"', false)
-        ->assertDontSee('Version history');
-
-    $onlyVersion = $service->save($user, $soapFamily, soapVersionDraftPayload($ingredient, 'Only Formula'));
-
-    $this->actingAs($user)
-        ->get(route('recipes.saved', [
-            'recipe' => Recipe::withoutGlobalScopes()->findOrFail($onlyVersion->recipe_id),
-        ]))
-        ->assertSuccessful()
-        ->assertDontSee('Saved history');
-});
-
-it('does not expose a saved snapshot pruned by the free history limit', function (): void {
-    $user = User::factory()->create();
-    $soapFamily = ProductFamily::factory()->create(['slug' => 'soap', 'name' => 'Soap']);
-    $ingredient = makeSavedRecipeIngredient();
-    $service = app(RecipeWorkbenchService::class);
-    $draftVersion = $service->save($user, $soapFamily, soapVersionDraftPayload($ingredient, 'Formula A'));
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-
-    $service->publish($user, $soapFamily, soapVersionDraftPayload($ingredient, 'Formula A'), $recipe);
-    $prunedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->firstOrFail();
-    $prunedVersionUrl = route('recipes.version', ['recipe' => $recipe, 'version' => $prunedVersion]);
-
-    $service->publish($user, $soapFamily, soapVersionDraftPayload($ingredient, 'Formula B'), $recipe);
-
-    $this->actingAs($user)
-        ->get(route('recipes.saved', ['recipe' => $recipe]))
-        ->assertSuccessful()
-        ->assertDontSee($prunedVersionUrl, false)
-        ->assertDontSee('Formula A');
-
-    $this->actingAs($user)
-        ->get($prunedVersionUrl)
-        ->assertNotFound();
-});
-
-it('prevents read-only collaborators from restoring saved formula versions', function () {
-    [$owner, $recipe, $savedVersion] = createSavedRecipeVersion();
-    $workspace = Workspace::factory()->for($owner, 'owner')->create();
-    $viewer = User::factory()->create();
-
-    WorkspaceMember::factory()->for($workspace)->for($viewer)->create([
-        'role' => WorkspaceMemberRole::Viewer,
-    ]);
-
-    $recipe->update([
-        'owner_type' => OwnerType::Workspace,
-        'owner_id' => $workspace->id,
-        'workspace_id' => $workspace->id,
-        'visibility' => Visibility::Workspace,
-    ]);
-
-    $this->actingAs($viewer)
-        ->post(route('recipes.use-version-as-current', ['recipe' => $recipe, 'version' => $savedVersion]), [
-            'expected_revision' => (int) $recipe->fresh()->edit_revision,
-            'confirm_replace_current' => '1',
-        ])
-        ->assertNotFound();
-
-    $this->actingAs($viewer)
-        ->get(route('recipes.saved', $recipe))
-        ->assertNotFound();
-});
-
-it('prevents read-only collaborators from using legacy saved formula restore actions', function () {
-    [$owner, $recipe, $savedVersion] = createSavedRecipeVersion();
-    $workspace = Workspace::factory()->for($owner, 'owner')->create();
-    $viewer = User::factory()->create();
-
-    WorkspaceMember::factory()->for($workspace)->for($viewer)->create([
-        'role' => WorkspaceMemberRole::Viewer,
-    ]);
-
-    $recipe->update([
-        'owner_type' => OwnerType::Workspace,
-        'owner_id' => $workspace->id,
-        'workspace_id' => $workspace->id,
-        'visibility' => Visibility::Workspace,
-    ]);
-
-    $this->actingAs($viewer)
-        ->post(route('recipes.saved.edit-current', ['recipe' => $recipe]), [
-            'expected_revision' => (int) $recipe->fresh()->edit_revision,
-            'confirm_replace_current' => '1',
-        ])
-        ->assertNotFound();
-
-    $this->actingAs($viewer)
-        ->post(route('recipes.saved.restore', [
-            'recipe' => $recipe,
-            'version' => $savedVersion,
-        ]), ['expected_revision' => (int) $recipe->fresh()->edit_revision])
-        ->assertNotFound();
-});
-
-it('prevents workspace editors from using legacy saved formula restore actions during the MVP', function () {
-    [$owner, $recipe, $savedVersion] = createSavedRecipeVersion();
-    $workspace = Workspace::factory()->for($owner, 'owner')->create();
-    $editor = User::factory()->create();
-
-    WorkspaceMember::factory()->for($workspace)->for($editor)->create([
-        'role' => WorkspaceMemberRole::Editor,
-    ]);
-
-    $recipe->update([
-        'owner_type' => OwnerType::Workspace,
-        'owner_id' => $workspace->id,
-        'workspace_id' => $workspace->id,
-        'visibility' => Visibility::Workspace,
-    ]);
-
-    $this->actingAs($editor)
-        ->post(route('recipes.saved.edit-current', ['recipe' => $recipe]), [
-            'expected_revision' => (int) $recipe->fresh()->edit_revision,
-            'confirm_replace_current' => '1',
-        ])
-        ->assertNotFound();
-
-    $this->actingAs($editor)
-        ->post(route('recipes.saved.restore', [
-            'recipe' => $recipe,
-            'version' => $savedVersion,
-        ]), ['expected_revision' => (int) $recipe->fresh()->edit_revision])
-        ->assertNotFound();
 });
 
 it('locks and unlocks a formula', function () {
@@ -800,7 +671,7 @@ it('does not offer soap analysis for a cosmetic formula', function () {
         cosmeticSavedFormulaPayload($ingredient),
     );
     $recipe = Recipe::withoutGlobalScopes()->findOrFail($version->recipe_id);
-    app(RecipeWorkbenchService::class)->saveAsNewVersion(
+    app(RecipeWorkbenchService::class)->publish(
         $user,
         $cosmeticFamily,
         cosmeticSavedFormulaPayload($ingredient),
@@ -916,20 +787,12 @@ it('renders the procedure stored on the selected formula snapshot', function () 
         'manufacturing_instructions' => '<p>Revised procedure</p>',
     ]);
 
-    foreach (['recipes.version', 'recipes.print.production'] as $routeName) {
-        $this->actingAs($user)
-            ->get(route($routeName, ['recipe' => $recipe, 'version' => $historicalVersion]))
-            ->assertSuccessful()
-            ->assertSee('Original procedure')
-            ->assertDontSee('Revised procedure');
-    }
-
     $this->actingAs($user)
         ->get(route('recipes.print.production', ['recipe' => $recipe, 'version' => $historicalVersion]))
         ->assertSuccessful()
         ->assertDontSee('<dt class="font-semibold text-slate-600">Source</dt>', false)
         ->assertDontSee('<dt class="font-semibold text-slate-600">Version</dt>', false)
-        ->assertViewHas('returnUrl', route('recipes.version', ['recipe' => $recipe, 'version' => $historicalVersion]))
+        ->assertViewHas('returnUrl', route('recipes.saved', $recipe))
         ->assertSee('Original procedure')
         ->assertDontSee('Revised procedure');
 
@@ -940,7 +803,7 @@ it('renders the procedure stored on the selected formula snapshot', function () 
         ->assertDontSee('Original procedure');
 });
 
-it('renders inline SOP media stored on the selected historical formula snapshot', function () {
+it('renders inline SOP media stored on the saved formula snapshot', function () {
     [$user, $recipe, $historicalVersion] = createSavedRecipeVersion();
     $workspace = $user->company();
     $recipe->update(['workspace_id' => $workspace->id]);
@@ -955,13 +818,6 @@ it('renders inline SOP media stored on the selected historical formula snapshot'
 
     app(MediaAssetUsageService::class)->syncSingle($user, $historicalVersion, MediaAssetUsageRole::RecipeSop, $asset->id);
 
-    $this->actingAs($user)
-        ->get(route('recipes.version', ['recipe' => $recipe, 'version' => $historicalVersion]))
-        ->assertSuccessful()
-        ->assertSee(route('media.show', [$asset, 'master']))
-        ->assertDontSee('attacker.invalid')
-        ->assertDontSee('Historic SOP.webp');
-
     $response = $this->actingAs($user)
         ->get(route('recipes.print.production', ['recipe' => $recipe, 'version' => $historicalVersion]))
         ->assertSuccessful();
@@ -969,7 +825,8 @@ it('renders inline SOP media stored on the selected historical formula snapshot'
     $response->assertSee('data-formula-section-toggle="procedure"', false)
         ->assertSee('data-formula-procedure-content', false)
         ->assertSee(route('media.show', [$asset, 'master']))
-        ->assertDontSee('attacker.invalid');
+        ->assertDontSee('attacker.invalid')
+        ->assertDontSee('Historic SOP.webp');
 });
 
 it('renders inline SOP media from the current version rather than the mutable recipe', function () {
@@ -1032,7 +889,7 @@ it('copies SOP media from the synchronized current version to both versions crea
     $ingredient = makeSavedRecipeIngredient();
     $payload = soapVersionDraftPayload($ingredient, 'SOP published');
     $payload['manufacturing_instructions'] = $instructions;
-    $newCurrentVersion = app(RecipeWorkbenchService::class)->saveAsNewVersion(
+    $newCurrentVersion = app(RecipeWorkbenchService::class)->publish(
         $user,
         $recipe->productFamily()->withoutGlobalScopes()->firstOrFail(),
         $payload,
@@ -1047,30 +904,6 @@ it('copies SOP media from the synchronized current version to both versions crea
 
     expect($publishedVersion->mediaAssetsForRole(MediaAssetUsageRole::RecipeSop)->pluck('id')->all())->toBe([$asset->id])
         ->and($newCurrentVersion->mediaAssetsForRole(MediaAssetUsageRole::RecipeSop)->pluck('id')->all())->toBe([$asset->id]);
-});
-
-it('copies SOP media from the restored source version rather than recipe or current media', function () {
-    [$user, $recipe, $sourceVersion] = createSavedRecipeVersion();
-    $workspace = $user->company();
-    $recipe->update(['workspace_id' => $workspace->id]);
-    RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->update(['workspace_id' => $workspace->id]);
-    $currentVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', true)
-        ->firstOrFail();
-    $sourceVersion = RecipeVersion::withoutGlobalScopes()->findOrFail($sourceVersion->id);
-    $sourceAsset = MediaAsset::factory()->ready()->create(['workspace_id' => $workspace->id]);
-    $currentAsset = MediaAsset::factory()->ready()->create(['workspace_id' => $workspace->id]);
-    $recipeAsset = MediaAsset::factory()->ready()->create(['workspace_id' => $workspace->id]);
-    $usages = app(MediaAssetUsageService::class);
-    $usages->syncSingle($user, $sourceVersion, MediaAssetUsageRole::RecipeSop, $sourceAsset->id);
-    $usages->syncSingle($user, $currentVersion, MediaAssetUsageRole::RecipeSop, $currentAsset->id);
-    $usages->syncSingle($user, $recipe, MediaAssetUsageRole::RecipeSop, $recipeAsset->id);
-
-    $restoredVersion = app(RecipeWorkbenchService::class)->restorePublishedFormula($user, $recipe, $sourceVersion->id);
-
-    expect($restoredVersion->mediaAssetsForRole(MediaAssetUsageRole::RecipeSop)->pluck('id')->all())
-        ->toBe([$sourceAsset->id]);
 });
 
 it('copies featured and SOP recipe usages when duplicating and snapshots SOP on the new current version', function () {
@@ -1103,26 +936,6 @@ it('copies featured and SOP recipe usages when duplicating and snapshots SOP on 
         ->and($duplicateCurrent->mediaAssetsForRole(MediaAssetUsageRole::RecipeSop)->pluck('id')->all())->toBe([$sop->id]);
 });
 
-it('restores source-version SOP media to both the recipe and current version', function () {
-    [$user, $recipe, $sourceVersion] = createSavedRecipeVersion();
-    $workspace = $user->company();
-    $recipe->update(['workspace_id' => $workspace->id]);
-    RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->update(['workspace_id' => $workspace->id]);
-    $sourceVersion = RecipeVersion::withoutGlobalScopes()->findOrFail($sourceVersion->id);
-    $currentVersion = RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', true)->firstOrFail();
-    $sourceAsset = MediaAsset::factory()->ready()->create(['workspace_id' => $workspace->id]);
-    $currentAsset = MediaAsset::factory()->ready()->create(['workspace_id' => $workspace->id]);
-    $usages = app(MediaAssetUsageService::class);
-    $usages->syncSingle($user, $sourceVersion, MediaAssetUsageRole::RecipeSop, $sourceAsset->id);
-    $usages->syncSingle($user, $recipe, MediaAssetUsageRole::RecipeSop, $currentAsset->id);
-    $usages->syncSingle($user, $currentVersion, MediaAssetUsageRole::RecipeSop, $currentAsset->id);
-
-    $restoredCurrent = app(RecipeWorkbenchService::class)->restoreCurrentVersion($user, $recipe, $sourceVersion->id);
-
-    expect($usages->idsFor($recipe, MediaAssetUsageRole::RecipeSop))->toBe([$sourceAsset->id])
-        ->and($restoredCurrent->mediaAssetsForRole(MediaAssetUsageRole::RecipeSop)->pluck('id')->all())->toBe([$sourceAsset->id]);
-});
-
 it('does not substitute current procedure content into a legacy null snapshot', function () {
     [$user, $recipe, $historicalVersion] = createSavedRecipeVersion();
     $historicalVersion->update(['manufacturing_instructions' => null]);
@@ -1130,13 +943,11 @@ it('does not substitute current procedure content into a legacy null snapshot', 
         'manufacturing_instructions' => '<p>Newer recipe procedure</p>',
     ]);
 
-    foreach (['recipes.version', 'recipes.print.production'] as $routeName) {
-        $this->actingAs($user)
-            ->get(route($routeName, ['recipe' => $recipe, 'version' => $historicalVersion]))
-            ->assertSuccessful()
-            ->assertDontSee('Newer recipe procedure')
-            ->assertDontSee('Manufacturing procedure');
-    }
+    $this->actingAs($user)
+        ->get(route('recipes.print.production', $recipe))
+        ->assertSuccessful()
+        ->assertDontSee('Newer recipe procedure')
+        ->assertDontSee('Manufacturing procedure');
 });
 
 it('omits empty authored sections from the working formula sheet', function () {
@@ -1153,7 +964,7 @@ it('omits empty authored sections from the working formula sheet', function () {
         ->assertDontSee('Manufacturing procedure');
 });
 
-it('renders compatibility print routes as the working formula sheet', function (string $routeName) {
+it('renders technical and costing print routes as the working formula sheet', function (string $routeName) {
     [$user, $recipe, $savedVersion] = createSavedRecipeVersion();
 
     $this->actingAs($user)
@@ -1164,8 +975,6 @@ it('renders compatibility print routes as the working formula sheet', function (
 })->with([
     'technical route' => 'recipes.print.technical',
     'costing route' => 'recipes.print.costing',
-    'legacy recipe route' => 'recipes.legacy.print.recipe',
-    'legacy details route' => 'recipes.legacy.print.details',
 ]);
 
 it('passes batch context from the saved page to print sheets', function () {
@@ -1278,7 +1087,7 @@ it('labels cosmetic formula sheet quantity as total batch quantity', function ()
     $service = app(RecipeWorkbenchService::class);
     $draftVersion = $service->save($user, $cosmeticFamily, cosmeticSavedFormulaPayload($ingredient));
     $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-    $service->saveAsNewVersion($user, $cosmeticFamily, cosmeticSavedFormulaPayload($ingredient), $recipe);
+    $service->publish($user, $cosmeticFamily, cosmeticSavedFormulaPayload($ingredient), $recipe);
 
     $this->actingAs($user)
         ->get(route('recipes.saved', ['recipe' => $recipe]))
@@ -1304,12 +1113,12 @@ it('downloads the saved formula csv with source and basis metadata repeated on e
     expect($headers)->toContain(
         __('formula_documents.exports.formula'),
         __('formula_documents.exports.source'),
-        __('formula_documents.exports.version'),
         __('formula_documents.exports.generated_at'),
         __('formula_documents.exports.basis'),
         __('formula_documents.exports.formula_basis_unit'),
         __('formula_documents.exports.percentage_basis'),
     )
+        ->not->toContain(__('formula_documents.exports.version'))
         ->and($headers[array_search(__('formula_documents.exports.formula_basis_unit'), $headers, true)])
         ->not->toBe($headers[array_search(__('formula_documents.exports.unit'), $headers, true)])
         ->and($oilRow[$ingredientIndex])->toBe('Olive Oil')
@@ -1393,7 +1202,7 @@ it('downloads the saved formula as an excel workbook', function () {
 });
 
 it('exports the selected saved composition at the requested scale without writing formula records', function (): void {
-    [$user, $recipe, $historicalVersion] = createRecipeWithTwoDistinctSavedVersions();
+    [$user, $recipe] = createSavedRecipeVersion();
     $naoh = Ingredient::factory()->create([
         'catalog_key' => 'CH1',
         'category' => IngredientCategory::SoapmakingAlkalis,
@@ -1417,7 +1226,6 @@ it('exports the selected saved composition at the requested scale without writin
 
     $response = $this->actingAs($user)->get(route('recipes.export.composition', [
         'recipe' => $recipe,
-        'version' => $historicalVersion->public_id,
         'oil_weight' => 750,
         'batch_number' => 'TRIAL-14',
     ]));
@@ -1437,7 +1245,6 @@ it('exports the selected saved composition at the requested scale without writin
     $currentSheet = $this->actingAs($user)->get(route('recipes.saved', $recipe))->assertSuccessful()->getContent();
     $compositionUrl = route('recipes.export.composition', [
         'recipe' => $recipe,
-        'version' => $historicalVersion->public_id,
         'oil_weight' => 750,
     ]);
 
@@ -1452,9 +1259,8 @@ it('exports the selected saved composition at the requested scale without writin
         ->and(collect($sheets)->flatten())->toContain(
             $recipe->name,
             __('formula_documents.states.saved'),
-            (int) $historicalVersion->version_number,
         )
-        ->not->toContain('Coconut Oil', __('formula_documents.exports.price_per_kg'))
+        ->not->toContain(__('formula_documents.exports.version'), __('formula_documents.exports.price_per_kg'))
         ->and($currentSheet)->toContain('Export composition')
         ->and([
             Recipe::withoutGlobalScopes()->count(),
@@ -1489,129 +1295,8 @@ it('does not expose the saved formula to other users', function () {
         ->assertNotFound();
 });
 
-it('routes active and historical formula sheets to their exact saved versions', function () {
-    $user = User::factory()->create();
-    grantRecipeVersionPageHistory($user, 3);
-    $soapFamily = ProductFamily::factory()->create(['slug' => 'soap', 'name' => 'Soap']);
-    $ingredient = makeSavedRecipeIngredient();
-    $service = app(RecipeWorkbenchService::class);
-
-    $draftVersion = $service->save($user, $soapFamily, soapVersionDraftPayload($ingredient, 'Formula A'));
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-
-    $service->publish($user, $soapFamily, soapVersionDraftPayload($ingredient, 'Formula A'), $recipe);
-    $service->publish($user, $soapFamily, soapVersionDraftPayload($ingredient, 'Formula B'), $recipe);
-
-    $formulaA = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->where('name', 'Formula A')
-        ->firstOrFail();
-
-    $this->actingAs($user)
-        ->get(route('recipes.saved', ['recipe' => $recipe]))
-        ->assertSuccessful()
-        ->assertSee('<title>Formula B · Formula Sheet', false)
-        ->assertSee('>Formula B</h1>', false)
-        ->assertSee('Saved formula')
-        ->assertSee('Saved history');
-
-    $this->actingAs($user)
-        ->get(route('recipes.version', ['recipe' => $recipe, 'version' => $formulaA]))
-        ->assertSuccessful()
-        ->assertSee('Formula Sheet')
-        ->assertSee('<title>Formula B · Formula Sheet', false)
-        ->assertDontSee('<title>Formula A · Formula Sheet', false)
-        ->assertSee('>Formula B</h1>', false)
-        ->assertDontSee('>Formula A</h1>', false)
-        ->assertSee('Saved history')
-        ->assertSee('Back to current formula')
-        ->assertSee('href="'.route('recipes.saved', $recipe).'"', false)
-        ->assertDontSee('action="'.route('recipes.use-version-as-current', ['recipe' => $recipe, 'version' => $formulaA]).'"', false);
-});
-
-it('rejects the mutable draft from formula history', function () {
-    [$user, $recipe] = createRecipeWithTwoDistinctSavedVersions();
-    $draft = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', true)
-        ->firstOrFail();
-
-    $this->actingAs($user)
-        ->get(route('recipes.version', ['recipe' => $recipe, 'version' => $draft]))
-        ->assertNotFound();
-});
-
-it('keeps the displayed historical version in every sheet action', function () {
-    [$user, $recipe, $formulaA] = createRecipeWithTwoDistinctSavedVersions();
-
-    $response = $this->actingAs($user)
-        ->get(route('recipes.version', ['recipe' => $recipe, 'version' => $formulaA]))
-        ->assertSuccessful();
-
-    foreach (['recipes.export.xlsx', 'recipes.export.csv', 'recipes.export.composition'] as $routeName) {
-        $routePath = parse_url(route($routeName, ['recipe' => $recipe]), PHP_URL_PATH);
-        $html = html_entity_decode($response->getContent());
-
-        expect($html)->toContain((string) $routePath)
-            ->and($html)->toContain('version='.$formulaA->public_id);
-    }
-
-    $response
-        ->assertSee('action="'.route('recipes.print.recipe', ['recipe' => $recipe]).'"', false)
-        ->assertSee('name="version" value="'.$formulaA->public_id.'"', false);
-
-    $activeResponse = $this->actingAs($user)
-        ->get(route('recipes.saved', ['recipe' => $recipe]))
-        ->assertSuccessful();
-
-    $activeResponse->assertDontSee('version='.$formulaA->id, false);
-});
-
-it('renders and exports the exact requested historical formula version', function () {
-    [$user, $recipe, $formulaA] = createRecipeWithTwoDistinctSavedVersions();
-    attachCostingToSavedVersion($user, $formulaA);
-
-    foreach (['recipes.print.production', 'recipes.print.technical', 'recipes.print.costing'] as $routeName) {
-        $this->actingAs($user)
-            ->get(route($routeName, ['recipe' => $recipe, 'version' => $formulaA]))
-            ->assertSuccessful()
-            ->assertSee('Olive Oil')
-            ->assertDontSee('Coconut Oil');
-    }
-
-    $this->actingAs($user)
-        ->get(route('recipes.legacy.print.recipe', ['recipe' => $recipe, 'version' => $formulaA]))
-        ->assertSuccessful()
-        ->assertSee('Olive Oil')
-        ->assertDontSee('Coconut Oil');
-
-    $this->actingAs($user)
-        ->get(route('recipes.legacy.print.details', ['recipe' => $recipe, 'version' => $formulaA]))
-        ->assertSuccessful()
-        ->assertSee('Olive Oil')
-        ->assertDontSee('Coconut Oil');
-
-    $csvResponse = $this->actingAs($user)
-        ->get(route('recipes.export.csv', ['recipe' => $recipe, 'version' => $formulaA]))
-        ->assertSuccessful();
-
-    expect($csvResponse->streamedContent())
-        ->toContain('Olive Oil')
-        ->not->toContain('Coconut Oil');
-
-    $workbookResponse = $this->actingAs($user)
-        ->get(route('recipes.export.xlsx', ['recipe' => $recipe, 'version' => $formulaA]))
-        ->assertSuccessful();
-
-    expect(recipeWorkbookXml($workbookResponse->streamedContent()))
-        ->toContain('Olive Oil')
-        ->not->toContain('Coconut Oil');
-});
-
 it('shows the selected KOH purity on a saved costing-only print', function (): void {
     $user = User::factory()->create();
-    grantRecipeVersionPageHistory($user, 3);
     $family = ProductFamily::factory()->create([
         'slug' => 'soap',
         'name' => 'Soap',
@@ -1659,51 +1344,8 @@ it('shows the selected KOH purity on a saved costing-only print', function (): v
         ]));
 });
 
-it('keeps the main recipe identity while rendering selected backup content', function () {
-    [$user, $recipe, $formulaA] = createRecipeWithTwoDistinctSavedVersions();
-    $recipe->update(['name' => 'Main Formula']);
-
-    $this->actingAs($user)
-        ->get(route('recipes.version', ['recipe' => $recipe, 'version' => $formulaA]))
-        ->assertSuccessful()
-        ->assertSee('<title>Main Formula · Formula Sheet', false)
-        ->assertDontSee('<title>Formula A · Formula Sheet', false)
-        ->assertSee('>Main Formula</h1>', false)
-        ->assertDontSee('>Formula A</h1>', false)
-        ->assertSee('Saved history')
-        ->assertSee('Olive Oil')
-        ->assertDontSee('Coconut Oil');
-
-    $this->actingAs($user)
-        ->get(route('recipes.print.production', ['recipe' => $recipe, 'version' => $formulaA]))
-        ->assertSuccessful()
-        ->assertSee('<title>Main Formula · Formula sheet', false)
-        ->assertDontSee('<title>Formula A · Formula sheet', false)
-        ->assertSee('>Main Formula</h1>', false)
-        ->assertDontSee('>Formula A</h1>', false)
-        ->assertSee('Olive Oil')
-        ->assertDontSee('Coconut Oil');
-
-    $this->actingAs($user)
-        ->get(route('recipes.print.costing', ['recipe' => $recipe, 'version' => $formulaA]))
-        ->assertSuccessful()
-        ->assertSee('<title>Main Formula · Formula sheet', false)
-        ->assertDontSee('Cost summary');
-
-    $workbookResponse = $this->actingAs($user)
-        ->get(route('recipes.export.xlsx', ['recipe' => $recipe, 'version' => $formulaA]))
-        ->assertSuccessful()
-        ->assertDownload('main-formula.xlsx');
-
-    expect(recipeWorkbookXml($workbookResponse->streamedContent()))
-        ->toContain('Main Formula')
-        ->not->toContain('Formula A')
-        ->toContain('Olive Oil')
-        ->not->toContain('Coconut Oil');
-});
-
 it('uses the latest saved formula when sheet outputs do not request a version', function () {
-    [$user, $recipe] = createRecipeWithTwoDistinctSavedVersions();
+    [$user, $recipe] = createRecipeWithResavedFormula();
     RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $recipe->id)
         ->where('is_current', true)
@@ -1728,9 +1370,9 @@ it('uses the latest saved formula when sheet outputs do not request a version', 
 });
 
 it('rejects cross-recipe and inaccessible formula versions in sheet outputs', function (string $routeName) {
-    [$user, $recipe] = createRecipeWithTwoDistinctSavedVersions();
-    [, , $otherAccessibleRecipeVersion] = createRecipeWithTwoDistinctSavedVersions($user);
-    [, , $inaccessibleRecipeVersion] = createRecipeWithTwoDistinctSavedVersions();
+    [$user, $recipe] = createRecipeWithResavedFormula();
+    [, , $otherAccessibleRecipeVersion] = createRecipeWithResavedFormula($user);
+    [, , $inaccessibleRecipeVersion] = createRecipeWithResavedFormula();
 
     foreach ([$otherAccessibleRecipeVersion, $inaccessibleRecipeVersion] as $otherRecipeVersion) {
         $this->actingAs($user)
@@ -1749,7 +1391,7 @@ it('rejects cross-recipe and inaccessible formula versions in sheet outputs', fu
 ]);
 
 it('rejects the mutable draft when requested from a saved formula output', function (string $routeName) {
-    [$user, $recipe] = createRecipeWithTwoDistinctSavedVersions();
+    [$user, $recipe] = createRecipeWithResavedFormula();
     $draft = RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $recipe->id)
         ->where('is_current', true)
@@ -1769,24 +1411,6 @@ it('rejects the mutable draft when requested from a saved formula output', funct
     'CSV export' => 'recipes.export.csv',
 ]);
 
-it('rejects the mutable draft from legacy saved formula output routes', function (string $routeName) {
-    [$user, $recipe] = createRecipeWithTwoDistinctSavedVersions();
-    $draft = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', true)
-        ->firstOrFail();
-
-    $this->actingAs($user)
-        ->get(route($routeName, [
-            'recipe' => $recipe,
-            'version' => $draft,
-        ]))
-        ->assertNotFound();
-})->with([
-    'production sheet' => 'recipes.legacy.print.recipe',
-    'details sheet' => 'recipes.legacy.print.details',
-]);
-
 it('duplicates a recipe into a new draft recipe', function () {
     [$user, $recipe, $publishedVersion] = createSavedRecipeVersion();
 
@@ -1797,303 +1421,6 @@ it('duplicates a recipe into a new draft recipe', function () {
     expect(Recipe::withoutGlobalScopes()->count())->toBe(2)
         ->and(RecipeVersion::withoutGlobalScopes()->where('is_current', true)->count())->toBe(2)
         ->and(Recipe::withoutGlobalScopes()->latest('id')->firstOrFail()->name)->toBe('Copy of Published Formula');
-});
-
-it('can refresh the draft from the current saved formula page', function () {
-    [$user, $recipe, $publishedVersion] = createSavedRecipeVersion();
-
-    $draft = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', true)
-        ->firstOrFail();
-
-    $this->actingAs($user)
-        ->post(route('recipes.saved.edit-current', ['recipe' => $recipe]), ['expected_revision' => (int) $recipe->fresh()->edit_revision])
-        ->assertRedirect(route('recipes.edit', $recipe));
-
-    $draft->refresh();
-
-    expect($draft->name)->toBe('Published Formula');
-});
-
-it('redirects signed-out users before refreshing the draft from the saved formula', function () {
-    [$user, $recipe, $publishedVersion] = createSavedRecipeVersion();
-
-    $this->post(route('recipes.saved.edit-current', ['recipe' => $recipe]), ['expected_revision' => (int) $recipe->fresh()->edit_revision])
-        ->assertRedirect(route('login'));
-});
-
-it('asks for confirmation before replacing a changed draft with the saved formula', function () {
-    [$user, $recipe, $publishedVersion] = createSavedRecipeVersion();
-
-    $draft = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', true)
-        ->firstOrFail();
-
-    $draft->update([
-        'name' => 'Experimental Draft',
-    ]);
-
-    $this->actingAs($user)
-        ->post(route('recipes.saved.edit-current', ['recipe' => $recipe]), ['expected_revision' => (int) $recipe->fresh()->edit_revision])
-        ->assertRedirect(route('recipes.saved', $recipe))
-        ->assertSessionHas('currentReplaceConfirmation');
-
-    $draft->refresh();
-
-    expect($draft->name)->toBe('Experimental Draft');
-
-    $this->actingAs($user)
-        ->post(route('recipes.saved.edit-current', ['recipe' => $recipe]), [
-            'expected_revision' => (int) $recipe->fresh()->edit_revision,
-            'confirm_replace_current' => '1',
-        ])
-        ->assertRedirect(route('recipes.edit', $recipe));
-
-    $draft->refresh();
-
-    expect($draft->name)->toBe('Published Formula');
-});
-
-it('can restore an older saved snapshot as the current saved formula', function () {
-    $user = User::factory()->create();
-    grantRecipeVersionPageHistory($user, 3);
-    $soapFamily = ProductFamily::factory()->create([
-        'slug' => 'soap',
-        'name' => 'Soap',
-    ]);
-    $ingredient = makeSavedRecipeIngredient();
-    $service = app(RecipeWorkbenchService::class);
-
-    $draftVersion = $service->save(
-        $user,
-        $soapFamily,
-        soapVersionDraftPayload($ingredient, 'Formula A'),
-    );
-
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-
-    $service->publish($user, $soapFamily, soapVersionDraftPayload($ingredient, 'Formula A'), $recipe);
-    $service->publish($user, $soapFamily, soapVersionDraftPayload($ingredient, 'Formula B'), $recipe);
-
-    $olderSavedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->where('name', 'Formula A')
-        ->latest('version_number')
-        ->firstOrFail();
-
-    $this->actingAs($user)
-        ->post(route('recipes.saved.restore', ['recipe' => $recipe, 'version' => $olderSavedVersion]), ['expected_revision' => (int) $recipe->fresh()->edit_revision])
-        ->assertRedirect(route('recipes.saved', $recipe));
-
-    $latestSavedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->latest('version_number')
-        ->firstOrFail();
-
-    expect($latestSavedVersion->name)->toBe('Formula A');
-});
-
-it('redirects signed-out users before restoring a saved snapshot', function () {
-    $user = User::factory()->create();
-    $soapFamily = ProductFamily::factory()->create([
-        'slug' => 'soap',
-        'name' => 'Soap',
-    ]);
-    $ingredient = makeSavedRecipeIngredient();
-    $service = app(RecipeWorkbenchService::class);
-
-    $draftVersion = $service->save(
-        $user,
-        $soapFamily,
-        soapVersionDraftPayload($ingredient, 'Formula A'),
-    );
-
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-
-    $service->publish($user, $soapFamily, soapVersionDraftPayload($ingredient, 'Formula A'), $recipe);
-
-    $savedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->latest('version_number')
-        ->firstOrFail();
-
-    $this->post(route('recipes.saved.restore', ['recipe' => $recipe, 'version' => $savedVersion]), ['expected_revision' => (int) $recipe->fresh()->edit_revision])
-        ->assertRedirect(route('login'));
-});
-
-it('rejects the current draft before invoking the legacy saved backup restore service', function () {
-    [$user, $recipe] = createSavedRecipeVersion();
-    $draft = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', true)
-        ->firstOrFail();
-
-    $this->mock(RecipeWorkbenchService::class, function ($mock): void {
-        $mock->shouldNotReceive('restorePublishedFormula');
-    });
-
-    $this->actingAs($user)
-        ->post(route('recipes.saved.restore', [
-            'recipe' => $recipe,
-            'version' => $draft,
-        ]), ['expected_revision' => (int) $recipe->fresh()->edit_revision])
-        ->assertNotFound();
-});
-
-it('preserves the current draft when restoring an older saved snapshot', function () {
-    $user = User::factory()->create();
-    grantRecipeVersionPageHistory($user, 3);
-    $soapFamily = ProductFamily::factory()->create([
-        'slug' => 'soap',
-        'name' => 'Soap',
-    ]);
-    $ingredient = makeSavedRecipeIngredient();
-    $service = app(RecipeWorkbenchService::class);
-
-    $draftVersion = $service->save(
-        $user,
-        $soapFamily,
-        soapVersionDraftPayload($ingredient, 'Formula A'),
-    );
-
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-
-    $service->publish($user, $soapFamily, soapVersionDraftPayload($ingredient, 'Formula A'), $recipe);
-    $service->publish($user, $soapFamily, soapVersionDraftPayload($ingredient, 'Formula B'), $recipe);
-
-    $currentDraft = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', true)
-        ->firstOrFail();
-
-    $currentDraft->update([
-        'name' => 'Experimental Draft',
-    ]);
-
-    $olderSavedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->where('name', 'Formula A')
-        ->latest('version_number')
-        ->firstOrFail();
-
-    $this->actingAs($user)
-        ->post(route('recipes.saved.restore', ['recipe' => $recipe, 'version' => $olderSavedVersion]), ['expected_revision' => (int) $recipe->fresh()->edit_revision])
-        ->assertRedirect(route('recipes.saved', $recipe));
-
-    $currentDraft->refresh();
-
-    expect($currentDraft->name)->toBe('Experimental Draft');
-
-    $latestSavedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->latest('version_number')
-        ->firstOrFail();
-
-    expect($latestSavedVersion->name)->toBe('Formula A');
-});
-
-it('asks for confirmation before replacing the draft with an older recovery snapshot', function () {
-    $user = User::factory()->create();
-    grantRecipeVersionPageHistory($user, 3);
-    $soapFamily = ProductFamily::factory()->create([
-        'slug' => 'soap',
-        'name' => 'Soap',
-    ]);
-    $ingredient = makeSavedRecipeIngredient();
-    $service = app(RecipeWorkbenchService::class);
-
-    $draftVersion = $service->save(
-        $user,
-        $soapFamily,
-        soapVersionDraftPayload($ingredient, 'Formula A'),
-    );
-
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-
-    $service->publish($user, $soapFamily, soapVersionDraftPayload($ingredient, 'Formula A'), $recipe);
-    $service->publish($user, $soapFamily, soapVersionDraftPayload($ingredient, 'Formula B'), $recipe);
-
-    $currentDraft = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', true)
-        ->firstOrFail();
-
-    $currentDraft->update([
-        'name' => 'Experimental Draft',
-    ]);
-
-    $olderSavedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->where('name', 'Formula A')
-        ->latest('version_number')
-        ->firstOrFail();
-
-    $this->actingAs($user)
-        ->post(route('recipes.use-version-as-current', ['recipe' => $recipe, 'version' => $olderSavedVersion]), ['expected_revision' => (int) $recipe->fresh()->edit_revision])
-        ->assertRedirect(route('recipes.saved', $recipe))
-        ->assertSessionHas('currentReplaceConfirmation');
-
-    $currentDraft->refresh();
-
-    expect($currentDraft->name)->toBe('Experimental Draft');
-
-    $this->actingAs($user)
-        ->get(route('recipes.saved', $recipe))
-        ->assertSuccessful()
-        ->assertSee('Replace the current formula?')
-        ->assertSee('name="confirm_replace_current" value="1"', false)
-        ->assertSee('action="'.route('recipes.use-version-as-current', ['recipe' => $recipe, 'version' => $olderSavedVersion]).'"', false);
-
-    $this->actingAs($user)
-        ->post(route('recipes.use-version-as-current', ['recipe' => $recipe, 'version' => $olderSavedVersion]), [
-            'expected_revision' => (int) $recipe->fresh()->edit_revision,
-            'confirm_replace_current' => '1',
-        ])
-        ->assertRedirect(route('recipes.edit', $recipe));
-
-    $currentDraft->refresh();
-
-    expect($currentDraft->name)->toBe('Formula A');
-});
-
-it('redirects signed-out users before replacing the draft with a saved version', function () {
-    $user = User::factory()->create();
-    grantRecipeVersionPageHistory($user, 3);
-    $soapFamily = ProductFamily::factory()->create([
-        'slug' => 'soap',
-        'name' => 'Soap',
-    ]);
-    $ingredient = makeSavedRecipeIngredient();
-    $service = app(RecipeWorkbenchService::class);
-
-    $draftVersion = $service->save(
-        $user,
-        $soapFamily,
-        soapVersionDraftPayload($ingredient, 'Formula A'),
-    );
-
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-
-    $service->publish($user, $soapFamily, soapVersionDraftPayload($ingredient, 'Formula A'), $recipe);
-    $service->publish($user, $soapFamily, soapVersionDraftPayload($ingredient, 'Formula B'), $recipe);
-
-    $olderSavedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->where('name', 'Formula A')
-        ->latest('version_number')
-        ->firstOrFail();
-
-    $this->post(route('recipes.use-version-as-current', ['recipe' => $recipe, 'version' => $olderSavedVersion]), ['expected_revision' => (int) $recipe->fresh()->edit_revision])
-        ->assertRedirect(route('login'));
 });
 
 /**
@@ -2117,7 +1444,7 @@ function createSavedRecipeVersion(): array
 
     $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
 
-    $service->saveAsNewVersion(
+    $service->publish(
         $user,
         $soapFamily,
         soapVersionDraftPayload($ingredient, 'Published Formula'),
@@ -2136,10 +1463,9 @@ function createSavedRecipeVersion(): array
 /**
  * @return array{0: User, 1: Recipe, 2: RecipeVersion}
  */
-function createRecipeWithTwoDistinctSavedVersions(?User $user = null): array
+function createRecipeWithResavedFormula(?User $user = null): array
 {
     $user ??= User::factory()->create();
-    grantRecipeVersionPageHistory($user, 3);
     $soapFamily = ProductFamily::factory()->create([
         'slug' => 'soap-'.fake()->unique()->slug(),
         'name' => 'Soap',
@@ -2167,39 +1493,13 @@ function createRecipeWithTwoDistinctSavedVersions(?User $user = null): array
     $service->publish($user, $soapFamily, soapVersionDraftPayload($oliveOil, 'Formula A'), $recipe);
     $service->publish($user, $soapFamily, soapVersionDraftPayload($coconutOil, 'Formula B'), $recipe);
 
-    $formulaA = RecipeVersion::withoutGlobalScopes()
+    $savedVersion = RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $recipe->id)
         ->where('is_current', false)
-        ->where('name', 'Formula A')
+        ->latest('version_number')
         ->firstOrFail();
 
-    return [$user, $recipe, $formulaA];
-}
-
-function grantRecipeVersionPageHistory(User $user, int $limit): void
-{
-    $hasHistoryPlan = $user->entitlements()
-        ->active()
-        ->whereHas('plan.limits', function ($query) use ($limit): void {
-            $query
-                ->where('key', 'saved_formula_history')
-                ->where('value', '>=', $limit);
-        })
-        ->exists();
-
-    if ($hasHistoryPlan) {
-        return;
-    }
-
-    $plan = Plan::factory()
-        ->hasLimit('saved_formula_history', $limit)
-        ->create();
-
-    $user->entitlements()->create([
-        'plan_id' => $plan->id,
-        'status' => 'active',
-        'starts_at' => now(),
-    ]);
+    return [$user, $recipe, $savedVersion];
 }
 
 function recipeWorkbookXml(string $content): string

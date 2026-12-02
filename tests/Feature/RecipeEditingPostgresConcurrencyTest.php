@@ -72,7 +72,7 @@ it('rejects an old save after a competing transaction commits', function (string
     }
 })->with(['save', 'lock', 'takeover', 'price']);
 
-it('preserves the winning formula when a real publish or restore contends with a stale save', function (string $operation): void {
+it('preserves the winning formula when a real publish contends with a stale save', function (): void {
     if (DB::getDriverName() !== 'pgsql' || ! function_exists('pcntl_fork')) {
         $this->markTestSkipped('Requires an explicitly permitted disposable PostgreSQL database and pcntl.');
     }
@@ -103,7 +103,6 @@ it('preserves the winning formula when a real publish or restore contends with a
     $service = app(RecipeWorkbenchService::class);
     $current = $service->publish($owner, $family, $payload);
     $recipe = Recipe::withoutGlobalScopes()->findOrFail($current->recipe_id);
-    $backup = RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', false)->firstOrFail();
     $current = $service->save($owner, $family, [...$payload, 'name' => 'Unsaved work', 'water_value' => 33], $recipe);
     $token = (string) Str::uuid();
     $baseline = app(RecipeEditingService::class)->acquire($recipe, $owner, $token);
@@ -114,33 +113,23 @@ it('preserves the winning formula when a real publish or restore contends with a
             fn (Recipe $locked): RecipeVersion => $service->save($owner, $family, [...$payload, 'name' => 'Stale loser'], $locked),
             expectedCostingRevision: $baseline['costing_revision'],
         ),
-        function () use ($operation, $recipe, $owner, $token, $baseline, $current, $service, $family, $payload, $backup): void {
-            if ($operation === 'publish') {
-                app(RecipeMutationGuard::class)->run(
-                    $recipe, $owner, $token, $baseline['recipe_revision'], $current->id,
-                    fn (Recipe $locked): RecipeVersion => $service->publish($owner, $family, [...$payload, 'name' => 'Winning publication', 'water_value' => 30], $locked),
-                    expectedCostingRevision: $baseline['costing_revision'],
-                );
-            } else {
-                app(RecipeEditingService::class)->release($recipe, $owner, $token);
-                app(RecipeControlMutationGuard::class)->run(
-                    $recipe, $owner, $baseline['recipe_revision'], 'update',
-                    fn (Recipe $locked): RecipeVersion => $service->restoreCurrentVersion($owner, $locked, $backup->id),
-                );
-            }
-        });
+        fn (): RecipeVersion => app(RecipeMutationGuard::class)->run(
+            $recipe, $owner, $token, $baseline['recipe_revision'], $current->id,
+            fn (Recipe $locked): RecipeVersion => $service->publish($owner, $family, [...$payload, 'name' => 'Winning publication', 'water_value' => 30], $locked),
+            expectedCostingRevision: $baseline['costing_revision'],
+        ));
 
     expect($result['status'])->toBe('validation')
-        ->and($result['fields'])->toContain($operation === 'publish' ? 'edit_revision' : 'editing_lease');
+        ->and($result['fields'])->toContain('edit_revision');
     $versions = RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->get();
     expect($versions->where('is_current', true))->toHaveCount(1);
     expect($versions->where('name', 'Stale loser'))->toHaveCount(0);
-    expect($versions->firstWhere('is_current', true)->name)->toBe($operation === 'publish' ? 'Winning publication' : 'Saved backup');
-    expect($service->currentVersionPayload($recipe->fresh())['waterValue'])->toEqual($operation === 'publish' ? 30 : 38);
+    expect($versions->firstWhere('is_current', true)->name)->toBe('Winning publication');
+    expect($service->currentVersionPayload($recipe->fresh())['waterValue'])->toEqual(30);
     expect($versions->where('is_current', false))->toHaveCount(1);
-    expect($versions->firstWhere('is_current', false)->name)->toBe($operation === 'publish' ? 'Winning publication' : 'Saved backup');
+    expect($versions->firstWhere('is_current', false)->name)->toBe('Winning publication');
     expect($recipe->fresh()->edit_revision)->toBe($baseline['recipe_revision'] + 1);
-})->with(['publish', 'restore']);
+});
 
 it('grants only one reservation when two sessions acquire an absent lease', function (): void {
     if (DB::getDriverName() !== 'pgsql' || ! function_exists('pcntl_fork')) {

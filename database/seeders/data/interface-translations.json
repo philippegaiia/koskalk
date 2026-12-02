@@ -26604,18 +26604,6 @@
     },
     {
       "group": "plans",
-      "key": "limits.saved_formula_history",
-      "text": {
-        "de": "Verlauf gespeicherter Rezepturen",
-        "es": "Historial de fórmulas guardadas",
-        "fr": "Historique des formules enregistrées",
-        "it": "Cronologia delle formule salvate",
-        "nl": "Geschiedenis van opgeslagen formules",
-        "pt_BR": "Histórico de fórmulas salvas"
-      }
-    },
-    {
-      "group": "plans",
       "key": "limits.value",
       "text": {
         "de": "Limit",

@@ -706,7 +706,7 @@ it('reloads weight mode cosmetic drafts without losing saved item weights', func
         ->and((float) $item->percentage)->toBe(100.0);
 });
 
-it('keeps cosmetic phases when duplicating and restoring saved formulas', function () {
+it('keeps cosmetic phases when duplicating a saved formula', function () {
     $user = User::factory()->create();
     $cosmeticFamily = ProductFamily::factory()->create([
         'name' => 'Cosmetic',
@@ -734,24 +734,10 @@ it('keeps cosmetic phases when duplicating and restoring saved formulas', functi
         ]),
     );
     $recipe = Recipe::withoutGlobalScopes()->findOrFail($savedVersion->recipe_id);
-    $publishedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->firstOrFail();
-
     $duplicate = $service->duplicateRecipe($user, $recipe);
-    $service->restoreCurrentVersion($user, $recipe, $publishedVersion->id);
 
     expect(RecipePhase::withoutGlobalScopes()
         ->where('recipe_version_id', $duplicate->id)
-        ->pluck('slug')
-        ->all())->toContain('phase_a', 'cool_down');
-
-    expect(RecipePhase::withoutGlobalScopes()
-        ->where('recipe_version_id', RecipeVersion::withoutGlobalScopes()
-            ->where('recipe_id', $recipe->id)
-            ->where('is_current', true)
-            ->value('id'))
         ->pluck('slug')
         ->all())->toContain('phase_a', 'cool_down');
 });

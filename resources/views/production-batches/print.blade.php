@@ -6,9 +6,6 @@
         : rtrim(rtrim(number_format((float) $value, $decimals, '.', ''), '0'), '.');
     $formatMoney = static fn (mixed $value, string $currency): string => $formatNumber($value, 2).' '.$currency;
     $formatQuantity = static fn (mixed $value, string $unit): string => $formatNumber($value, $unit === 'g' ? 0 : 2).' '.$unit;
-    $versionLabel = $productionBatch->recipe_version_number
-        ? __('batch_log.snapshot.version', ['number' => $productionBatch->recipe_version_number])
-        : __('batch_log.snapshot.saved_formula');
     $sizeSuffix = filled($productionBatch->product_size_label_snapshot) ? ' · '.$productionBatch->product_size_label_snapshot : '';
     $batchTitle = $productionBatch->recipe_name.$sizeSuffix;
 @endphp
@@ -39,7 +36,7 @@
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{{ __('batch_log.snapshot.eyebrow') }}</p>
                         <h1 class="mt-1 text-2xl font-semibold text-slate-950">{{ $batchTitle }}</h1>
-                        <p class="mt-1 text-xs text-slate-600">{{ $versionLabel }}</p>
+                        <p class="mt-1 text-xs text-slate-600">{{ __('batch_log.snapshot.saved_formula') }}</p>
                     </div>
 
                     <dl class="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-2 gap-y-1 text-xs text-slate-700 sm:text-right">

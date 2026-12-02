@@ -5,8 +5,6 @@
 
 @section('content')
     @php
-        /** @var array<string, string>|null $currentReplaceConfirmation */
-        $currentReplaceConfirmation = session('currentReplaceConfirmation');
         $printQuery = [
             'recipe' => $recipe->public_id,
             'oil_weight' => $selectedOilWeight,
@@ -24,19 +22,10 @@
         $canRecordProduction = (bool) ($canRecordProduction ?? false);
         $canUpdateRecipe = (bool) ($canUpdateRecipe ?? false);
         $canDuplicateRecipe = (bool) ($canDuplicateRecipe ?? false);
-        $canRestoreVersion = (bool) ($canRestoreVersion ?? false);
-        $isHistorical = (bool) ($isHistorical ?? false);
-        if ($isHistorical) {
-            $printQuery['version'] = $version->public_id;
-        }
         $productionPreview = $productionPreview ?? null;
         $productionBatches = $productionBatches ?? null;
         $batchSearch = $batchSearch ?? '';
-        $otherSavedVersions = collect($recoverySnapshots ?? [])
-            ->reject(fn (array $savedVersion): bool => (bool) ($savedVersion['is_current'] ?? false));
-        $sheetRoute = $isHistorical
-            ? route('recipes.version', ['recipe' => $recipe, 'version' => $version])
-            : route('recipes.saved', ['recipe' => $recipe]);
+        $sheetRoute = route('recipes.saved', $recipe);
         $isCosmeticFormula = $recipe->productFamily?->calculation_basis === 'total_formula';
         $formatNumber = fn (mixed $value, int $precision = 2): string => rtrim(rtrim(number_format((float) $value, $precision, '.', ''), '0'), '.');
         $formatMoney = fn (mixed $value, string $currency): string => $formatNumber($value, 2).' '.$currency;
@@ -56,56 +45,17 @@
             <p role="alert">{{ $message }}</p>
         @enderror
 
-        @if ($canUpdateRecipe && is_array($currentReplaceConfirmation))
-            <section class="rounded-xl border border-[var(--color-warning-soft)] bg-[var(--color-warning-soft)]/35 p-5">
-                <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div class="min-w-0">
-                        <p class="sk-eyebrow">{{ __('formula_documents.replace_confirmation.eyebrow') }}</p>
-                        <h2 class="mt-2 text-lg font-semibold text-[var(--color-ink-strong)]">
-                            {{ $currentReplaceConfirmation['title'] ?? __('formula_documents.replace_confirmation.title') }}
-                        </h2>
-                        <p class="mt-2 max-w-3xl text-sm leading-7 text-[var(--color-ink-soft)]">
-                            {{ $currentReplaceConfirmation['body'] ?? __('formula_documents.replace_confirmation.body') }}
-                        </p>
-                    </div>
-
-                    <div class="flex flex-wrap gap-2">
-                        <form method="POST" action="{{ $currentReplaceConfirmation['action_url'] ?? route('recipes.saved', $recipe) }}">
-                            @csrf
-                            <input type="hidden" name="expected_revision" value="{{ $recipe->edit_revision }}">
-                            <input type="hidden" name="confirm_replace_current" value="1" />
-                            <button type="submit" class="sk-btn sk-btn-primary min-h-11">
-                                {{ $currentReplaceConfirmation['action_label'] ?? __('formula_documents.replace_confirmation.action') }}
-                            </button>
-                        </form>
-                        <a href="{{ route('recipes.saved', $recipe) }}" class="sk-btn sk-btn-outline min-h-11">
-                            {{ __('formula_documents.replace_confirmation.keep') }}
-                        </a>
-                    </div>
-                </div>
-            </section>
-        @endif
-
         <section class="sk-card p-5">
             <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                 <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-center gap-2">
                         <p class="sk-eyebrow">{{ __('formula_documents.title') }}</p>
-                        @if ($isHistorical)
-                            <span class="rounded-full border border-[var(--color-warning-soft)] bg-[var(--color-warning-soft)] px-3 py-1 text-xs font-medium text-[var(--color-ink-strong)]">{{ __('formula_documents.states.history') }}</span>
-                        @else
-                            <span class="rounded-full border border-[var(--color-success-soft)] bg-[var(--color-success-soft)] px-3 py-1 text-xs font-medium text-[var(--color-success-strong)]">{{ __('formula_documents.states.saved') }}</span>
-                        @endif
+                        <span class="rounded-full border border-[var(--color-success-soft)] bg-[var(--color-success-soft)] px-3 py-1 text-xs font-medium text-[var(--color-success-strong)]">{{ __('formula_documents.states.saved') }}</span>
                     </div>
                     <h1 class="mt-2 text-2xl font-semibold text-[var(--color-ink-strong)]">{{ $recipe->name }}</h1>
                     <p class="mt-2 max-w-3xl text-sm text-[var(--color-ink-soft)]">{{ __('formula_documents.intro') }}</p>
 
                     <div class="mt-4 flex flex-wrap gap-2">
-                        @if ($isHistorical)
-                            <a href="{{ route('recipes.saved', $recipe) }}" class="sk-btn sk-btn-outline min-h-11">
-                                {{ __('formula_documents.actions.back_to_current') }}
-                            </a>
-                        @endif
                         <a href="{{ route('recipes.edit', $recipe) }}" class="sk-btn sk-btn-outline min-h-11">
                             {{ __('formula_documents.actions.open') }}
                         </a>
@@ -184,40 +134,6 @@
                 </form>
             </div>
         </section>
-
-        @if ($otherSavedVersions->isNotEmpty())
-            <details class="sk-card p-5">
-                <summary class="cursor-pointer text-sm font-semibold text-[var(--color-ink-strong)]">{{ __('formula_documents.history.title') }}</summary>
-
-                <div class="mt-4 space-y-3">
-                    @foreach ($otherSavedVersions as $savedVersion)
-                        <article class="flex flex-col gap-3 rounded-xl border border-[var(--color-line)] p-4 sm:flex-row sm:items-center sm:justify-between">
-                            <div>
-                                <p class="font-medium text-[var(--color-ink-strong)]">{{ __('formula_documents.history.entry') }}</p>
-                                <p class="numeric mt-1 text-xs text-[var(--color-ink-soft)]">
-                                    {{ filled($savedVersion['saved_at'] ?? null) ? \Illuminate\Support\Carbon::parse($savedVersion['saved_at'])->format('Y-m-d H:i') : __('formula_documents.history.date_not_recorded') }}
-                                </p>
-                            </div>
-
-                            <div class="flex flex-wrap gap-2">
-                                <a href="{{ route('recipes.version', ['recipe' => $recipe, 'version' => $savedVersion['public_id']]) }}" class="inline-flex rounded-full border border-[var(--color-line)] px-4 py-2 text-sm font-medium text-[var(--color-ink-soft)] transition hover:bg-[var(--color-panel)]">
-                                    {{ __('formula_documents.actions.view_saved') }}
-                                </a>
-                                @if ($canRestoreVersion)
-                                    <form method="POST" action="{{ route('recipes.use-version-as-current', ['recipe' => $recipe, 'version' => $savedVersion['public_id']]) }}">
-                                        @csrf
-                                        <input type="hidden" name="expected_revision" value="{{ $recipe->edit_revision }}">
-                                        <button type="submit" class="sk-btn sk-btn-outline min-h-11">
-                                            {{ __('formula_documents.actions.use_as_current') }}
-                                        </button>
-                                    </form>
-                                @endif
-                            </div>
-                        </article>
-                    @endforeach
-                </div>
-            </details>
-        @endif
 
         @include('recipes.partials.version-sheet', [
             'formulaDocument' => $formulaDocument,

@@ -18,14 +18,11 @@ use App\Models\Workspace;
 use App\Services\MediaStorage;
 use App\Services\RecipeContentPersistenceService;
 use App\Services\RecipeContentUpdater;
-use App\Services\RecipeVersionDeletionService;
 use App\Services\RecipeWorkbenchService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
-use Mockery\MockInterface;
 
 uses(RefreshDatabase::class);
 
@@ -49,7 +46,7 @@ it('publishes the current draft and opens a fresh draft when saving as a new ver
 
     $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
 
-    $newDraft = $service->saveAsNewVersion($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, [
+    $newDraft = $service->publish($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, [
         'name' => 'Published Formula',
         'water_value' => 33,
     ]), $recipe);
@@ -298,259 +295,6 @@ it('keeps liquid formulas saved below the current superfat floor readable', func
         ->and($snapshot['calculation']['lye']['superfat_percentage'])->toBe(-22.0);
 });
 
-it('replaces the working draft with the selected saved version using the same workbench payload shape', function () {
-    $user = User::factory()->create();
-    $soapFamily = ProductFamily::factory()->create([
-        'slug' => 'soap',
-        'name' => 'Soap',
-    ]);
-    $oil = recipeWorkbenchLifecycleOil();
-
-    IngredientSapProfile::factory()->create([
-        'ingredient_id' => $oil->id,
-        'koh_sap_value' => 0.188,
-    ]);
-
-    $service = app(RecipeWorkbenchService::class);
-    $draftVersion = $service->save($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, [
-        'name' => 'Original Draft',
-        'water_value' => 31,
-        'superfat' => 4,
-    ]));
-
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-
-    $service->saveAsNewVersion($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, [
-        'name' => 'Published Baseline',
-        'exposure_mode' => 'leave_on',
-        'water_mode' => 'lye_ratio',
-        'water_value' => 2.1,
-        'superfat' => 7,
-        'manufacturing_instructions' => '<p>Published baseline procedure.</p>',
-    ]), $recipe);
-
-    $publishedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->latest('version_number')
-        ->firstOrFail();
-
-    $expectedPayload = $service->versionPayload($recipe, $publishedVersion->id);
-
-    $service->save($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, [
-        'name' => 'Published Baseline',
-        'exposure_mode' => 'leave_on',
-        'water_mode' => 'lye_ratio',
-        'water_value' => 2.1,
-        'superfat' => 7,
-        'manufacturing_instructions' => '<p>Current revised procedure.</p>',
-    ]), $recipe);
-
-    $service->restoreCurrentVersion($user, $recipe, $publishedVersion->id);
-
-    $actualPayload = $service->currentVersionPayload($recipe->fresh());
-
-    expect($actualPayload)->not->toBeNull()
-        ->and($expectedPayload['manufacturingInstructions'])->toBe('<p>Published baseline procedure.</p>')
-        ->and(recipeWorkbenchComparableDraftPayload($actualPayload))
-        ->toEqual(recipeWorkbenchComparableDraftPayload($expectedPayload))
-        ->and($actualPayload['manufacturingInstructions'])->toBe('<p>Published baseline procedure.</p>')
-        ->and($recipe->fresh()->manufacturing_instructions)->toBe('<p>Published baseline procedure.</p>')
-        ->and($actualPayload['recipe']['is_current'])->toBeTrue()
-        ->and($actualPayload['recipe']['version_number'])->toBeGreaterThan($publishedVersion->version_number)
-        ->and($actualPayload['catalogReview']['needs_review'])->toBeFalse();
-});
-
-it('detects instructions-only differences before replacing the current version', function () {
-    $user = User::factory()->create();
-    $soapFamily = ProductFamily::factory()->create([
-        'slug' => 'soap',
-        'name' => 'Soap',
-    ]);
-    $oil = recipeWorkbenchLifecycleOil();
-
-    IngredientSapProfile::factory()->create([
-        'ingredient_id' => $oil->id,
-        'koh_sap_value' => 0.188,
-    ]);
-
-    $service = app(RecipeWorkbenchService::class);
-    $originalPayload = recipeWorkbenchLifecyclePayload($oil, [
-        'manufacturing_instructions' => '<p>Original comparison procedure.</p>',
-    ]);
-    $draftVersion = $service->save($user, $soapFamily, $originalPayload);
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-    $service->publish($user, $soapFamily, $originalPayload, $recipe);
-
-    $publishedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->firstOrFail();
-
-    $service->save($user, $soapFamily, [
-        ...$originalPayload,
-        'manufacturing_instructions' => '<p>Revised comparison procedure.</p>',
-    ], $recipe);
-
-    expect($service->currentVersionWouldBeReplacedByVersion($recipe, $publishedVersion->id))->toBeTrue();
-});
-
-it('publishes after restoring a recovery snapshot without reusing the recovery version number', function () {
-    $user = User::factory()->create();
-    grantLifecycleSavedFormulaHistory($user, 3);
-    $soapFamily = ProductFamily::factory()->create([
-        'slug' => 'soap',
-        'name' => 'Soap',
-    ]);
-    $oil = recipeWorkbenchLifecycleOil();
-
-    IngredientSapProfile::factory()->create([
-        'ingredient_id' => $oil->id,
-        'koh_sap_value' => 0.188,
-    ]);
-
-    $service = app(RecipeWorkbenchService::class);
-    $draftVersion = $service->save($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, [
-        'name' => 'Formula A',
-        'manufacturing_instructions' => '<p>Formula A procedure.</p>',
-    ]));
-
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-
-    $service->publish($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, [
-        'name' => 'Formula A',
-        'manufacturing_instructions' => '<p>Formula A procedure.</p>',
-    ]), $recipe);
-    $service->publish($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, [
-        'name' => 'Formula B',
-        'manufacturing_instructions' => '<p>Formula B procedure.</p>',
-    ]), $recipe);
-
-    $olderSavedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->where('name', 'Formula A')
-        ->latest('version_number')
-        ->firstOrFail();
-
-    $restoredVersion = $service->restorePublishedFormula($user, $recipe, $olderSavedVersion->id);
-    $newDraft = $service->publish($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, [
-        'name' => 'Published After Restore',
-    ]), $recipe);
-
-    expect($newDraft->is_current)->toBeTrue()
-        ->and($restoredVersion->manufacturing_instructions)->toBe('<p>Formula A procedure.</p>')
-        ->and($newDraft->version_number)->toBeGreaterThan($restoredVersion->version_number);
-});
-
-it('restores costing before pruning the oldest saved snapshot at plan capacity', function (): void {
-    Storage::fake('local');
-    config(['media.recipe_disk' => 'local']);
-
-    [$user, $soapFamily, $oil] = recipeHistoryLifecycleContext();
-    grantLifecycleSavedFormulaHistory($user, 3);
-    $service = app(RecipeWorkbenchService::class);
-    $draftVersion = $service->save($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, [
-        'name' => 'Formula A',
-    ]));
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-    $mediaPath = MediaStorage::recipeDirectory($recipe, 'rich-content').'/restored-at-capacity.webp';
-    $formulaAInstructions = '<p><img data-id="'.$mediaPath.'"></p>';
-    Storage::disk('local')->put($mediaPath, 'restored-at-capacity-image');
-
-    foreach (['Formula A', 'Formula B', 'Formula C', 'Formula D'] as $name) {
-        $service->publish($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, [
-            'name' => $name,
-            'manufacturing_instructions' => $name === 'Formula A'
-                ? $formulaAInstructions
-                : '<p>'.$name.' procedure.</p>',
-        ]), $recipe);
-    }
-
-    $oldestSavedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->oldest('version_number')
-        ->firstOrFail();
-    attachRecipeLifecycleCosting($user, $oldestSavedVersion, $oil);
-
-    expect(RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->count())->toBe(4);
-
-    $restoredVersion = $service->restorePublishedFormula($user, $recipe, $oldestSavedVersion->id);
-    $restoredCosting = RecipeVersionCosting::query()
-        ->with(['items', 'packagingItems'])
-        ->where('recipe_version_id', $restoredVersion->id)
-        ->where('user_id', $user->id)
-        ->first();
-
-    expect(RecipeVersion::withoutGlobalScopes()->find($oldestSavedVersion->id))->toBeNull()
-        ->and(RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', false)->count())->toBe(4)
-        ->and(RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', true)->count())->toBe(1)
-        ->and($restoredVersion->name)->toBe('Formula A')
-        ->and($restoredVersion->manufacturing_instructions)->toBe($formulaAInstructions)
-        ->and(Storage::disk('local')->exists($mediaPath))->toBeTrue()
-        ->and($restoredCosting)->toBeInstanceOf(RecipeVersionCosting::class)
-        ->and($restoredCosting?->oil_weight_for_costing)->toBe('1250.000')
-        ->and($restoredCosting?->oil_unit_for_costing)->toBe('g')
-        ->and($restoredCosting?->units_produced)->toBe(24)
-        ->and($restoredCosting?->currency)->toBe('EUR')
-        ->and($restoredCosting?->items)->toHaveCount(1)
-        ->and($restoredCosting?->items->first()?->ingredient_id)->toBe($oil->id)
-        ->and($restoredCosting?->items->first()?->phase_key)->toBe('saponified_oils')
-        ->and($restoredCosting?->items->first()?->position)->toBe(1)
-        ->and($restoredCosting?->items->first()?->price_per_kg)->toBe('8.5000')
-        ->and($restoredCosting?->packagingItems)->toHaveCount(1)
-        ->and($restoredCosting?->packagingItems->first()?->name)->toBe('Bottle')
-        ->and($restoredCosting?->packagingItems->first()?->unit_cost)->toBe('1.2000')
-        ->and($restoredCosting?->packagingItems->first()?->quantity)->toBe('10.000');
-});
-
-it('rolls back the restored formula and costing when retention pruning fails', function (): void {
-    [$user, $soapFamily, $oil] = recipeHistoryLifecycleContext();
-    grantLifecycleSavedFormulaHistory($user, 3);
-    $service = app(RecipeWorkbenchService::class);
-    $draftVersion = $service->save($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, [
-        'name' => 'Formula A',
-    ]));
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-    $service->publish($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, [
-        'name' => 'Formula A',
-    ]), $recipe);
-    $sourceVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->firstOrFail();
-    $sourceCosting = attachRecipeLifecycleCosting($user, $sourceVersion, $oil);
-    $versionIdsBeforeRestore = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->orderBy('id')
-        ->pluck('id')
-        ->all();
-
-    $this->mock(RecipeVersionDeletionService::class, function (MockInterface $mock): void {
-        $mock->shouldReceive('pruneHiddenRecoverySnapshots')
-            ->once()
-            ->andThrow(new RuntimeException('Forced pruning failure.'));
-    });
-
-    expect(fn (): RecipeVersion => app(RecipeWorkbenchService::class)
-        ->restorePublishedFormula($user, $recipe, $sourceVersion->id))
-        ->toThrow(RuntimeException::class, 'Forced pruning failure.');
-
-    expect(RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->orderBy('id')
-        ->pluck('id')
-        ->all())->toBe($versionIdsBeforeRestore)
-        ->and(RecipeVersionCosting::query()->where('recipe_version_id', $sourceVersion->id)->value('id'))->toBe($sourceCosting->id)
-        ->and(RecipeVersionCosting::query()->where('user_id', $user->id)->count())->toBe(1)
-        ->and(RecipeVersionCostingItem::query()->count())->toBe(1)
-        ->and(RecipeVersionCostingPackagingItem::query()->count())->toBe(1);
-});
-
 it('keeps only the latest saved snapshot and current version on the free plan', function (): void {
     [$user, $soapFamily, $oil] = recipeHistoryLifecycleContext();
     $service = app(RecipeWorkbenchService::class);
@@ -567,34 +311,6 @@ it('keeps only the latest saved snapshot and current version on the free plan', 
 
     expect(RecipeVersion::withoutGlobalScopes()->find($oldestSavedVersionId))->toBeNull()
         ->and(RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', false)->pluck('name')->all())->toBe(['Formula B'])
-        ->and(RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', true)->count())->toBe(1);
-});
-
-it('keeps the latest save plus three earlier saves for a plan limit of three', function (): void {
-    [$user, $soapFamily, $oil] = recipeHistoryLifecycleContext();
-    grantLifecycleSavedFormulaHistory($user, 3);
-    $service = app(RecipeWorkbenchService::class);
-    $draftVersion = $service->save($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, ['name' => 'Formula A']));
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-
-    foreach (['Formula A', 'Formula B', 'Formula C', 'Formula D'] as $name) {
-        $service->publish($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, ['name' => $name]), $recipe);
-    }
-
-    $oldestSavedVersionId = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->oldest('version_number')
-        ->value('id');
-
-    expect(RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', false)->count())->toBe(4)
-        ->and(RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', true)->count())->toBe(1);
-
-    $service->publish($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, ['name' => 'Formula E']), $recipe);
-
-    expect(RecipeVersion::withoutGlobalScopes()->find($oldestSavedVersionId))->toBeNull()
-        ->and(RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', false)->orderBy('version_number')->pluck('name')->all())
-        ->toBe(['Formula B', 'Formula C', 'Formula D', 'Formula E'])
         ->and(RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', true)->count())->toBe(1);
 });
 
@@ -652,31 +368,6 @@ it('prunes published versions once every referenced production snapshot is compl
     expect(RecipeVersion::withoutGlobalScopes()->find($referencedVersion->id))->toBeNull()
         ->and(RecipeVersion::withoutGlobalScopes()->where('recipe_id', $recipe->id)->where('is_current', false)->pluck('name')->all())
         ->toBe(['Formula B']);
-});
-
-it('blocks manual version deletion while an incomplete production snapshot still references it', function (): void {
-    [$user, $soapFamily, $oil] = recipeHistoryLifecycleContext();
-    $service = app(RecipeWorkbenchService::class);
-    $draftVersion = $service->save($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, ['name' => 'Formula A']));
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-
-    $service->publish($user, $soapFamily, recipeWorkbenchLifecyclePayload($oil, ['name' => 'Formula A']), $recipe);
-    $referencedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->firstOrFail();
-    $workspace = Workspace::factory()->for($user, 'owner')->create();
-
-    ProductionRun::factory()
-        ->for($workspace)
-        ->for($recipe)
-        ->for($referencedVersion, 'recipeVersion')
-        ->create();
-
-    expect(fn () => app(RecipeVersionDeletionService::class)->delete($recipe, $referencedVersion))
-        ->toThrow(ValidationException::class);
-
-    expect(RecipeVersion::withoutGlobalScopes()->find($referencedVersion->id))->not->toBeNull();
 });
 
 it('deletes media orphaned when the free plan prunes an older saved snapshot', function (): void {

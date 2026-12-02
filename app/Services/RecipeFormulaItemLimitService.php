@@ -55,14 +55,6 @@ class RecipeFormulaItemLimitService
     /**
      * @param  array<string, mixed>  $normalizedPayload
      */
-    public function assertRestoreAllowed(User $user, array $normalizedPayload): void
-    {
-        $this->assertAllowed($normalizedPayload, $this->limitFor($user));
-    }
-
-    /**
-     * @param  array<string, mixed>  $normalizedPayload
-     */
     private function assertAllowed(array $normalizedPayload, ?int $limit): void
     {
         if ($limit === null) {

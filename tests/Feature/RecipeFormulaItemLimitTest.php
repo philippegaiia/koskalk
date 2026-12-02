@@ -175,7 +175,7 @@ it('rejects an over-limit update before replacing existing formula rows', functi
             ->all())->toBe($itemIds);
 });
 
-it('rejects duplicate and restore operations when their source exceeds the current limit', function (): void {
+it('rejects duplication when the source exceeds the current limit', function (): void {
     $user = formulaLimitUser(40);
     $cosmeticFamily = formulaLimitCosmeticFamily();
     $ingredients = Ingredient::factory()->count(31)->create();
@@ -184,17 +184,11 @@ it('rejects duplicate and restore operations when their source exceeds the curre
     $version = $service->save($user, $cosmeticFamily, $payload);
     $recipe = Recipe::withoutGlobalScopes()->findOrFail($version->recipe_id);
     $service->publish($user, $cosmeticFamily, $payload, $recipe);
-    $publishedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->firstOrFail();
     $newPlan = Plan::factory()->hasLimit('formula_items_per_recipe', 30)->create();
     $user->entitlements()->latest('id')->firstOrFail()->update(['plan_id' => $newPlan->id]);
     $recipeCount = Recipe::withoutGlobalScopes()->count();
 
     expect(fn () => $service->duplicateRecipe($user, $recipe))
-        ->toThrow(ValidationException::class, '31 ingredient lines')
-        ->and(fn () => $service->restorePublishedFormula($user, $recipe, $publishedVersion->id))
         ->toThrow(ValidationException::class, '31 ingredient lines')
         ->and(Recipe::withoutGlobalScopes()->count())->toBe($recipeCount);
 });

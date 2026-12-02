@@ -1114,9 +1114,6 @@ it('cleans first-action media when the outer quota transaction fails', function 
             });
         });
     $entitlementService->shouldReceive('assertCanCreateRecipeInWorkspace')->once();
-    $entitlementService->shouldReceive('savedFormulaHistoryLimitFor')
-        ->zeroOrMoreTimes()
-        ->andReturn(0);
 
     $this->actingAs($user);
     $temporaryId = '018fa7f2-91aa-74a5-a665-18f8f3bf42d6';
@@ -1960,7 +1957,7 @@ it('preserves ingredient order across draft and saved versions', function () {
     $draftVersion = $service->save($user, $soapFamily, $payload);
     $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
 
-    $service->saveAsNewVersion($user, $soapFamily, $payload, $recipe);
+    $service->publish($user, $soapFamily, $payload, $recipe);
 
     $publishedVersion = RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $recipe->id)
@@ -2200,58 +2197,6 @@ it('flags the catalog-backed initial payload when linked chemistry changes', fun
 
     expect($service->currentVersionPayloadUsingCatalog($recipe, [])['catalogReview']['needs_review'])
         ->toBeTrue();
-});
-
-it('loads a saved version for comparison', function () {
-    $user = User::factory()->create();
-    $soapFamily = ProductFamily::factory()->create([
-        'slug' => 'soap',
-        'name' => 'Soap',
-    ]);
-    $ingredient = makeCarrierOilIngredient();
-
-    IngredientSapProfile::factory()->create([
-        'ingredient_id' => $ingredient->id,
-        'koh_sap_value' => 0.188,
-    ]);
-
-    $service = app(RecipeWorkbenchService::class);
-    $draftVersion = $service->save(
-        $user,
-        $soapFamily,
-        workbenchSoapDraftPayload($ingredient, name: 'Baseline Draft'),
-    );
-
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-
-    $savedDraft = $service->saveAsNewVersion(
-        $user,
-        $soapFamily,
-        workbenchSoapDraftPayload($ingredient, name: 'Published Formula'),
-        $recipe,
-    );
-
-    $publishedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->latest('version_number')
-        ->firstOrFail();
-
-    $this->actingAs($user);
-
-    $component = app(RecipeWorkbench::class);
-    $component->recipeId = $savedDraft->recipe_id;
-    $component->mount($recipe);
-    $component->beginEditing((string) Str::uuid());
-
-    $result = $component->comparisonVersion(
-        $publishedVersion->id,
-        app(RecipeWorkbenchService::class),
-    );
-
-    expect($result['ok'])->toBeTrue()
-        ->and($result['snapshot']['draft']['formulaName'])->toBe('Published Formula')
-        ->and($result['snapshot']['calculation'])->not->toBeNull();
 });
 
 it('saves recipe content through the standalone filament form', function () {
@@ -5719,113 +5664,6 @@ it('keeps a shared rich content attachment when it is moved between recipe edito
         ->and($recipe->fresh()->description)->toContain($sharedAttachment)
         ->and($recipe->fresh()->manufacturing_instructions)->not->toContain($sharedAttachment);
 })->skip('Inline recipe images were replaced by reusable Media Library selections.');
-
-it('keeps comparison snapshots aligned with the version payload and backend calculation', function () {
-    $user = User::factory()->create();
-    $soapFamily = ProductFamily::factory()->create([
-        'slug' => 'soap',
-        'name' => 'Soap',
-    ]);
-    $ingredient = makeCarrierOilIngredient();
-
-    IngredientSapProfile::factory()->create([
-        'ingredient_id' => $ingredient->id,
-        'koh_sap_value' => 0.188,
-    ]);
-
-    $service = app(RecipeWorkbenchService::class);
-    $draftVersion = $service->save(
-        $user,
-        $soapFamily,
-        workbenchSoapDraftPayload($ingredient, name: 'Comparison Draft'),
-    );
-
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-
-    $service->saveAsNewVersion(
-        $user,
-        $soapFamily,
-        workbenchSoapDraftPayload($ingredient, name: 'Comparison Baseline'),
-        $recipe,
-    );
-
-    $publishedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->latest('version_number')
-        ->firstOrFail();
-
-    $expectedSnapshot = $service->versionSnapshot($recipe, $publishedVersion->id);
-
-    $this->actingAs($user);
-
-    $component = app(RecipeWorkbench::class);
-    $component->recipeId = $recipe->id;
-    $component->mount($recipe);
-    $component->beginEditing((string) Str::uuid());
-
-    $result = $component->comparisonVersion(
-        $publishedVersion->id,
-        $service,
-    );
-
-    expect($result['ok'])->toBeTrue()
-        ->and($result['snapshot'])->toEqual($expectedSnapshot);
-});
-
-it('loads saved versions with the same snapshot contract used for comparison', function () {
-    $user = User::factory()->create();
-    $soapFamily = ProductFamily::factory()->create([
-        'slug' => 'soap',
-        'name' => 'Soap',
-    ]);
-    $ingredient = makeCarrierOilIngredient();
-
-    IngredientSapProfile::factory()->create([
-        'ingredient_id' => $ingredient->id,
-        'koh_sap_value' => 0.188,
-    ]);
-
-    $service = app(RecipeWorkbenchService::class);
-    $draftVersion = $service->save(
-        $user,
-        $soapFamily,
-        workbenchSoapDraftPayload($ingredient, name: 'Workbench Draft'),
-    );
-
-    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-
-    $service->saveAsNewVersion(
-        $user,
-        $soapFamily,
-        workbenchSoapDraftPayload($ingredient, name: 'Opened Baseline'),
-        $recipe,
-    );
-
-    $publishedVersion = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->latest('version_number')
-        ->firstOrFail();
-
-    $expectedSnapshot = $service->versionSnapshot($recipe, $publishedVersion->id);
-
-    $this->actingAs($user);
-
-    $component = app(RecipeWorkbench::class);
-    $component->recipeId = $recipe->id;
-    $component->mount($recipe);
-    $component->beginEditing((string) Str::uuid());
-
-    $result = $component->loadVersion(
-        $publishedVersion->id,
-        $service,
-    );
-
-    expect($result['ok'])->toBeTrue()
-        ->and($result['snapshot'])->toEqual($expectedSnapshot)
-        ->and($result['message'])->toContain('Saved version loaded');
-});
 
 it('returns no soap calculation preview for blend-only formulas', function () {
     ProductFamily::factory()->create([

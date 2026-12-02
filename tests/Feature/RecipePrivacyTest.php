@@ -6,7 +6,6 @@ use App\Livewire\Dashboard\RecipesIndex;
 use App\Livewire\Dashboard\RecipeWorkbench;
 use App\Models\ProductFamily;
 use App\Models\Recipe;
-use App\Models\RecipeVersion;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceMember;
@@ -212,40 +211,6 @@ test('workspace members cannot discover formula names without collaboration', fu
     WorkspaceMemberRole::Admin,
 ]);
 
-test('workspace members cannot delete an owner formula version by public id', function (WorkspaceMemberRole $role) {
-    $owner = User::factory()->create();
-    $company = Workspace::factory()->for($owner, 'owner')->create();
-    $member = User::factory()->create();
-    WorkspaceMember::factory()->for($company)->for($member)->create([
-        'role' => $role,
-    ]);
-    $recipe = Recipe::factory()->create([
-        'workspace_id' => $company->id,
-        'owner_type' => OwnerType::Workspace,
-        'owner_id' => $company->id,
-    ]);
-    $version = RecipeVersion::factory()->for($recipe)->create([
-        'workspace_id' => $company->id,
-        'owner_type' => OwnerType::Workspace,
-        'owner_id' => $company->id,
-        'is_current' => false,
-        'name' => 'Confidential Version',
-    ]);
-
-    $this->actingAs($member)
-        ->delete(route('recipes.versions.destroy', [$recipe, $version]), [
-            'expected_revision' => (int) $recipe->fresh()->edit_revision,
-            'confirm_name' => $version->name,
-        ])
-        ->assertForbidden();
-
-    expect($version->fresh())->not->toBeNull();
-})->with([
-    WorkspaceMemberRole::Viewer,
-    WorkspaceMemberRole::Editor,
-    WorkspaceMemberRole::Admin,
-]);
-
 test('formula mutation services reject members without collaboration without relying on the caller', function (string $operation) {
     $owner = User::factory()->create();
     $company = Workspace::factory()->for($owner, 'owner')->create();
@@ -264,7 +229,6 @@ test('formula mutation services reject members without collaboration without rel
         'save' => $service->save($member, $productFamily, [], $recipe),
         'publish' => $service->publish($member, $productFamily, [], $recipe),
         'duplicate' => $service->duplicateRecipe($member, $recipe),
-        'restore' => $service->restorePublishedFormula($member, $recipe, 1),
         'costing' => $service->saveCosting($member, $recipe, []),
     })->toThrow(AuthorizationException::class);
-})->with(['save', 'publish', 'duplicate', 'restore', 'costing']);
+})->with(['save', 'publish', 'duplicate', 'costing']);

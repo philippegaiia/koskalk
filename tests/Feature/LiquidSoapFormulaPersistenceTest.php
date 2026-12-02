@@ -287,7 +287,7 @@ function liquidSoapRecipeWithChangedDraft(): array
 
     $draft = $service->save($user, $family, liquidSoapFormulaPayload($oil, $productType));
     $recipe = Recipe::withoutGlobalScopes()->findOrFail($draft->recipe_id);
-    $service->saveAsNewVersion($user, $family, liquidSoapFormulaPayload($oil, $productType), $recipe);
+    $service->publish($user, $family, liquidSoapFormulaPayload($oil, $productType), $recipe);
     $service->save($user, $family, liquidSoapFormulaPayload($oil, $productType, [
         'liquid_process' => ['first_dilution_percentage' => 40, 'final_dilution_percentage' => 30],
     ]), $recipe);
@@ -309,37 +309,6 @@ function liquidSoapCurrentProcess(Recipe $recipe): array
         ->firstOrFail()
         ->calculation_context['liquid_process'];
 }
-
-it('restores the liquid soap settings of a published version into the current draft', function () {
-    ['user' => $user, 'recipe' => $recipe, 'published' => $published] = liquidSoapRecipeWithChangedDraft();
-
-    app(RecipeWorkbenchService::class)->restoreCurrentVersion($user, $recipe, $published->id);
-
-    expect(liquidSoapCurrentProcess($recipe))->toBe([
-        'first_dilution_percentage' => '35',
-        'final_dilution_percentage' => '25',
-        'neutralizer_solution_percentage' => '20',
-    ]);
-});
-
-it('republishes a liquid soap formula with its saved settings', function () {
-    ['user' => $user, 'recipe' => $recipe, 'published' => $published] = liquidSoapRecipeWithChangedDraft();
-
-    $republished = app(RecipeWorkbenchService::class)->restorePublishedFormula($user, $recipe, $published->id);
-
-    expect($republished->is_current)->toBeFalse()
-        ->and($republished->calculation_context['liquid_process'])->toBe([
-            'first_dilution_percentage' => '35',
-            'final_dilution_percentage' => '25',
-            'neutralizer_solution_percentage' => '20',
-        ]);
-});
-
-it('treats versions that differ only in liquid soap settings as different', function () {
-    ['recipe' => $recipe, 'published' => $published] = liquidSoapRecipeWithChangedDraft();
-
-    expect(app(RecipeWorkbenchService::class)->currentVersionWouldBeReplacedByVersion($recipe, $published->id))->toBeTrue();
-});
 
 it('copies the liquid soap settings when duplicating a recipe', function () {
     ['user' => $user, 'recipe' => $recipe] = liquidSoapRecipeWithChangedDraft();

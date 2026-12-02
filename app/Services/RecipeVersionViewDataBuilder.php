@@ -41,7 +41,6 @@ class RecipeVersionViewDataBuilder
      *     summaryCards: array<int, array<string, scalar|null>>,
      *     contextRows: array<int, array<string, scalar|null>>,
      *     lyeRows: array<int, array<string, scalar|null>>,
-     *     recoverySnapshots: array<int, array<string, mixed>>,
      *     selectedOilWeight: float,
      *     maximumScaleQuantity: string
      * }
@@ -118,7 +117,6 @@ class RecipeVersionViewDataBuilder
             'summaryCards' => $this->summaryCards($snapshot['draft'], $snapshot['calculation'], $isCosmetic),
             'contextRows' => $this->contextRows($snapshot['draft'], $snapshot['calculation'], $version, $isCosmetic),
             'lyeRows' => $isCosmetic ? [] : $this->lyeRows($snapshot['draft'], $snapshot['calculation']),
-            'recoverySnapshots' => $this->recoverySnapshots($recipe, $version),
             'packagingPlanRows' => $this->packagingPlanRows($version),
             'costingSummary' => $costingData['summary'],
             'costingIngredientRows' => $costingData['ingredientRows'],
@@ -561,22 +559,6 @@ class RecipeVersionViewDataBuilder
                 'unit' => null,
             ],
         ];
-    }
-
-    /**
-     * @return array<int, array<string, mixed>>
-     */
-    private function recoverySnapshots(Recipe $recipe, RecipeVersion $currentVersion): array
-    {
-        return collect($this->recipeWorkbenchService->publishedVersionHistory($recipe))
-            ->map(function (array $option) use ($currentVersion): array {
-                return [
-                    ...$option,
-                    'is_current' => (int) $option['id'] === $currentVersion->id,
-                ];
-            })
-            ->values()
-            ->all();
     }
 
     /**

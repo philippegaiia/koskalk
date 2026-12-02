@@ -25,7 +25,6 @@ class PlanLimitFactory extends Factory
                 'private_ingredients',
                 'formula_items_per_recipe',
                 'production_batches',
-                'saved_formula_history',
             ]),
             'value' => fake()->numberBetween(10, 100),
         ];

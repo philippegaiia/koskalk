@@ -9,7 +9,6 @@ use App\Livewire\Concerns\InteractsWithMediaAssetPickerUploads;
 use App\Models\ProductFamily;
 use App\Models\ProductType;
 use App\Models\Recipe;
-use App\Models\RecipeVersion;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\MediaAssetUsageService;
@@ -20,7 +19,6 @@ use App\Services\RecipeContentUpdater;
 use App\Services\RecipeEditingService;
 use App\Services\RecipeMutationGuard;
 use App\Services\RecipeSopSnapshotService;
-use App\Services\RecipeVersionDeletionService;
 use App\Services\RecipeWorkbenchContentFormSchema;
 use App\Services\RecipeWorkbenchContextResolver;
 use App\Services\RecipeWorkbenchService;
@@ -249,22 +247,6 @@ class RecipeWorkbench extends Component implements HasActions, HasForms
     public function createManufacturedIngredient(string $name, CreateManufacturedIngredient $action): array
     {
         return $this->mutateRecipe(fn (): array => $this->performCreateManufacturedIngredient($name, $action));
-    }
-
-    public function deleteVersion(int $versionId, string $confirmName = ''): void
-    {
-        $result = $this->mutateRecipe(fn (): array => $this->performDeleteVersion($versionId, $confirmName));
-        if (! $result['ok']) {
-            throw ValidationException::withMessages($result['errors'] ?? ['editing_lease' => $result['message']]);
-        }
-        session()->flash('status', $result['message']);
-        if ($result['deleted_current']) {
-            $this->redirect(route('recipes.index'), navigate: true);
-
-            return;
-        }
-        $this->dispatch('version-deleted', ...$result['event']);
-        $this->dispatch('editing-updated', editing: $result['editing'] ?? null);
     }
 
     /** @return array<string, mixed> */
@@ -605,15 +587,6 @@ class RecipeWorkbench extends Component implements HasActions, HasForms
      * @param  array<string, mixed>  $draft
      * @return array<string, mixed>
      */
-    public function saveAsNewVersion(array $draft, RecipeWorkbenchService $recipeWorkbenchService, RecipeContentUpdater $recipeContentUpdater): array
-    {
-        return $this->publish($draft, $recipeWorkbenchService, $recipeContentUpdater);
-    }
-
-    /**
-     * @param  array<string, mixed>  $draft
-     * @return array<string, mixed>
-     */
     public function duplicateFormula(
         array $draft,
         RecipeWorkbenchService $recipeWorkbenchService,
@@ -864,65 +837,6 @@ class RecipeWorkbench extends Component implements HasActions, HasForms
         ];
     }
 
-    #[Renderless]
-    public function comparisonVersion(int $versionId, RecipeWorkbenchService $recipeWorkbenchService): array
-    {
-        $recipe = $this->currentRecipe();
-
-        if (! $recipe instanceof Recipe) {
-            return [
-                'ok' => false,
-                'message' => 'No saved recipe is available for comparison.',
-            ];
-        }
-
-        $this->authorize('view', $recipe);
-
-        $snapshot = $recipeWorkbenchService->versionSnapshot($recipe, $versionId);
-
-        if ($snapshot === null) {
-            return [
-                'ok' => false,
-                'message' => 'The selected version could not be loaded.',
-            ];
-        }
-
-        return [
-            'ok' => true,
-            'snapshot' => $snapshot,
-        ];
-    }
-
-    #[Renderless]
-    public function loadVersion(int $versionId, RecipeWorkbenchService $recipeWorkbenchService): array
-    {
-        $recipe = $this->currentRecipe();
-
-        if (! $recipe instanceof Recipe) {
-            return [
-                'ok' => false,
-                'message' => 'No saved recipe is available to load.',
-            ];
-        }
-
-        $this->authorize('view', $recipe);
-
-        $snapshot = $recipeWorkbenchService->versionSnapshot($recipe, $versionId);
-
-        if ($snapshot === null) {
-            return [
-                'ok' => false,
-                'message' => 'The selected version could not be loaded.',
-            ];
-        }
-
-        return [
-            'ok' => true,
-            'message' => 'Saved version loaded into the workbench. Save when you want to keep changes.',
-            'snapshot' => $snapshot,
-        ];
-    }
-
     /**
      * @return array{ok: bool, message: string, saved_at?: string}
      */
@@ -994,58 +908,6 @@ class RecipeWorkbench extends Component implements HasActions, HasForms
             'ok' => true,
             'message' => $this->recipeContentMessage,
             'saved_at' => now()->toISOString(),
-        ];
-    }
-
-    /** @return array<string, mixed> */
-    private function performDeleteVersion(int $versionId, string $confirmName = ''): array
-    {
-        abort_unless($this->currentUser() instanceof User, 403);
-        $recipe = $this->currentRecipe();
-
-        abort_unless($recipe instanceof Recipe, 404);
-
-        $version = RecipeVersion::withoutGlobalScopes()
-            ->where('recipe_id', $this->recipeId)
-            ->findOrFail($versionId);
-
-        $this->authorize('delete', $recipe);
-        $this->authorize('delete', $version);
-
-        if (! $version->is_current) {
-            if ($confirmName !== $version->name) {
-                throw ValidationException::withMessages([
-                    'confirmName' => 'Confirmation name does not match.',
-                ]);
-            }
-        }
-
-        $deletion = app(RecipeVersionDeletionService::class)->delete($recipe, $version);
-
-        if ($deletion['deleted_current']) {
-            return ['ok' => true, 'deleted_current' => true, 'message' => 'Draft deleted.'];
-        }
-
-        $recipeWorkbenchService = app(RecipeWorkbenchService::class);
-        $savedSnapshot = $recipeWorkbenchService->currentVersionSnapshot($recipe);
-        $versionOptions = $recipe instanceof Recipe
-            ? $recipeWorkbenchService->publishedVersionHistory($recipe)
-            : [];
-        $status = $deletion['last_published_deleted']
-            ? 'Last published version deleted. Recipe has no published versions.'
-            : 'Version deleted.';
-
-        return [
-            'ok' => true,
-            'deleted_current' => false,
-            'message' => $status,
-            'event' => [
-                'message' => $status,
-                'recipe' => $savedSnapshot['draft']['recipe'] ?? null,
-                'versionName' => $savedSnapshot['draft']['formulaName'] ?? null,
-                'versionOptions' => $versionOptions,
-                'workbenchRecipe' => app(RecipeWorkbenchViewDataBuilder::class)->recipeData($recipe->fresh(), $this->currentUser()),
-            ],
         ];
     }
 

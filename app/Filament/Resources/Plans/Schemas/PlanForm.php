@@ -10,6 +10,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Builder;
 
 class PlanForm
 {
@@ -92,12 +93,11 @@ class PlanForm
                     ->icon(Heroicon::AdjustmentsHorizontal)
                     ->schema([
                         Repeater::make('limits')
-                            ->relationship()
+                            ->relationship(modifyQueryUsing: fn (Builder $query): Builder => $query->where('key', '!=', 'saved_formula_history'))
                             ->schema([
                                 Select::make('key')
                                     ->options([
                                         'saved_recipes' => 'Saved recipes',
-                                        'saved_formula_history' => __('plans.limits.saved_formula_history'),
                                         'workspace_members' => __('plans.limits.workspace_members'),
                                         'private_ingredients' => 'Private ingredients',
                                         'formula_items_per_recipe' => __('plans.limits.formula_items_per_recipe'),

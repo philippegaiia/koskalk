@@ -18,14 +18,12 @@ class RecipeCostingExportDataBuilder
         $metadata = is_array($document['metadata'] ?? null) ? $document['metadata'] : [];
         $currency = (string) ($projection['currency'] ?? 'EUR');
         $source = (string) ($identity['state'] ?? 'current');
-        $versionNumber = $metadata['version_number'] ?? null;
         $percentageBasis = (string) ($document['percentage_basis'] ?? 'formula');
         $context = [
             ['label' => __('formula_documents.exports.formula'), 'value' => (string) ($identity['name'] ?? ''), 'type' => 'string'],
             ['label' => __('formula_documents.exports.product_family'), 'value' => (string) ($identity['product_family'] ?? ''), 'type' => 'string'],
             ['label' => __('formula_documents.exports.product_type'), 'value' => (string) ($identity['product_type'] ?? ''), 'type' => 'string'],
             ['label' => __('formula_documents.exports.source'), 'value' => __('formula_documents.states.'.$source), 'type' => 'string'],
-            ['label' => __('formula_documents.exports.version'), 'value' => $versionNumber, 'type' => $versionNumber === null ? 'string' : 'number'],
             ['label' => __('formula_documents.exports.generated_at'), 'value' => (string) ($metadata['generated_at'] ?? ''), 'type' => 'string'],
             ['label' => __('formula_documents.exports.currency'), 'value' => $currency, 'type' => 'string'],
             ['label' => __('formula_documents.exports.costing_basis'), 'value' => $projection['basis_weight'] ?? 0, 'type' => 'number'],
@@ -41,7 +39,6 @@ class RecipeCostingExportDataBuilder
             'currency' => $currency,
             'context' => $context,
             'source' => $source,
-            'version_number' => $versionNumber,
             'generated_at' => (string) ($metadata['generated_at'] ?? ''),
             'basis_weight' => $projection['basis_weight'] ?? 0,
             'basis_unit' => $projection['basis_unit'] ?? ($document['unit'] ?? 'g'),

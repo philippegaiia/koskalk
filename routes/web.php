@@ -138,8 +138,6 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             Route::get('/new', 'create')->name('create');
             Route::delete('/{recipe}', 'destroy')->name('destroy');
             Route::get('/{recipe}/saved', 'saved')->name('saved');
-            Route::post('/{recipe}/saved/edit-current', 'editCurrentFormula')->name('saved.edit-current');
-            Route::post('/{recipe}/saved/{version}/restore', 'restorePublishedFormula')->name('saved.restore');
             Route::post('/{recipe}/duplicate', 'duplicate')->name('duplicate');
             Route::post('/{recipe}/editing/release', 'releaseEditing')->middleware('throttle:60,1')->name('editing.release');
             Route::post('/{recipe}/lock', 'lock')->name('lock');
@@ -162,8 +160,6 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
                 ->middleware('throttle:120,1')
                 ->name('media');
             Route::get('/{recipe}/versions/{version}', 'version')->name('version');
-            Route::delete('/{recipe}/versions/{version}', 'destroyVersion')->name('versions.destroy');
-            Route::post('/{recipe}/versions/{version}/use-as-current', 'restoreCurrentVersion')->name('use-version-as-current');
             Route::get('/{recipe}/versions/{version}/print', 'printRecipe')->middleware('throttle:workspace-prints')->name('legacy.print.recipe');
             Route::get('/{recipe}/versions/{version}/print/details', 'printDetails')->middleware('throttle:workspace-prints')->name('legacy.print.details');
             Route::get('/{recipe}', 'edit')->name('edit');

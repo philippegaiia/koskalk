@@ -34,7 +34,6 @@ class PlanSeeder extends Seeder
                 'private_ingredients' => 20,
                 'formula_items_per_recipe' => 30,
                 'production_batches' => 100,
-                'saved_formula_history' => 0,
                 'media_assets' => 100,
                 'media_labels' => 20,
             ] as $key => $value) {

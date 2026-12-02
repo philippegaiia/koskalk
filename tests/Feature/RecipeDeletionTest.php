@@ -1,7 +1,6 @@
 <?php
 
 use App\Enums\IngredientCategory;
-use App\Livewire\Dashboard\RecipeWorkbench;
 use App\Models\Ingredient;
 use App\Models\IngredientSapProfile;
 use App\Models\Plan;
@@ -18,8 +17,6 @@ use App\Services\MediaStorage;
 use App\Services\RecipeWorkbenchService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
-use Livewire\Livewire;
 
 use function Pest\Laravel\actingAs;
 
@@ -241,158 +238,6 @@ it('deletes recipe media files when a recipe is permanently deleted', function (
     expect(Storage::disk('local')->allFiles($directory))->toBe([]);
 });
 
-it('allows an owner to delete a published version via the delete route', function (): void {
-    [$user, $recipe, $draft, $publishedVersion] = createRecipeWithDraftAndPublishedVersion();
-    $recipe->update(['name' => 'Recipe Shell']);
-
-    $phaseIds = RecipePhase::withoutGlobalScopes()
-        ->where('recipe_version_id', $publishedVersion->id)
-        ->pluck('id');
-    $itemIds = RecipeItem::withoutGlobalScopes()
-        ->where('recipe_version_id', $publishedVersion->id)
-        ->pluck('id');
-
-    actingAs($user)
-        ->delete(route('recipes.versions.destroy', ['recipe' => $recipe, 'version' => $publishedVersion]), [
-            'expected_revision' => (int) $recipe->fresh()->edit_revision,
-            'confirm_name' => $publishedVersion->name,
-        ])
-        ->assertRedirect(route('recipes.index'))
-        ->assertSessionHas('status', 'Last saved version deleted. This product has no saved versions.');
-
-    expect(Recipe::withoutGlobalScopes()->find($recipe->id))->not->toBeNull()
-        ->and(RecipeVersion::withoutGlobalScopes()->find($draft->id))->not->toBeNull()
-        ->and(RecipeVersion::withoutGlobalScopes()->find($publishedVersion->id))->toBeNull()
-        ->and(RecipePhase::withoutGlobalScopes()->whereIn('id', $phaseIds)->exists())->toBeFalse()
-        ->and(RecipeItem::withoutGlobalScopes()->whereIn('id', $itemIds)->exists())->toBeFalse();
-});
-
-it('rejects published version deletion when the recipe name is provided instead of the version name', function (): void {
-    [$user, $recipe, , $publishedVersion] = createRecipeWithDraftAndPublishedVersion();
-
-    $recipe->update(['name' => 'Recipe Shell']);
-
-    actingAs($user)
-        ->delete(route('recipes.versions.destroy', ['recipe' => $recipe, 'version' => $publishedVersion]), [
-            'expected_revision' => (int) $recipe->fresh()->edit_revision,
-            'confirm_name' => $recipe->name,
-        ])
-        ->assertForbidden();
-
-    expect(RecipeVersion::withoutGlobalScopes()->find($publishedVersion->id))->not->toBeNull();
-});
-
-it('shows the standard version deleted message when other published versions remain', function (): void {
-    [$user, $recipe] = createRecipeWithTwoPublishedVersions();
-    $publishedVersions = RecipeVersion::withoutGlobalScopes()
-        ->where('recipe_id', $recipe->id)
-        ->where('is_current', false)
-        ->orderBy('version_number')
-        ->get();
-
-    actingAs($user)
-        ->delete(route('recipes.versions.destroy', ['recipe' => $recipe, 'version' => $publishedVersions->first()]), [
-            'expected_revision' => (int) $recipe->fresh()->edit_revision,
-            'confirm_name' => $publishedVersions->first()->name,
-        ])
-        ->assertRedirect(route('recipes.index'))
-        ->assertSessionHas('status', 'Version deleted.');
-
-    expect(RecipeVersion::withoutGlobalScopes()->find($publishedVersions->first()->id))->toBeNull()
-        ->and(
-            RecipeVersion::withoutGlobalScopes()
-                ->where('recipe_id', $recipe->id)
-                ->where('is_current', false)
-                ->count()
-        )->toBe(1);
-});
-
-it('retains a version when a production snapshot is marked complete without formula lines', function (): void {
-    [$user, $recipe, , $publishedVersion] = createRecipeWithDraftAndPublishedVersion();
-    $workspace = Workspace::withoutGlobalScopes()->findOrFail($recipe->workspace_id);
-
-    ProductionRun::factory()
-        ->for($workspace)
-        ->for($recipe)
-        ->for($publishedVersion, 'recipeVersion')
-        ->create([
-            'formula_snapshot_completed_at' => now(),
-        ]);
-
-    actingAs($user)
-        ->delete(route('recipes.versions.destroy', ['recipe' => $recipe, 'version' => $publishedVersion]), [
-            'expected_revision' => (int) $recipe->fresh()->edit_revision,
-            'confirm_name' => $publishedVersion->name,
-        ])
-        ->assertRedirect(route('recipes.index'))
-        ->assertSessionHas('error', 'This formula version is still needed by an incomplete production snapshot.');
-
-    expect(RecipeVersion::withoutGlobalScopes()->find($publishedVersion->id))->not->toBeNull();
-});
-
-it('rejects version deletion when the version belongs to a different recipe', function (): void {
-    [$user, $recipe] = createRecipeWithDraftAndPublishedVersion();
-    [, $otherRecipe, , $otherPublishedVersion] = createRecipeWithDraftAndPublishedVersion($user);
-
-    actingAs($user)
-        ->delete(route('recipes.versions.destroy', ['recipe' => $recipe, 'version' => $otherPublishedVersion]), [
-            'expected_revision' => (int) $recipe->fresh()->edit_revision,
-            'confirm_name' => $otherPublishedVersion->name,
-        ])
-        ->assertNotFound();
-
-    expect(RecipeVersion::withoutGlobalScopes()->find($otherPublishedVersion->id))->not->toBeNull();
-});
-
-it('deletes a workbench draft and redirects to the recipes index', function (): void {
-    [$user, $recipe, $draft] = createRecipeWithDraftOnly();
-
-    $this->actingAs($user);
-
-    Livewire::test(RecipeWorkbench::class, ['recipe' => $recipe])
-        ->call('beginEditing', (string) Str::uuid())
-        ->call('deleteVersion', $draft->id)
-        ->assertRedirect(route('recipes.index'));
-
-    expect(RecipeVersion::withoutGlobalScopes()->find($draft->id))->toBeNull();
-});
-
-it('rejects deleting a published workbench version when confirmation does not match', function (): void {
-    [$user, $recipe, , $publishedVersion] = createRecipeWithDraftAndPublishedVersion();
-
-    $this->actingAs($user);
-
-    Livewire::test(RecipeWorkbench::class, ['recipe' => $recipe])
-        ->call('beginEditing', (string) Str::uuid())
-        ->call('deleteVersion', $publishedVersion->id, 'Wrong Name')
-        ->assertHasErrors(['confirmName']);
-
-    expect(RecipeVersion::withoutGlobalScopes()->find($publishedVersion->id))->not->toBeNull();
-});
-
-it('dispatches version-deleted after deleting a published workbench version', function (): void {
-    [$user, $recipe, , $publishedVersion] = createRecipeWithDraftAndPublishedVersion();
-    $expectedVersionName = $publishedVersion->name;
-
-    $this->actingAs($user);
-
-    Livewire::test(RecipeWorkbench::class, ['recipe' => $recipe])
-        ->call('beginEditing', (string) Str::uuid())
-        ->call('deleteVersion', $publishedVersion->id, $publishedVersion->name)
-        ->assertDispatched('version-deleted', function (string $name, array $params) use ($expectedVersionName): bool {
-            return $name === 'version-deleted'
-                && ($params['message'] ?? null) === 'Last published version deleted. Recipe has no published versions.'
-                && ($params['versionName'] ?? null) === $expectedVersionName
-                && is_array($params['versionOptions'] ?? null)
-                && $params['versionOptions'] === []
-                && ($params['workbenchRecipe']['has_saved_formula'] ?? null) === false
-                && array_key_exists('saved_formula_url', $params['workbenchRecipe'])
-                && $params['workbenchRecipe']['saved_formula_url'] === null;
-        });
-
-    expect(RecipeVersion::withoutGlobalScopes()->find($publishedVersion->id))->toBeNull();
-});
-
 /**
  * @return array{0: User, 1: Recipe, 2: RecipeVersion}
  */
@@ -442,7 +287,7 @@ function createRecipeWithDraftAndPublishedVersion(?User $user = null): array
 
     $recipe = Recipe::withoutGlobalScopes()->findOrFail($initialDraft->recipe_id);
 
-    $draft = $service->saveAsNewVersion(
+    $draft = $service->publish(
         $user,
         $soapFamily,
         deletionSoapDraftPayload($ingredient, 'Published Formula'),
@@ -482,7 +327,7 @@ function createRecipeWithTwoPublishedVersions(): array
         'koh_sap_value' => 0.188,
     ]);
 
-    app(RecipeWorkbenchService::class)->saveAsNewVersion(
+    app(RecipeWorkbenchService::class)->publish(
         $user,
         $soapFamily,
         deletionSoapDraftPayload($ingredient, 'Published Formula Two'),

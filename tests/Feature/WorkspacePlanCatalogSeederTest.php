@@ -175,7 +175,6 @@ it('preserves the beta baseline and inactive public offers in either seeder orde
             'media_labels' => 20,
             'private_ingredients' => 20,
             'production_batches' => 100,
-            'saved_formula_history' => 0,
             'saved_recipes' => 15,
         ])
         ->and($publicPlans->every(fn (Plan $plan): bool => ! $plan->is_active && ! $plan->is_default))->toBeTrue();

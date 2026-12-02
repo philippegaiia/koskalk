@@ -266,7 +266,7 @@ it('shows the share action only on the latest Saved view for an authorized owner
     $fixture = FormulaSharingFixtures::offer();
     $url = route('formula-shares.create', $fixture['recipe']);
     $this->actingAs($fixture['owner'])->get(route('recipes.saved', $fixture['recipe']))->assertOk()->assertSee($url, false);
-    $this->get(route('recipes.version', ['recipe' => $fixture['recipe'], 'version' => $fixture['saved']]))->assertOk()->assertDontSee($url, false);
+    $this->get(route('recipes.version', ['recipe' => $fixture['recipe'], 'version' => $fixture['saved']]))->assertMovedPermanently()->assertRedirect(route('recipes.saved', $fixture['recipe']));
     config(['workspaces.formula_sharing.enabled' => false]);
     $this->get(route('recipes.saved', $fixture['recipe']))->assertOk()->assertDontSee($url, false)->assertDontSee(route('formula-shares.index'), false);
 });

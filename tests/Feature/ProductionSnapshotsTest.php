@@ -949,7 +949,7 @@ it('shows record production controls on the saved formula page', function (): vo
         ->assertDontSee('Prepare batch');
 });
 
-it('shows record production controls on the legacy saved version page', function (): void {
+it('shows record production controls after opening a legacy version link', function (): void {
     [$user, $recipe, , $ingredient] = productionSnapshotSoapRecipe();
     $savedVersion = RecipeVersion::withoutGlobalScopes()
         ->where('recipe_id', $recipe->id)
@@ -959,6 +959,7 @@ it('shows record production controls on the legacy saved version page', function
     productionSnapshotAttachCosting($user, $savedVersion, $ingredient, ingredientPrice: 8.5, packagingPrice: 0.25);
 
     $this->actingAs($user)
+        ->followingRedirects()
         ->get(route('recipes.version', ['recipe' => $recipe, 'version' => $savedVersion]))
         ->assertSuccessful()
         ->assertSee('Record production')
@@ -1346,9 +1347,8 @@ it('records only the chosen size and freezes its label on a basic batch', functi
 
     expect(fn () => $service->preview($recipe, $version, $user, $input))->toThrow(ValidationException::class, $message);
 
-    $this->actingAs($user)->get(route('recipes.version', [
+    $this->actingAs($user)->get(route('recipes.saved', [
         'recipe' => $recipe,
-        'version' => $version,
         'batch_product_size' => $small->public_id,
         'units_produced' => 20,
     ]))
@@ -1357,9 +1357,8 @@ it('records only the chosen size and freezes its label on a basic batch', functi
         ->assertSee(__('batch_log.record.size_help'))
         ->assertSee('name="product_size_key" value="'.$small->public_id.'"', false)
         ->assertSee('name="units_produced" value="" x-model="unitsProduced"', false);
-    $this->get(route('recipes.version', [
+    $this->get(route('recipes.saved', [
         'recipe' => $recipe,
-        'version' => $version,
         'batch_product_size' => $small->public_id,
         'batch_units_produced' => 10,
         'units_produced' => 20,
@@ -1759,7 +1758,7 @@ function productionSnapshotSoapRecipe(array $draftOverrides = []): array
     );
 
     $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-    $service->saveAsNewVersion(
+    $service->publish(
         $user,
         $soapFamily,
         [...productionSnapshotDraftPayload($ingredient, 'Snapshot Soap'), ...$draftOverrides],
@@ -1887,7 +1886,7 @@ function productionSnapshotCosmeticRecipe(): array
     );
 
     $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
-    $service->saveAsNewVersion(
+    $service->publish(
         $user,
         $cosmeticFamily,
         productionSnapshotCosmeticDraftPayload($ingredient, $productType, 'Snapshot Lotion'),

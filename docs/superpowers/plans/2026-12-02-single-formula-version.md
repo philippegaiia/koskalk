@@ -19,6 +19,7 @@
 5. Snapshots stay where they record a real event. Production runs copy the formula when they're created, workbench batches keep their own ingredient and packaging rows, and formula shares keep `snapshot`. Production Bench has no live data, so nothing is backfilled. Product sizes belong to the recipe (`product_sizes.recipe_id`).
 6. During the collapse, the working copy wins, because it holds the newer costing in 25 of 38 recipes. If a recipe's working formula differs from its saved formula, it is skipped and reported, and you decide what happens to it. In `koskalk_prod_copy` that count is 0.
 7. Edits are paused during the cutover until the collapse and the unique index are verified.
+8. The Instructions tab keeps its autosave, at most once every 2 minutes (`recipe-content-autosave.js`). The procedure and its media are live working text, like the product description. Autosave writes them to the single row through `RecipeSopSnapshotService::syncCurrentVersion` without touching `saved_at` or the formula. Saved formulas fix the *composition* only (`.ai/rules/app.md`). Production runs and sent shares already copy the procedure when they're created. Don't move the procedure onto the Save path.
 
 ## Global Constraints
 
@@ -95,11 +96,12 @@ The publisher still creates the saved copy during this task. Only the history fe
 - [ ] **Step 1: Write the failing tests.** Use the save path that `RecipeWorkbenchPersistenceTest` uses (`RecipeWorkbenchService::publish`).
   - `it('keeps one version row when a new formula is saved')`: after the first publish, `RecipeVersion::withoutGlobalScopes()->where('recipe_id', $id)->count()` is 1, `is_current` is true and `saved_at` is not null.
   - `it('updates the same row on every save')`: save twice, changing one oil percentage. The row id and `version_number` are unchanged, the row count is 1, `saved_at` moved forward and the recipe items reflect the second payload.
-  - `it('keeps costing edited after the last save')`: save, then `saveCosting` with a changed price, then save again. The costing id is unchanged, the price is unchanged, and `recipe_version_costings` has 1 row for the recipe.
+  - `it('keeps costing edited after the last save')`: save, then `saveCosting` with a changed price, then save again. The `recipe_version_costings` row id is unchanged, it's the only costing row for the recipe, and each ingredient's price matches what was entered. Costing **item** ids may change: the reconciler already rebuilds items on every save today, and no table references them. Don't change `RecipeVersionCostingSynchronizer` in this plan.
   - `it('rejects a stale second tab after a save')`: two drafts carry the same `expectedVersionId` and `edit_revision`. The first save succeeds. The second throws a `ValidationException` with the key `edit_revision`.
   - `it('keeps a duplicated formula as a draft')`: `duplicateRecipe` gives a row with `saved_at` null. The recipe is missing from `ProductionCreate`'s recipe options and can't be shared.
   - `it('refuses an incomplete draft over a saved formula')`: save a complete cosmetic formula, then call the Livewire `save` action with a 90% draft. The response is not ok, the row's items are unchanged and `saved_at` is unchanged.
   - `it('still saves a draft for a formula that was never saved')`: after `duplicateRecipe`, the Livewire `save` action with a 90% cosmetic draft succeeds and `saved_at` stays null.
+  - `it('autosaves the procedure without touching the saved formula')`: save a formula, then call `saveRecipeContent` with new instructions. The row's `manufacturing_instructions` has the new text, `saved_at`, the items and `edit_revision`-guarded formula fields are unchanged, and a production run created before the autosave keeps its old procedure snapshot.
   - `it('locks product type after the first save only')`: before the first save a changed `product_type_id` is stored. After it, the stored value is unchanged.
   - `PackageLaterTest`: `it('packages a run after the formula was saved again with a new size')`. Create a run, add a size to the recipe, save the formula again, then package the run. The packaged label equals the size chosen, and the run's `product_size_label_snapshot` is unchanged.
 - [ ] **Step 2: Run the tests and confirm they fail.** Run: `php artisan test --compact tests/Feature/SingleFormulaVersionTest.php` and `php artisan test --compact --filter='saved again with a new size'`.
@@ -125,7 +127,7 @@ The publisher still creates the saved copy during this task. Only the history fe
 
 The rules, applied per recipe inside one transaction (the recipe row is locked first):
 1. **Keep:** keep the `is_current` row. If there is none, promote the saved row with the highest `version_number`.
-2. **Skip and report** (`skipped_reason`) if any copy has more than 1 costing row, or if the formula fingerprints differ. A fingerprint is the phases, the item ingredient ids and percentages, the batch settings, `water_settings`, `calculation_context` and `manufacturing_instructions`.
+2. **Skip and report** (`skipped_reason`) if any copy has more than 1 costing row, or if the formula fingerprints differ. A fingerprint is the phases, the item ingredient ids and percentages, the batch settings, `water_settings` and `calculation_context`. Leave `manufacturing_instructions` out: autosave already makes the working copy's procedure differ from the saved one, and under decision 8 the working copy's procedure is the one to keep.
 3. **Mark saved:** set the kept row's `saved_at` to the newest saved row's `saved_at`.
 4. **Re-point** `production_batches.recipe_version_id`, `production_runs.recipe_version_id` and `formula_shares.source_version_id` from the removed ids to the kept id.
 5. **Move costing:** if the kept row has no costing and a removed row has one, move it there (update `recipe_version_id`).

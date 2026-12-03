@@ -713,11 +713,12 @@ it('uses the users default currency when creating a price from the ingredient ta
         ->value('currency'))->toBe('GBP');
 });
 
-it('renders compact ingredient rows and price inputs with the shared field treatment', function (): void {
+it('gives ingredient rows the standard table padding and the shared price field treatment', function (): void {
     $ingredientsIndexSource = file_get_contents(resource_path('views/livewire/dashboard/ingredients-index.blade.php'));
 
     expect($ingredientsIndexSource)
-        ->toContain('class="sk-table table-auto [&_tbody_td]:py-1"')
+        ->toContain('class="sk-table table-auto"')
+        ->not->toContain('[&_tbody_td]:py-1')
         ->toContain('class="sk-input numeric py-1.5 text-right"');
 
     $styles = file_get_contents(resource_path('css/app.css'));

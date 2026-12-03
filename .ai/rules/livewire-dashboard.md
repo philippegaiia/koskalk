@@ -8,7 +8,7 @@ paths:
 # Livewire Dashboard
 
 ## Ingredient catalogue uses shared sticky pagination
-The ingredient catalogue keeps its responsive sk-table layout without a hard min-width, but uses the shared sticky-table-scroll wrapper and marks thead with wire:ignore.self plus data-sticky-table-header. Keep the existing shared 25/50/100 table-pagination control.
+The ingredient catalogue keeps its responsive sk-table layout without a hard min-width, but uses the shared sticky-table-scroll wrapper and marks thead with wire:ignore.self plus data-sticky-table-header. Keep the existing shared 25/50/100 table-pagination control. Ingredient rows keep the standard sk-table 8px cell padding (no `py-1` override; that left two-line name and INCI rows cramped at 48px) and a 4px (`mt-1`) gap between the name and the INCI line.
 
 ## Packaging catalogue uses shared sticky pagination
 The packaging catalogue keeps its responsive sk-table layout, uses the shared sticky-table-scroll wrapper, and marks thead with wire:ignore.self plus data-sticky-table-header. Keep the existing shared 25/50/100 table-pagination control.

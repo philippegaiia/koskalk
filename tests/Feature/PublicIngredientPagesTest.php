@@ -104,7 +104,7 @@ it('keeps compact ingredient columns readable without forcing the catalog to scr
     // the table overflow at every viewport, 1920 included, because the app
     // container is already capped at 74rem.
     expect($catalogSource)
-        ->toContain('<table class="sk-table table-auto [&_tbody_td]:py-1">')
+        ->toContain('<table class="sk-table table-auto">')
         ->not->toMatch('/min-w-\[\d+(\.\d+)?rem\]/')
         ->toContain('<col class="w-16" />')
         ->toContain('<col class="w-40" />')

@@ -121,7 +121,7 @@
                 </div>
             @else
                 <x-sticky-table-scroll>
-                    <table class="sk-table table-auto [&_tbody_td]:py-1">
+                    <table class="sk-table table-auto">
                         <colgroup>
                             <col class="w-16" />
                             <col />
@@ -188,7 +188,7 @@
                                                 @endif
                                             </p>
                                             @if ($inciName)
-                                                <p class="mt-0.5 text-xs text-[var(--color-ink-soft)]">
+                                                <p class="mt-1 text-xs text-[var(--color-ink-soft)]">
                                                     <span class="sr-only">{{ __('ingredients.table.inci') }}: </span>{{ $inciName }}
                                                 </p>
                                             @endif

@@ -83,6 +83,26 @@ it('shows recorded batch ingredients centred and striped with the phase named on
         ->and(substr_count($body[1], '<span class="">Oils</span>'))->toBe(1);
 });
 
+it('lists recorded batch ingredients in workbench phase order with phase rows on the printout', function (): void {
+    extract(batchWorkspaceFixture());
+    foreach ([
+        ['additives', 'Formula additions', 'Kaolin clay'],
+        ['fragrance', 'Fragrance and aromatics', 'Lavender oil'],
+        ['saponified_oils', 'Saponification', 'Olive oil'],
+        ['implicit_water', 'Dilution liquids', 'Water'],
+        ['lye_alkali', 'Alkali', 'Sodium hydroxide'],
+    ] as [$phaseKey, $phaseName, $name]) {
+        $batch->ingredients()->create(['ingredient_name' => $name, 'phase_key' => $phaseKey, 'phase_name' => $phaseName, 'position' => 1, 'percentage' => 10, 'quantity' => 100, 'unit' => 'g', 'price_per_kg' => 5, 'line_cost' => 0.5]);
+    }
+
+    expect($batch->fresh()->ingredients->pluck('ingredient_name')->all())
+        ->toBe(['Olive oil', 'Sodium hydroxide', 'Water', 'Kaolin clay', 'Lavender oil']);
+
+    $this->actingAs($member)->get(route('production-batches.print', $batch))
+        ->assertOk()
+        ->assertSeeInOrder(['Saponification', 'Olive oil', 'Alkali', 'Sodium hydroxide', 'Dilution liquids', 'Water', 'Formula additions', 'Kaolin clay', 'Fragrance and aromatics', 'Lavender oil']);
+});
+
 it('renders batch history permissions without adding workspace lookups for each row', function (): void {
     extract(batchWorkspaceFixture());
     $route = route('recipes.saved', $recipe);

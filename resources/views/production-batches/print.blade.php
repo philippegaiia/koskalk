@@ -65,6 +65,11 @@
                     </thead>
                     <tbody>
                         @foreach ($productionBatch->ingredients as $ingredient)
+                            @if ($loop->first || $productionBatch->ingredients[$loop->index - 1]->phase_key !== $ingredient->phase_key)
+                                <tr class="border border-slate-300 bg-slate-50">
+                                    <th scope="colgroup" colspan="4" class="px-2 py-1 text-left text-xs font-semibold uppercase tracking-[0.12em] text-slate-600">{{ $ingredient->phase_name }}</th>
+                                </tr>
+                            @endif
                             <tr class="border border-slate-300">
                                 <td class="px-2 py-1.5 font-medium">{{ $ingredient->ingredient_name }}@if ($ingredient->ingredient?->owner_type !== null)<span class="ml-1 text-slate-500" aria-label="{{ __('workbench.output.common.user_owned') }}">•</span>@endif</td>
                                 <td class="numeric px-2 py-1.5">{{ $formatQuantity($ingredient->quantity, $ingredient->unit) }}</td>

@@ -22,3 +22,4 @@ Every print or export control is an outline button with a leading icon and a vis
 
 ## Recorded batch tables
 On the recipe-bench batch page (`production-batches/show`), ingredient and packaging rows are vertically centred (`align-middle`), have no row dividers, sit on a white tbody and stripe with `sk-row-stripe` on even rows. Ingredient rows use 8px vertical padding with a compact lot input; the phase name shows on the first row of each phase (later rows keep it as `sr-only`) and a phase change adds a top border.
+Recorded batch ingredients (screen and print) follow `RecipeWorkbenchPhaseBlueprints::costingPhaseOrder()` (oils, alkali, implicit water, alkali solution liquids, dilution/neutralization, additions, fragrance, final dilution) through the `ProductionBatch::ingredients()` relation, never alphabetical phase keys; unknown (cosmetic) phases follow in recorded order. The printout starts each phase with a phase name row.

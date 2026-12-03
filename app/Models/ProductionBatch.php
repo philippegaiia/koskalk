@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasPublicId;
+use App\Services\RecipeWorkbenchPhaseBlueprints;
 use Database\Factories\ProductionBatchFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -66,11 +67,19 @@ class ProductionBatch extends Model
         return $this->belongsTo(RecipeVersion::class);
     }
 
+    /**
+     * Soap phases follow the workbench costing order; authored phases with no
+     * fixed place (cosmetic phases) come after them in the order they were recorded.
+     */
     public function ingredients(): HasMany
     {
+        $phaseOrder = RecipeWorkbenchPhaseBlueprints::costingPhaseOrder();
+        $cases = implode(' ', array_fill(0, count($phaseOrder), 'WHEN ? THEN ?'));
+        $bindings = collect($phaseOrder)->flatMap(fn (string $key, int $rank): array => [$key, $rank])->all();
+
         return $this->hasMany(ProductionBatchIngredient::class)
-            ->orderBy('phase_key')
-            ->orderBy('position');
+            ->orderByRaw("CASE phase_key {$cases} ELSE ? END", [...$bindings, count($phaseOrder)])
+            ->orderBy('id');
     }
 
     public function packagingItems(): HasMany

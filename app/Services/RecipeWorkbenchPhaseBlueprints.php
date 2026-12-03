@@ -46,6 +46,21 @@ class RecipeWorkbenchPhaseBlueprints
         return $this->indexedPhaseBlueprints()[$key] ?? null;
     }
 
+    /**
+     * Soap phase keys in the order the costing table lists them: the alkali
+     * rows follow the saponified oils and the implicit water comes just before
+     * the alkali solution's own liquids, as in the workbench costing rows.
+     *
+     * @return list<string>
+     */
+    public static function costingPhaseOrder(): array
+    {
+        $keys = array_column((new self)->soapPhases(withNeutralization: true), 'key');
+        array_splice($keys, array_search('lye_water', $keys, true), 0, ['lye_alkali', 'implicit_water']);
+
+        return $keys;
+    }
+
     public function isCosmeticFamily(?ProductFamily $productFamily): bool
     {
         return $productFamily?->slug === 'cosmetic'

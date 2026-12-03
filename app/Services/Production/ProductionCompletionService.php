@@ -317,7 +317,7 @@ class ProductionCompletionService
         if ($isIntermediate) {
             $ingredient = Ingredient::query()
                 ->withoutGlobalScopes()
-                ->where(fn ($query) => $query->whereNull('workspace_id')->orWhere('workspace_id', $workspace->id))
+                ->availableAsProductionOutput($workspace->id)
                 ->find($outputIngredientId);
 
             if (! $ingredient instanceof Ingredient) {

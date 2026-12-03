@@ -107,6 +107,14 @@ const FOREIGN_KEY_INDEX_MANIFEST = [
             ['table' => 'production_batch_ingredients', 'column' => 'ingredient_id', 'name' => 'production_batch_ingredients_ingredient_id_index'],
         ],
     ],
+    'workspace-collection-and-reverse-lookups' => [
+        'migration' => 'add_workspace_collection_and_reverse_lookup_indexes',
+        'indexes' => [
+            ['table' => 'product_collections', 'column' => 'workspace_id', 'name' => 'product_collections_workspace_id_index'],
+            ['table' => 'workspace_ingredient_codes', 'column' => 'ingredient_id', 'name' => 'workspace_ingredient_codes_ingredient_id_index'],
+            ['table' => 'stock_lot_cost_adjustments', 'column' => 'stock_lot_id', 'name' => 'stock_lot_cost_adjustments_stock_lot_id_index'],
+        ],
+    ],
 ];
 
 it('covers explicit foreign key indexes', function (string $group): void {

@@ -49,4 +49,9 @@ final class WorkspaceRetrieval
             ->whereNotExists($activePaidEntitlements->toBase())
             ->toBase();
     }
+
+    public function closureReviewCutoff(): Carbon
+    {
+        return now()->subDays(self::DAYS);
+    }
 }

@@ -9,6 +9,7 @@ use App\Models\ProductionRun;
 use App\Models\Recipe;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Models\WorkspaceClosureReview;
 use App\Models\WorkspaceProductionEntitlement;
 use App\Services\WorkspaceAuthorization;
 use Dom\HTMLDocument;
@@ -114,6 +115,11 @@ it('exports workspace data privately without rows from another workspace or the 
     $document->addMediaFromString($pdf)->usingFileName('production-document.pdf')->toMediaCollection('document', 'local');
     Ingredient::factory()->for(Workspace::factory())->create(['display_name' => 'Other workspace ingredient']);
     Ingredient::factory()->create(['display_name' => 'Platform catalog ingredient']);
+    WorkspaceClosureReview::factory()->create([
+        'workspace_id' => $workspace->id,
+        'paid_access_ended_at' => $entitlement->ends_at,
+        'notes' => 'Internal support follow-up',
+    ]);
 
     $this->travelTo($entitlement->ends_at->copy()->addDays(60)->subHour());
     $this->actingAs($owner)->post('/dashboard/workspace-retrieval/exports', [
@@ -135,6 +141,7 @@ it('exports workspace data privately without rows from another workspace or the 
         expect($archive->getFromName('data/recipes.jsonl'))
             ->toContain(Recipe::withoutGlobalScopes()->findOrFail($run->recipe_id)->public_id);
         expect($archive->getFromName('data/users.jsonl'))->toBeFalse();
+        expect($archive->getFromName('data/workspace_closure_reviews.jsonl'))->toBeFalse();
         expect($archive->getFromName('attachments/legacy/'.$imagePath))->toBe('workspace attachment');
         expect($archive->getFromName('attachments/library/'.$document->public_id.'.pdf'))->toBe($pdf);
     } finally {

@@ -1030,7 +1030,7 @@ class ProductionDetail extends Component implements HasActions, HasForms
             'completionReadiness' => $completionReadiness,
             'intermediateIngredients' => Ingredient::query()
                 ->withoutGlobalScopes()
-                ->where(fn ($query) => $query->whereNull('workspace_id')->orWhere('workspace_id', $workspace->id))
+                ->availableAsProductionOutput($workspace->id)
                 ->orderBy('display_name')
                 ->get(['id', 'display_name']),
             'employees' => Employee::query()

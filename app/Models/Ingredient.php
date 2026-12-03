@@ -120,6 +120,13 @@ class Ingredient extends Model
         return $this->owner_type === null && $this->owner_id === null && $this->workspace_id === null;
     }
 
+    public function scopeAvailableAsProductionOutput(Builder $query, int $workspaceId): Builder
+    {
+        return $query->where(fn (Builder $ingredients): Builder => $ingredients
+            ->whereNull(['owner_type', 'owner_id', 'workspace_id'])
+            ->orWhere('workspace_id', $workspaceId));
+    }
+
     public function catalogReviewedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'catalog_reviewed_by_user_id');

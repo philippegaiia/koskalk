@@ -1,7 +1,10 @@
 <?php
 
+use App\Enums\OwnerType;
 use App\Enums\ProductionRunStatus;
+use App\Enums\Visibility;
 use App\Livewire\ProductionBench\Production\ProductionDetail;
+use App\Models\Ingredient;
 use App\Models\ProductionLocation;
 use App\Models\ProductionRequirement;
 use App\Models\ProductionRun;
@@ -111,6 +114,43 @@ it('shows the legacy intermediate ingredient selector through the local completi
     expect($selector->getAttribute('x-show'))->toBe("value('completion', 'outputMode') === 'intermediate'");
 });
 
+it('lists only platform and current workspace ingredients for legacy intermediate production', function (): void {
+    $fixture = ProductionEditingFixture::create();
+    $run = ProductionRun::factory()->for($fixture->workspace)->create(['status' => ProductionRunStatus::InProduction, 'production_output_type' => null]);
+    $otherWorkspace = Workspace::factory()->create();
+    $closedWorkspace = Workspace::factory()->create();
+
+    $platformIngredient = Ingredient::factory()->create(['display_name' => 'Platform intermediate']);
+    $workspaceIngredient = Ingredient::factory()->for($fixture->workspace)->create([
+        'display_name' => 'Workspace intermediate',
+        'owner_type' => OwnerType::Workspace,
+        'owner_id' => $fixture->workspace->id,
+        'visibility' => Visibility::Private,
+    ]);
+    $otherIngredient = Ingredient::factory()->for($otherWorkspace)->create([
+        'display_name' => 'Other workspace intermediate',
+        'owner_type' => OwnerType::Workspace,
+        'owner_id' => $otherWorkspace->id,
+        'visibility' => Visibility::Private,
+    ]);
+    $orphanedIngredient = Ingredient::factory()->for($closedWorkspace)->create([
+        'display_name' => 'Closed workspace intermediate',
+        'owner_type' => OwnerType::Workspace,
+        'owner_id' => $closedWorkspace->id,
+        'visibility' => Visibility::Private,
+    ]);
+    $closedWorkspace->delete();
+
+    $page = Livewire::actingAs($fixture->owner)->test(ProductionDetail::class, ['productionId' => $run->public_id]);
+    $document = HTMLDocument::createFromString($page->html(), LIBXML_NOERROR);
+    $selector = $document->querySelector('[data-production-intermediate-ingredient]');
+
+    expect($selector->textContent)
+        ->toContain($platformIngredient->display_name, $workspaceIngredient->display_name)
+        ->not->toContain($otherIngredient->display_name)
+        ->not->toContain($orphanedIngredient->display_name);
+});
+
 it('rejects legacy intermediate completion without a selected ingredient', function (): void {
     $fixture = ProductionEditingFixture::create();
     $run = ProductionRun::factory()->for($fixture->workspace)->create(['status' => ProductionRunStatus::InProduction, 'production_output_type' => null]);
@@ -119,6 +159,40 @@ it('rejects legacy intermediate completion without a selected ingredient', funct
         ->call('executeEditingCommand', 'complete', [], ['outputMode' => 'intermediate', 'outputIngredientId' => null, 'manufactureDate' => '2026-10-02', 'actualOutputQuantity' => '25', 'estimatedReadyOn' => ''], 'completion')
         ->assertHasErrors('output_ingredient_id')
         ->assertReturned(fn (array $reply): bool => ! $reply['ok'] && $reply['revisions'] === []);
+    expect($run->fresh()->status)->toBe(ProductionRunStatus::InProduction);
+    $this->assertDatabaseCount('stock_lots', 0);
+});
+
+it('rejects an orphaned private ingredient when completing a legacy intermediate production', function (): void {
+    $fixture = ProductionEditingFixture::create();
+    $run = ProductionRun::factory()->for($fixture->workspace)->create([
+        'status' => ProductionRunStatus::InProduction,
+        'production_output_type' => null,
+        'batch_number' => '26-0001',
+        'batch_number_serial' => 1,
+        'batch_number_assigned_at' => '2026-10-02 10:00:00',
+        'batch_number_assigned_by_user_id' => $fixture->owner->id,
+    ]);
+    $closedWorkspace = Workspace::factory()->create();
+    $orphanedIngredient = Ingredient::factory()->for($closedWorkspace)->create([
+        'owner_type' => OwnerType::Workspace,
+        'owner_id' => $closedWorkspace->id,
+        'visibility' => Visibility::Private,
+    ]);
+    $closedWorkspace->delete();
+
+    Livewire::actingAs($fixture->owner)->test(ProductionDetail::class, ['productionId' => $run->public_id])
+        ->call('beginEditing')
+        ->call('executeEditingCommand', 'complete', [], [
+            'outputMode' => 'intermediate',
+            'outputIngredientId' => (string) $orphanedIngredient->id,
+            'manufactureDate' => '2026-10-02',
+            'actualOutputQuantity' => '25',
+            'estimatedReadyOn' => '',
+        ], 'completion')
+        ->assertHasErrors(['output_ingredient_id' => __('production_bench.production.validation.completion_intermediate_ingredient_workspace_invalid')])
+        ->assertReturned(fn (array $reply): bool => ! $reply['ok'] && $reply['revisions'] === []);
+
     expect($run->fresh()->status)->toBe(ProductionRunStatus::InProduction);
     $this->assertDatabaseCount('stock_lots', 0);
 });

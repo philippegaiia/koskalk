@@ -270,6 +270,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             Route::post('/production/picking/print', ProductionPickingPrintController::class)->middleware('throttle:workspace-prints')->name('production.picking.print');
             Route::get('/production/{productionRun}/print', ProductionRunPrintController::class)->middleware('throttle:workspace-prints')->name('production.print');
             Route::post('/production/editing/release', [ProductionEditingController::class, 'release'])->middleware('throttle:60,1')->name('production.editing.release');
+            Route::post('/production/editing/poll', [ProductionEditingController::class, 'poll'])->name('production.editing.poll');
             Route::view('/production/{productionRun}', 'production-bench.production.show')->name('production.show');
             Route::redirect('/purchasing', '/dashboard/production-bench/purchasing/suppliers')->name('purchasing');
             Route::view('/purchasing/suppliers', 'production-bench.purchasing.suppliers')->name('purchasing.suppliers');

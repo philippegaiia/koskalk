@@ -23,7 +23,7 @@ class RecipeEditingService
     {
         $this->validateToken($token);
 
-        return $this->withLockedRecipe($recipe, function (Recipe $locked) use ($user, $token): array {
+        return $this->withLockedRecipe($recipe, fn (Recipe $locked): array => app(WorkspaceAuthorization::class)->withSelection($user, function () use ($locked, $user, $token): array {
             $actor = $this->authorize($locked, $user);
             $lease = $this->lease($locked);
             if ($this->active($lease) && ! $this->owns($lease, $actor, $token)) {
@@ -32,7 +32,7 @@ class RecipeEditingService
             $this->writeLease($locked, $actor, $token);
 
             return $this->state($locked, $this->lease($locked), 'acquired', $actor);
-        });
+        }, fresh: true));
     }
 
     /** @return array<string, mixed> */

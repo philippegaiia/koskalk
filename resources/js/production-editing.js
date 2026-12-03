@@ -117,11 +117,39 @@ export function createProductionEditing(payload, environment = {}) {
         },
         begin() { return this.operate('beginEditing'); },
         takeover(reason = this.takeoverReason) { return this.operate('takeOverProductionEditing', reason).then(state => { if (state?.status === 'acquired') this.takeoverOpen = false; return state; }); },
+        async observe(expected) {
+            if (payload.pollUrl) {
+                try {
+                    const response = await request(payload.pollUrl, {
+                        method: 'POST', credentials: 'same-origin',
+                        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': doc?.querySelector?.('meta[name="csrf-token"]')?.getAttribute('content') ?? '' },
+                        body: JSON.stringify({ workspace: payload.workspace, token: payload.token, production_ids: payload.publicIds }),
+                    });
+                    if (response.ok) {
+                        const next = await response.json();
+                        const productions = Object.entries(next.productions);
+                        const complete = productions.length === Object.keys(payload.revisions).length
+                            && productions.every(([id]) => Object.hasOwn(payload.revisions, id));
+                        const status = next.status !== 'unavailable' && productions.some(([id, row]) => row.revision !== payload.revisions[id])
+                            ? 'stale' : next.status;
+                        const unchanged = complete && status === this.state.status
+                            && ['can_edit', 'can_take_over', 'check_interval_seconds'].every(key => next[key] === this.state[key])
+                            && productions.every(([id, row]) => ['revision', 'status', 'holder_name']
+                                .every(key => row[key] === this.state.productions?.[id]?.[key]));
+                        if (unchanged && status !== 'acquired') return this.state;
+                    }
+                } catch {
+                    // The Livewire path preserves its existing error and access handling.
+                }
+            }
+            if (departing || expected !== generation) return null;
+            return this.call('pollEditing');
+        },
         poll() {
             if (!visible()) return Promise.resolve(null);
             return enqueue(async expected => {
                 try {
-                    let state = await this.call(this.owns ? 'heartbeatEditing' : 'pollEditing');
+                    let state = this.owns ? await this.call('heartbeatEditing') : await this.observe(expected);
                     if (departing || expected !== generation) { if (state?.status === 'acquired') await release(true); return null; }
                     this.apply(state);
                     if (formerHolder && !this.reloadUnconfirmed && state.status === 'available' && state.can_edit) {

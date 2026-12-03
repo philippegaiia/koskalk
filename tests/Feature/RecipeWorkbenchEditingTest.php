@@ -9,6 +9,7 @@ use App\Models\RecipeVersionCosting;
 use App\Models\Workspace;
 use App\Services\RecipeEditingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Symfony\Component\Process\Process;
@@ -307,3 +308,21 @@ it('rejects missing editing tokens without replacing an existing reservation', f
     ['beginEditing', [null]],
     ['takeoverEditing', [null, 'Recover editing']],
 ]);
+
+it('reads the selected workspace at most once before and once under the lock when editing begins', function (): void {
+    $workspace = Workspace::factory()->create();
+    $family = ProductFamily::factory()->create(['slug' => 'cosmetic', 'calculation_basis' => 'total_formula']);
+    $recipe = Recipe::factory()->create(['workspace_id' => $workspace->id, 'product_family_id' => $family->id]);
+    RecipeVersion::factory()->create(['recipe_id' => $recipe->id, 'workspace_id' => $workspace->id, 'is_current' => true]);
+    $this->actingAs($workspace->owner);
+    $component = Livewire::test(RecipeWorkbench::class, ['recipe' => $recipe]);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    $component->call('beginEditing', (string) Str::uuid())
+        ->assertReturned(fn (array $response): bool => $response['ok'] && $response['editing']['status'] === 'acquired');
+    $lookups = array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $query): bool => str_contains($query, 'case when id = (select active_workspace_id'));
+    DB::disableQueryLog();
+
+    expect(count($lookups))->toBeLessThanOrEqual(2);
+});

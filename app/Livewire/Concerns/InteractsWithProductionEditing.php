@@ -260,6 +260,7 @@ trait InteractsWithProductionEditing
         return [
             'token' => $this->editingToken, 'publicIds' => $this->editingPublicIds,
             'revisions' => $this->editingExpectedRevisions, 'state' => $this->editingState,
+            'pollUrl' => route('production-bench.production.editing.poll'), 'workspace' => $this->workspace()->public_id,
             'releaseUrl' => route('production-bench.production.editing.release'), 'groups' => $this->productionDraftGroups(),
             'messages' => collect(['blocked', 'group_blocked', 'stale', 'unavailable', 'status_failed', 'refresh_failed', 'reload_failed', 'available', 'discard_confirmation'])->mapWithKeys(fn (string $key): array => [$key => __('production_bench.editing.'.$key)])->all(),
         ];

@@ -255,8 +255,10 @@ class RecipeWorkbench extends Component implements HasActions, HasForms
     /** @return array<string, mixed> */
     private function editingAction(Closure $action): array
     {
-        $recipe = $this->currentRecipe();
         $user = $this->currentUser();
+        $recipe = $user instanceof User && $this->recipeId !== null
+            ? app(WorkspaceAuthorization::class)->withSelection($user, fn (): ?Recipe => $this->currentRecipe(), useMiddlewareRead: true)
+            : $this->currentRecipe();
         abort_unless($recipe instanceof Recipe && $user instanceof User, 404);
 
         try {

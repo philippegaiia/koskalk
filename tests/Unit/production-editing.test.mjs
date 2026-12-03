@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { createProductionEditing, createProductionRegister } from '../../resources/js/production-editing.js';
 const deferred = () => { let resolve; const promise = new Promise(r => resolve = r); return {promise, resolve}; };
 const state = status => ({ status, can_edit: true, can_take_over: true, check_interval_seconds: 30, productions: {1:{revision:0,status,holder_name:status==='blocked'?'Philippe':null}} });
-function fixture(call = async method => state(method === 'beginEditing' || method === 'heartbeatEditing' ? 'acquired' : 'available'), groups = {}, initialState = state('available')) {
+function fixture(call = async method => state(method === 'beginEditing' || method === 'heartbeatEditing' ? 'acquired' : 'available'), groups = {}, initialState = state('available'), pollResponse = null) {
  const doc = new EventTarget(); doc.visibilityState = 'visible'; doc.hasFocus = () => doc.focused !== false;
  const win = new EventTarget(); const releases = []; const calls = [];
  let interval; let intervalMs; let stopped = 0;
  const payload = {token:'tab-a',publicIds:['a'],revisions:{1:0},releaseUrl:'/release',state:initialState,groups:{journal:{journalBody:''},actuals:{quantity:'1'},document:{journalDocumentNote:''}},messages:{blocked:':name is editing',group_blocked:'selection cannot all be reserved',available:'available to edit',stale:'stale',unavailable:'deleted',status_failed:'failed',refresh_failed:'saved; display failed',reload_failed:'reload failed'}};
  Object.assign(payload.groups, groups);
- const runtime = createProductionEditing(payload, {document:doc, window:win, fetch:async (url, options) => {releases.push({url,options}); return {ok:true};}, setInterval:(handler, ms) => {interval=handler;intervalMs=ms;return 1;}, clearInterval:()=>stopped++, call:async (method,...args)=>{calls.push([method,...args]);return call(method,...args);}});
+ if (pollResponse) Object.assign(payload, {pollUrl:'/poll',workspace:'workspace'});
+ const runtime = createProductionEditing(payload, {document:doc, window:win, fetch:async (url, options) => {if (url==='/poll') return pollResponse(); releases.push({url,options}); return {ok:true};}, setInterval:(handler, ms) => {interval=handler;intervalMs=ms;return 1;}, clearInterval:()=>stopped++, call:async (method,...args)=>{calls.push([method,...args]);return call(method,...args);}});
  runtime.init(); return {runtime, payload, doc, win, releases, calls, tick:()=>interval(), stopped:()=>stopped, intervalMs:()=>intervalMs};
 }
 test('saving or resetting another task date retains a rejected date and refreshes clean sibling dates', async () => {
@@ -84,6 +85,22 @@ test('watchers do not acquire; expired unchanged former holders recover quietly'
  await f.runtime.begin();await f.runtime.poll();assert.equal(f.calls.at(-1)[0],'beginEditing');assert.equal(f.runtime.owns,true);
  observation='stale';await f.runtime.poll();assert.equal(f.runtime.canWrite,false);assert.equal(f.runtime.message,'stale');
  f.runtime.destroy();await f.runtime.depart();
+});
+test('unchanged observer status skips Livewire and a changed revision keeps the draft', async () => {
+ const observation=state('available');
+ const stale={...observation,status:'stale',productions:{1:{...observation.productions[1],revision:1}}};
+ let next=observation;
+ const f=fixture(async () => stale, {}, observation, async () => ({ok:true,json:async () => next}));
+ f.runtime.field('journal','journalBody','Unsaved');
+ await f.runtime.poll();
+ assert.equal(f.calls.length,0);
+ next={...stale,status:'available'};
+ await f.runtime.poll();
+ await f.runtime.poll();
+ assert.deepEqual(f.calls,[['pollEditing']]);
+ assert.equal(f.runtime.stale,true);
+ assert.equal(f.runtime.forms.journal.journalBody,'Unsaved');
+ assert.equal(f.payload.revisions[1],0);
 });
 test('hidden and unfocused pages stop heartbeats without releasing', async () => {
  const f=fixture();await f.runtime.begin(); const count=f.calls.length;

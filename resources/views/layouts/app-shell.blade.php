@@ -52,9 +52,6 @@
             document.documentElement.style.colorScheme = 'light'
         </script>
 
-        <link rel="preconnect" href="https://api.fontshare.com" crossorigin>
-        <link href="https://api.fontshare.com/v2/css?f[]=instrument-sans@400,500,600,700&f[]=instrument-serif@400&display=swap" rel="stylesheet">
-
         @filamentStyles
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         @livewireStyles

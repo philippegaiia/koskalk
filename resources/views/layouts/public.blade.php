@@ -6,8 +6,6 @@
 
         <title>@yield('title', config('app.name', 'Soapkraft'))</title>
 
-        <link rel="preconnect" href="https://api.fontshare.com" crossorigin>
-        <link href="https://api.fontshare.com/v2/css?f[]=instrument-sans@400,500,600,700&f[]=instrument-serif@400&display=swap" rel="stylesheet">
         @stack('head')
 
         @vite([($usesWorkbenchStyles ?? false) ? 'resources/css/app.css' : 'resources/css/public.css', 'resources/js/public.js'])

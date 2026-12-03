@@ -39,7 +39,13 @@ Use the shared draftSignature for both the formula dirty baseline and changes-du
 Save/publish of an existing formula applies the returned snapshot and revisions without navigating back to the same recipe; creation and duplication still open the new formula. After a failed heartbeat, quietly reacquire only a previously owned reservation whose server status is available and whose recipe/version/costing revisions still match. Never take over another holder or rebase a stale draft automatically.
 
 ## Release formula reservations only on confirmed departure
-Release through the authenticated token-checked HTTP endpoint using fetch keepalive on livewire:navigating, pagehide and component teardown; do not rely on a destroyed Livewire component. Never release on cancellable livewire:navigate, beforeunload, blur or visibility changes. Stop queued renewals/writes after departure and release late acquired responses too. Browser-cache restoration checks revisions before resuming the former holder; waiting observers still choose Resume editing. Retain 15-second polling and the 90-second expiry fallback.
+Release through the authenticated token-checked HTTP endpoint using fetch keepalive on livewire:navigating, pagehide and component teardown; do not rely on a destroyed Livewire component. Never release on cancellable livewire:navigate, beforeunload, blur or visibility changes. Stop queued renewals/writes after departure and release late acquired responses too. Browser-cache restoration checks revisions before resuming the former holder; waiting observers still choose Resume editing. Keep the 90-second expiry fallback.
+
+## Background lease checks follow the server interval
+The editing state carries check_interval_seconds: 60 on the formula bench and 30 on the production bench for workspaces with members besides the owner, null for solo workspaces. Run the background timer only when it is a number and re-sync it on every editing state; never hard-code an interval. Focus, visibility and pre-write checks always run.
+
+## Skip a preview whose result is already on screen
+refreshCalculationPreview keys each successful saved-bench preview on the draft signature plus the weighed paste and skips a repeat for the same key, so re-applying a saved snapshot costs no request. Clear the key on failure; the guest calculator always asks.
 
 ## Grow sections opportunistically; each section writes only its own state
 Do not undertake a standalone refactor of the merged Alpine object. Move catalog, drag-and-drop or persistence code out of component.js into its own section file only when a feature already needs to change that code. A section may read other sections' state but writes only its own keys; cross-section changes go through a method owned by the section that holds the state.

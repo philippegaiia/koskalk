@@ -1,5 +1,3 @@
-const EDITING_POLL_INTERVAL = 15_000;
-
 function enqueueEditingRead(runtime, operation) {
     const queued = runtime.mutationQueue.then(operation, operation);
     runtime.mutationQueue = queued.then(() => undefined, () => undefined);
@@ -56,6 +54,7 @@ export function createEditingSection(payload) {
         acquisitionPromise: null,
         pollPromise: null,
         pollTimer: null,
+        pollSeconds: null,
         focusHandler: null,
         visibilityHandler: null,
         departureHandler: null,
@@ -174,11 +173,7 @@ export function createEditingSection(payload) {
                 document.addEventListener?.('livewire:navigating', runtime.departureHandler);
             }
 
-            runtime.pollTimer = globalThis.setInterval(() => {
-                if (isVisibleAndFocused()) {
-                    void this.pollEditingState();
-                }
-            }, EDITING_POLL_INTERVAL);
+            this.syncEditingCheckTimer(payload.editing);
 
             if (!this.editingToken) {
                 this.markEditingLost(this.t('editing.token_unavailable'));
@@ -320,6 +315,7 @@ export function createEditingSection(payload) {
 
             const editing = response.editing;
             this.editingServerState = editing;
+            this.syncEditingCheckTimer(editing);
 
             if (revisionChanged(this, editing)) {
                 this.markEditingStale(this.t('editing.stale'), editing);
@@ -361,6 +357,7 @@ export function createEditingSection(payload) {
             if (response.editing) {
                 const editing = response.editing;
                 this.editingServerState = editing;
+                this.syncEditingCheckTimer(editing);
                 this.editingRecipeRevision = Number(editing.recipe_revision ?? this.editingRecipeRevision);
                 this.editingVersionId = editing.current_version_id ?? null;
                 this.editingCostingRevision = Number(editing.costing_revision ?? this.editingCostingRevision);
@@ -377,6 +374,34 @@ export function createEditingSection(payload) {
             this.editingOwnsLease = false;
             this.editingStatus = 'lost';
             this.editingMessage = message || this.t('editing.lease_lost');
+        },
+
+        /**
+         * The server sends the background check interval: a number for
+         * workspaces with other members, null for solo workspaces, which rely on
+         * the focus and visibility checks plus the save-time revision check.
+         */
+        syncEditingCheckTimer(editing) {
+            const seconds = Number(editing?.check_interval_seconds) > 0 ? Number(editing.check_interval_seconds) : null;
+
+            if (runtime.destroyed || seconds === runtime.pollSeconds) {
+                return;
+            }
+
+            if (runtime.pollTimer !== null) {
+                globalThis.clearInterval(runtime.pollTimer);
+                runtime.pollTimer = null;
+            }
+
+            runtime.pollSeconds = seconds;
+
+            if (seconds !== null) {
+                runtime.pollTimer = globalThis.setInterval(() => {
+                    if (isVisibleAndFocused()) {
+                        void this.pollEditingState();
+                    }
+                }, seconds * 1000);
+            }
         },
 
         markEditingStale(message, editing = null) {
@@ -594,6 +619,7 @@ export function createEditingSection(payload) {
                 globalThis.clearInterval(runtime.pollTimer);
                 runtime.pollTimer = null;
             }
+            runtime.pollSeconds = null;
 
             if (runtime.focusHandler && typeof window !== 'undefined') {
                 window.removeEventListener?.('focus', runtime.focusHandler);

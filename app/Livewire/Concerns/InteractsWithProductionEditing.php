@@ -157,7 +157,7 @@ trait InteractsWithProductionEditing
             function (User $actor, Workspace $workspace, Collection $productions): void {
                 foreach ($productions as $production) {
                     app(ProductionEditingService::class)->assertRevision($production, $this->editingExpectedRevisions[$production->id]);
-                    app(ProductionEditingService::class)->assertLease($production, $actor, $this->editingToken);
+                    app(ProductionEditingService::class)->claimLease($production, $actor, $this->editingToken);
                 }
             });
     }

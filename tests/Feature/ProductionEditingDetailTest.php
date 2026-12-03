@@ -130,9 +130,9 @@ it('saves the date after checking and renewing an expired uncontested editing re
     $page->call('beginEditing')->set('scheduleDate', '2026-10-05');
     $this->travel(91)->seconds();
 
-    $page->call('heartbeatEditing')->assertReturned(fn (array $reply): bool => $reply['status'] === 'available')
+    $page->call('heartbeatEditing')->assertReturned(fn (array $reply): bool => $reply['status'] === 'acquired')
         ->assertSet('scheduleDate', '2026-10-05')
-        ->call('beginEditing')->assertSet('editingOwnsLease', true)
+        ->assertSet('editingOwnsLease', true)
         ->call('executeEditingCommand', 'rescheduleProduction', [], ['scheduleDate' => '2026-10-05'], 'planning')
         ->assertHasNoErrors()
         ->assertReturned(fn (array $reply): bool => $reply['ok'] && $reply['canonical'] === ['scheduleDate' => '2026-10-05'])

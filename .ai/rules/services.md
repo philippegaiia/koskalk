@@ -114,3 +114,6 @@ For bar soap with a superfat of zero or more, oils added after the reaction stay
 
 ## Costing saves record only changed prices
 `RecipeVersionCostingSynchronizer` compares submitted ingredient and packaging prices (at four decimals, in the costing currency) with the workspace's current prices and calls `CurrentMaterialPriceService::remember*` only for new or different prices. Re-recording an unchanged price re-stamps its source as manual costing, which hides a receipt source so a receipt reversal cannot roll it back, and costs a workspace lock plus a cross-costing scan per row.
+
+## A window may extend its own lapsed lease
+Solo workspaces run no background lease timer, so leases lapse between saves. Heartbeats and guarded writes call claimLease, which extends the lease only while its row still carries this window's user and token, even after expiry; another window's lease, active or lapsed and re-acquired, and a released (deleted) row refuse. The cheap path is one conditional UPDATE on user and token with no workspace lock; anything else falls back to the locked path. Revision checks, not the lease, refuse stale content.

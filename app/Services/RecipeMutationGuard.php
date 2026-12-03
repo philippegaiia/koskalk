@@ -26,7 +26,7 @@ class RecipeMutationGuard
     ): mixed {
         return $this->editing->withLockedRecipe($recipe, function (Recipe $locked) use ($user, $token, $expectedRecipeRevision, $expectedVersionId, $callback, $expectedCostingRevision, $allowLocked): mixed {
             $actor = $this->editing->authorize($locked, $user);
-            $this->editing->assertLease($locked, $actor, $token);
+            $this->editing->claimLease($locked, $actor, $token);
             if (! $allowLocked && $locked->locked_at !== null) {
                 throw ValidationException::withMessages(['editing_lease' => __('editing.formula_locked')]);
             }

@@ -220,7 +220,7 @@ const workbench = {
         async beginEditing(token) {
             beginCalls++;
             assert.match(token, /^[0-9a-f-]{36}$/);
-            return { ok: true, editing: { ...baseline, status: 'acquired' } };
+            return { ok: true, editing: { ...baseline, status: 'acquired', check_interval_seconds: 60 } };
         },
         async heartbeatEditing() {
             heartbeatCalls++;
@@ -232,6 +232,7 @@ const workbench = {
 };
 Object.defineProperties(workbench, Object.getOwnPropertyDescriptors(createEditingSection({ canPersist: true, recipe: null, editing: null })));
 Object.defineProperties(workbench, Object.getOwnPropertyDescriptors(globalThis.createPersistenceSection()));
+assert.equal(poll, undefined);
 await workbench.persist('save');
 assert.equal(workbench.editingRequired, true);
 assert.equal(workbench.recipeId, 30);

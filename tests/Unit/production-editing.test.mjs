@@ -2,15 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createProductionEditing, createProductionRegister } from '../../resources/js/production-editing.js';
 const deferred = () => { let resolve; const promise = new Promise(r => resolve = r); return {promise, resolve}; };
-const state = status => ({ status, can_edit: true, can_take_over: true, productions: {1:{revision:0,status,holder_name:status==='blocked'?'Philippe':null}} });
-function fixture(call = async method => state(method === 'beginEditing' || method === 'heartbeatEditing' ? 'acquired' : 'available'), groups = {}) {
+const state = status => ({ status, can_edit: true, can_take_over: true, check_interval_seconds: 30, productions: {1:{revision:0,status,holder_name:status==='blocked'?'Philippe':null}} });
+function fixture(call = async method => state(method === 'beginEditing' || method === 'heartbeatEditing' ? 'acquired' : 'available'), groups = {}, initialState = state('available')) {
  const doc = new EventTarget(); doc.visibilityState = 'visible'; doc.hasFocus = () => doc.focused !== false;
  const win = new EventTarget(); const releases = []; const calls = [];
- let interval; let stopped = 0;
- const payload = {token:'tab-a',publicIds:['a'],revisions:{1:0},releaseUrl:'/release',state:state('available'),groups:{journal:{journalBody:''},actuals:{quantity:'1'},document:{journalDocumentNote:''}},messages:{blocked:':name is editing',group_blocked:'selection cannot all be reserved',available:'available to edit',stale:'stale',unavailable:'deleted',status_failed:'failed',refresh_failed:'saved; display failed',reload_failed:'reload failed'}};
+ let interval; let intervalMs; let stopped = 0;
+ const payload = {token:'tab-a',publicIds:['a'],revisions:{1:0},releaseUrl:'/release',state:initialState,groups:{journal:{journalBody:''},actuals:{quantity:'1'},document:{journalDocumentNote:''}},messages:{blocked:':name is editing',group_blocked:'selection cannot all be reserved',available:'available to edit',stale:'stale',unavailable:'deleted',status_failed:'failed',refresh_failed:'saved; display failed',reload_failed:'reload failed'}};
  Object.assign(payload.groups, groups);
- const runtime = createProductionEditing(payload, {document:doc, window:win, fetch:async (url, options) => {releases.push({url,options}); return {ok:true};}, setInterval:handler => {interval=handler;return 1;}, clearInterval:()=>stopped++, call:async (method,...args)=>{calls.push([method,...args]);return call(method,...args);}});
- runtime.init(); return {runtime, payload, doc, win, releases, calls, tick:()=>interval(), stopped:()=>stopped};
+ const runtime = createProductionEditing(payload, {document:doc, window:win, fetch:async (url, options) => {releases.push({url,options}); return {ok:true};}, setInterval:(handler, ms) => {interval=handler;intervalMs=ms;return 1;}, clearInterval:()=>stopped++, call:async (method,...args)=>{calls.push([method,...args]);return call(method,...args);}});
+ runtime.init(); return {runtime, payload, doc, win, releases, calls, tick:()=>interval(), stopped:()=>stopped, intervalMs:()=>intervalMs};
 }
 test('saving or resetting another task date retains a rejected date and refreshes clean sibling dates', async () => {
  for (const method of ['rescheduleTask', 'resetTaskDate']) {
@@ -115,6 +115,15 @@ test('destroy removes listeners and remount does not duplicate polling or releas
  const f=fixture();f.runtime.init();f.runtime.destroy();await f.runtime.depart();
  f.doc.dispatchEvent(new Event('livewire:navigating'));f.win.dispatchEvent(new Event('focus'));
  assert.equal(f.stopped(),1);assert.equal(f.releases.length,1);assert.equal(f.calls.length,0);
+});
+
+test('team workspaces check in the background at the server interval and solo workspaces do not', async () => {
+ const team=fixture();assert.equal(team.intervalMs(),30000);team.runtime.destroy();await team.runtime.depart();
+ const solo=state => ({...state, check_interval_seconds:null});
+ const f=fixture(async method => solo(state(method === 'beginEditing' || method === 'heartbeatEditing' ? 'acquired' : 'available')), {}, solo(state('available')));
+ assert.equal(f.intervalMs(),undefined);
+ await f.runtime.begin();assert.equal(f.runtime.owns,true);assert.equal(f.intervalMs(),undefined);
+ f.runtime.destroy();await f.runtime.depart();assert.equal(f.stopped(),0);
 });
 
 test('lifecycle receipts initialize clean forms while retaining pending notes', async () => {

@@ -5,6 +5,7 @@ use App\Models\ProductionRun;
 use App\Models\User;
 use App\Models\WorkspaceMember;
 use App\Services\ProductionEditingService;
+use App\Services\WorkspaceCollaboration;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -57,7 +58,7 @@ it('acquires none of a group with a held or stale production', function (string 
     $this->assertDatabaseMissing('production_edit_leases', ['production_run_id' => $first->id]);
 })->with(['held' => 'blocked', 'changed' => 'stale']);
 
-it('renews existing ownership without resetting creation time and refuses an expired heartbeat', function (): void {
+it('renews existing ownership without resetting creation time and extends a lapsed lease nobody took', function (): void {
     $this->freezeTime();
     $fixture = ProductionEditingFixture::create();
     $run = ProductionRun::factory()->for($fixture->workspace)->create();
@@ -69,9 +70,27 @@ it('renews existing ownership without resetting creation time and refuses an exp
 
     expect($service->heartbeat($fixture->owner, $fixture->workspace->id, [$run->id => 0], $token)['status'])->toBe('acquired');
     expect(DB::table('production_edit_leases')->value('created_at'))->toBe($created);
-    $this->travel(90)->seconds();
+    $this->travel(91)->seconds();
+    expect($service->heartbeat($fixture->owner, $fixture->workspace->id, [$run->id => 0], $token)['status'])->toBe('acquired');
+
+    $this->travel(91)->seconds();
+    expect($service->acquire($fixture->owner, $fixture->workspace->id, [$run->id => 0], (string) Str::uuid())['status'])->toBe('acquired');
     expect(fn () => $service->heartbeat($fixture->owner, $fixture->workspace->id, [$run->id => 0], $token))->toThrow(ValidationException::class);
-    expect($service->status($fixture->owner, $fixture->workspace->id, [$run->id], $token)['status'])->toBe('available');
+});
+
+it('checks productions in the background only for workspaces with other members', function (): void {
+    $fixture = ProductionEditingFixture::create();
+    $run = ProductionRun::factory()->for($fixture->workspace)->create();
+    $token = (string) Str::uuid();
+
+    expect(app(ProductionEditingService::class)->acquire($fixture->owner, $fixture->workspace->id, [$run->id => 0], $token)['check_interval_seconds'])
+        ->toBeNull();
+
+    WorkspaceMember::factory()->create(['workspace_id' => $fixture->workspace->id]);
+    app()->forgetScopedInstances();
+
+    expect(app(ProductionEditingService::class)->heartbeat($fixture->owner, $fixture->workspace->id, [$run->id => 0], $token)['check_interval_seconds'])
+        ->toBe(WorkspaceCollaboration::ProductionCheckSeconds);
 });
 
 it('allows operational acquisition but restricts takeover to managers', function (WorkspaceMemberRole $role): void {

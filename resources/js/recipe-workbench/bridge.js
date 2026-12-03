@@ -35,6 +35,14 @@ export async function refreshCalculationPreview(workbench) {
         }
 
         const submittedSignature = draftSignature(serializeDraft(workbench));
+        const previewKey = `${submittedSignature}|${measuredPasteWeight ?? ''}`;
+
+        // Saving re-applies the saved formula, which wakes the field watchers
+        // with an unchanged draft: the result on screen is already current.
+        if (!workbench.isGuestCalculator && workbench.backendCalculation && workbench.lastPreviewKey === previewKey) {
+            return true;
+        }
+
         const response = workbench.isGuestCalculator
             ? await workbench.previewGuestCalculation(draft)
             : await workbench.$wire.previewCalculation(draft);
@@ -49,6 +57,8 @@ export async function refreshCalculationPreview(workbench) {
         if (workbench.isGuestCalculator) {
             workbench.applyGuestPreview(response);
         }
+
+        workbench.lastPreviewKey = response?.ok ? previewKey : null;
 
         if (response?.ok) {
             workbench.backendCalculation = response.calculation ?? null;
@@ -67,6 +77,7 @@ export async function refreshCalculationPreview(workbench) {
 
         return response?.ok === true;
     } catch (error) {
+        workbench.lastPreviewKey = null;
         workbench.applyGuestPreview?.({ ok: false });
         workbench.backendCalculation = null;
         workbench.backendLabeling = null;

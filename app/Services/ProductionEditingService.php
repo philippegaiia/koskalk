@@ -63,18 +63,35 @@ class ProductionEditingService
     /** @param array<int, int> $expectedRevisions
      * @return array<string, mixed>
      */
+    /**
+     * Renew this window's leases. When every production is still at the
+     * expected revision and each lease is still this window's, one
+     * conditional update renews them without row locks. Anything else falls
+     * back to the locked path, which reports the obstacle exactly as before.
+     *
+     * @param  array<int, int>  $expectedRevisions
+     * @return array<string, mixed>
+     */
     public function heartbeat(User $actor, int $workspaceId, array $expectedRevisions, string $token): array
     {
         $this->validateRevisions($expectedRevisions);
         $this->validateToken($token);
+        $ids = $this->ids(array_keys($expectedRevisions));
+        $freshActor = User::withoutGlobalScopes()->findOrFail($actor->id);
+        $workspace = Workspace::withoutGlobalScopes()->findOrFail($workspaceId);
+        $this->access->assertWritable($freshActor, $workspace);
+        $productions = ProductionRun::query()->where('workspace_id', $workspaceId)->whereIn('id', $ids)->orderBy('id')->get()->keyBy('id');
+        $unchanged = $productions->count() === count($ids)
+            && $productions->every(fn (ProductionRun $production): bool => $production->edit_revision === $expectedRevisions[$production->id]);
 
-        return $this->withLocked($actor, $workspaceId, array_keys($expectedRevisions), function (User $freshActor, Workspace $workspace, Collection $productions) use ($expectedRevisions, $token): array {
+        if ($unchanged && $this->renewLeases($ids, $freshActor, $token)) {
+            return $this->state($freshActor, $workspace, $productions, $token);
+        }
+
+        return $this->withLocked($actor, $workspaceId, $ids, function (User $freshActor, Workspace $workspace, Collection $productions) use ($expectedRevisions, $token): array {
             foreach ($productions as $production) {
                 $this->assertRevision($production, $expectedRevisions[$production->id]);
-                $this->assertLease($production, $freshActor, $token);
-            }
-            foreach ($productions as $production) {
-                $this->writeLease($production, $freshActor, $token);
+                $this->claimLease($production, $freshActor, $token);
             }
 
             return $this->state($freshActor, $workspace, $productions, $token);
@@ -161,6 +178,21 @@ class ProductionEditingService
         }
     }
 
+    /**
+     * Extend this window's own lease, even after it expired, as long as no
+     * other window took it in between (see RecipeEditingService::claimLease).
+     * A released or foreign lease must be acquired explicitly.
+     */
+    public function claimLease(ProductionRun $production, User $actor, string $token): void
+    {
+        $this->validateToken($token);
+        if (! $this->owns($this->lease($production), $actor, $token)) {
+            $this->fail('lease');
+        }
+
+        $this->writeLease($production, $actor, $token);
+    }
+
     public function assertRevision(ProductionRun $production, int $expectedRevision): void
     {
         if ($production->edit_revision !== $expectedRevision) {
@@ -245,8 +277,47 @@ class ProductionEditingService
             'can_edit' => $this->access->canWrite($actor, $workspace),
             'can_take_over' => $this->access->canConfigure($actor, $workspace),
             'release_url' => route('production-bench.production.editing.release'),
+            'check_interval_seconds' => app(WorkspaceCollaboration::class)->checkSeconds($workspace->id, WorkspaceCollaboration::ProductionCheckSeconds),
             'productions' => $states,
         ];
+    }
+
+    /**
+     * Renew all leases or none: a partial renewal is rolled back so the locked
+     * path can report the obstacle.
+     *
+     * @param  list<int>  $ids
+     */
+    private function renewLeases(array $ids, User $actor, string $token): bool
+    {
+        $tokenHash = hash('sha256', $token);
+        DB::beginTransaction();
+
+        try {
+            $renewed = DB::table('production_edit_leases')
+                ->whereIn('production_run_id', $ids)
+                ->where('user_id', $actor->id)
+                ->where('token_hash', $tokenHash)
+                ->update([
+                    'holder_name' => $actor->name,
+                    'expires_at' => now()->addSeconds(self::LeaseSeconds),
+                    'updated_at' => now(),
+                ]);
+        } catch (\Throwable $exception) {
+            DB::rollBack();
+
+            throw $exception;
+        }
+
+        if ($renewed !== count($ids)) {
+            DB::rollBack();
+
+            return false;
+        }
+
+        DB::commit();
+
+        return true;
     }
 
     private function lease(ProductionRun $production): ?stdClass

@@ -30,7 +30,7 @@ class ProductionMutationGuard
                 foreach ($productions as $production) {
                     $this->editing->assertRevision($production, $context->expectedRevisions[$production->id]);
                     if (! $context->temporary) {
-                        $this->editing->assertLease($production, $freshActor, $context->token);
+                        $this->editing->claimLease($production, $freshActor, $context->token);
                     } elseif ($this->editing->isActivelyReserved($production)) {
                         throw ValidationException::withMessages(['production_editing' => __('production_bench.editing.validation.busy')]);
                     }

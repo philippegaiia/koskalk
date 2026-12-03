@@ -23,6 +23,7 @@ use App\Services\IngredientEnrichment\OpenAiIngredientInciSuggestionClient;
 use App\Services\IngredientEnrichment\SourcePublisherDomainResolver;
 use App\Services\LocalePreferenceResolver;
 use App\Services\WorkspaceAuthorization;
+use App\Services\WorkspaceCollaboration;
 use Filament\Auth\Events\Registered;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -43,6 +44,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(HelpTranslationClient::class, OpenAiHelpTranslationClient::class);
         $this->app->scoped(LocalePreferenceResolver::class);
+        $this->app->scoped(WorkspaceCollaboration::class);
         $this->app->singleton(SourcePublisherDomainResolver::class);
         $this->app->bind(ExchangeRateProvider::class, FrankfurterExchangeRateProvider::class);
         $this->app->bind(IngredientEditorialClient::class, OpenAiIngredientEditorialClient::class);

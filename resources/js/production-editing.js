@@ -11,6 +11,7 @@ export function createProductionEditing(payload, environment = {}) {
     let generation = 0;
     let releasePromise = null;
     let interval = null;
+    let intervalSeconds = null;
     let formerHolder = false;
     let installed = false;
     let disposed = false;
@@ -64,8 +65,19 @@ export function createProductionEditing(payload, environment = {}) {
             this.pendingUpload = false; this.uploadFailed = false; this.documentErrors = []; this.documentAttached = false;
             return Promise.resolve(null);
         },
+        // Background checks only for workspaces with other members (the server
+        // sends check_interval_seconds, null when solo); focus and visibility
+        // checks and the check before each command still run.
+        syncTimer(state) {
+            const seconds = Number(state?.check_interval_seconds) > 0 ? Number(state.check_interval_seconds) : null;
+            if (departing || disposed || seconds === intervalSeconds) return;
+            if (interval !== null) { stop(interval); interval = null; }
+            intervalSeconds = seconds;
+            if (seconds !== null) interval = every(() => { if (visible() && !departing) void this.poll(); }, seconds * 1000);
+        },
         apply(state) {
             this.state = state;
+            if (installed) this.syncTimer(state);
             this.stale = state.status === 'stale'; this.unavailable = state.status === 'unavailable';
             this.owns = state.status === 'acquired'; this.canWrite = this.owns && state.can_edit && !this.stale && !this.unavailable && !this.reloadUnconfirmed;
             if (this.owns) { formerHolder = true; this.waiting = false; }
@@ -88,7 +100,7 @@ export function createProductionEditing(payload, environment = {}) {
             listen(win, 'pageshow', event => { if (event.persisted) void this.restore(); });
             listen(win, 'focus', () => { if (!departing) void this.poll(); });
             listen(doc, 'visibilitychange', () => { if (visible() && !departing) void this.poll(); });
-            interval = every(() => { if (visible() && !departing) void this.poll(); }, 15000);
+            this.syncTimer(this.state);
         },
         operate(method, ...args) {
             return enqueue(async expected => {
@@ -221,13 +233,14 @@ export function createProductionEditing(payload, environment = {}) {
             if (departing) return releasePromise;
             formerHolder ||= this.owns; departing = true; generation++; this.canWrite = false; this.owns = false;
             if (interval !== null) { stop(interval); interval = null; }
+            intervalSeconds = null;
             return release(false);
         },
         async restore() {
             await queue; await releasePromise;
             if (disposed) return;
             departing = false; generation++; releasePromise = null;
-            if (interval === null) interval = every(() => { if (visible()) void this.poll(); }, 15000);
+            this.syncTimer(this.state);
             await this.poll();
         },
         destroy() { disposed = true; this.depart(); for (const remove of listeners) remove(); listeners.length = 0; installed = false; },

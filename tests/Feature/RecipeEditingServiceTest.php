@@ -11,6 +11,7 @@ use App\Models\Workspace;
 use App\Models\WorkspaceMember;
 use App\Services\RecipeEditingService;
 use App\Services\RecipeMutationGuard;
+use App\Services\WorkspaceCollaboration;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -34,19 +35,47 @@ it('does not reserve on reading and refuses a second tab for the same owner', fu
     $this->assertDatabaseCount('recipe_edit_leases', 0);
 });
 
-it('renews only a live matching lease and never resurrects an expired heartbeat', function (): void {
+it('extends a window\'s own lapsed lease until another window takes it', function (): void {
     $this->freezeTime();
     $workspace = Workspace::factory()->create();
     $recipe = Recipe::factory()->create(['workspace_id' => $workspace->id]);
     $editing = app(RecipeEditingService::class);
     $token = (string) Str::uuid();
     $editing->acquire($recipe, $workspace->owner, $token);
-    $this->travel(80)->seconds();
+    $this->travel(91)->seconds();
+
     expect($editing->heartbeat($recipe, $workspace->owner, $token)['status'])->toBe('acquired');
-    $this->travel(90)->seconds();
+    expect($editing->acquire($recipe, $workspace->owner, (string) Str::uuid())['status'])->toBe('blocked');
+
+    $this->travel(91)->seconds();
+    expect($editing->acquire($recipe, $workspace->owner, (string) Str::uuid())['status'])->toBe('acquired');
+    expect(fn () => $editing->heartbeat($recipe, $workspace->owner, $token))->toThrow(ValidationException::class);
+});
+
+it('refuses a released lease even for the window that released it', function (): void {
+    $workspace = Workspace::factory()->create();
+    $recipe = Recipe::factory()->create(['workspace_id' => $workspace->id]);
+    $editing = app(RecipeEditingService::class);
+    $token = (string) Str::uuid();
+    $editing->acquire($recipe, $workspace->owner, $token);
+    $editing->release($recipe, $workspace->owner, $token);
 
     expect(fn () => $editing->heartbeat($recipe, $workspace->owner, $token))->toThrow(ValidationException::class);
-    expect($editing->acquire($recipe, $workspace->owner, (string) Str::uuid())['status'])->toBe('acquired');
+    expect(fn () => $editing->claimLease($recipe, $workspace->owner, $token))->toThrow(ValidationException::class);
+});
+
+it('checks in the background only for workspaces with other members', function (): void {
+    $workspace = Workspace::factory()->create();
+    $recipe = Recipe::factory()->create(['workspace_id' => $workspace->id]);
+    $token = (string) Str::uuid();
+
+    expect(app(RecipeEditingService::class)->acquire($recipe, $workspace->owner, $token)['check_interval_seconds'])->toBeNull();
+
+    WorkspaceMember::factory()->create(['workspace_id' => $workspace->id]);
+    app()->forgetScopedInstances();
+
+    expect(app(RecipeEditingService::class)->heartbeat($recipe, $workspace->owner, $token)['check_interval_seconds'])
+        ->toBe(WorkspaceCollaboration::RecipeCheckSeconds);
 });
 
 it('audits explicit owner or admin takeover and invalidates the previous token', function (): void {

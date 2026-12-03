@@ -391,6 +391,35 @@ JS);
     expect($process->isSuccessful())->toBeTrue($process->getErrorOutput().$process->getOutput());
 });
 
+it('skips a preview for a draft whose result is already on screen', function () {
+    $process = runLiquidSoapBenchScript(<<<'JS'
+const { refreshCalculationPreview } = await import('./resources/js/recipe-workbench/bridge.js');
+const workbench = bench(liquidFamily);
+let calls = 0;
+let failNext = false;
+workbench.$wire = { previewCalculation: async () => { calls++; return failNext ? { ok: false } : { ok: true, calculation: { call: calls } }; } };
+workbench.syncIngredientListVariantSelection = () => {};
+
+await refreshCalculationPreview(workbench);
+assert.equal(await refreshCalculationPreview(workbench), true);
+assert.equal(calls, 1);
+
+workbench.liquidProcess.measuredPasteWeight = '1680';
+await refreshCalculationPreview(workbench);
+assert.equal(calls, 2);
+
+failNext = true;
+workbench.superfat = 4;
+await refreshCalculationPreview(workbench);
+failNext = false;
+await refreshCalculationPreview(workbench);
+assert.equal(calls, 4);
+assert.deepEqual(workbench.backendCalculation, { call: 4 });
+JS);
+
+    expect($process->isSuccessful())->toBeTrue($process->getErrorOutput().$process->getOutput());
+});
+
 it('keeps a recommendation requested while an earlier save is finishing', function () {
     $process = runLiquidSoapBenchScript(<<<'JS'
 const { persistWorkbench } = await import('./resources/js/recipe-workbench/bridge.js');

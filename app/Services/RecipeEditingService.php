@@ -36,12 +36,25 @@ class RecipeEditingService
     }
 
     /** @return array<string, mixed> */
+    /**
+     * Renew this window's lease. The common case is one conditional update and
+     * no row locks: the lease row is pushed back when it is still this window's
+     * (see claimLease). A missing or foreign lease falls back to the locked
+     * path, which reports the loss exactly as before.
+     */
     public function heartbeat(Recipe $recipe, User $user, string $token): array
     {
+        $this->validateToken($token);
+        $fresh = Recipe::withoutGlobalScopes()->findOrFail($recipe->id);
+        $actor = $this->authorize($fresh, $user);
+
+        if ($this->renewLease($fresh, $actor, $token)) {
+            return $this->state($fresh, $this->lease($fresh), 'acquired', $actor);
+        }
+
         return $this->withLockedRecipe($recipe, function (Recipe $locked) use ($user, $token): array {
             $actor = $this->authorize($locked, $user);
-            $this->assertLease($locked, $actor, $token);
-            $this->writeLease($locked, $actor, $token);
+            $this->claimLease($locked, $actor, $token);
 
             return $this->state($locked, $this->lease($locked), 'acquired', $actor);
         });
@@ -127,6 +140,38 @@ class RecipeEditingService
         }
     }
 
+    /**
+     * Extend this window's own lease, even after it expired, as long as no
+     * other window took it in between. Solo workspaces run no background
+     * timer, so their lease lapses between saves; the save-time revision check
+     * still refuses stale content. A released or foreign lease is not this
+     * window's to extend: acquire it explicitly instead.
+     */
+    public function claimLease(Recipe $recipe, User $user, string $token): void
+    {
+        $this->validateToken($token);
+        if (! $this->owns($this->lease($recipe), $user, $token)) {
+            throw ValidationException::withMessages(['editing_lease' => __('editing.validation.lease_ended')]);
+        }
+
+        $this->writeLease($recipe, $user, $token);
+    }
+
+    private function renewLease(Recipe $recipe, User $user, string $token): bool
+    {
+        $tokenHash = hash('sha256', $token);
+
+        return DB::table('recipe_edit_leases')
+            ->where('recipe_id', $recipe->id)
+            ->where('user_id', $user->id)
+            ->where('token_hash', $tokenHash)
+            ->update([
+                'holder_name' => $user->name,
+                'expires_at' => now()->addSeconds(self::LeaseSeconds),
+                'updated_at' => now(),
+            ]) === 1;
+    }
+
     private function lease(Recipe $recipe): ?stdClass
     {
         return DB::table('recipe_edit_leases')->where('recipe_id', $recipe->id)->first();
@@ -178,7 +223,7 @@ class RecipeEditingService
         ];
     }
 
-    /** @return array{status: string, release_url: string, is_locked: bool, can_take_over: bool, holder_name: ?string, expires_at: ?string, recipe_revision: int, current_version_id: ?int, costing_revision: int} */
+    /** @return array{status: string, release_url: string, is_locked: bool, can_take_over: bool, holder_name: ?string, expires_at: ?string, check_interval_seconds: ?int, recipe_revision: int, current_version_id: ?int, costing_revision: int} */
     private function state(Recipe $recipe, ?stdClass $lease, string $status, User $user): array
     {
 
@@ -189,6 +234,7 @@ class RecipeEditingService
             'can_take_over' => $user->can('manageLock', $recipe),
             'holder_name' => $this->active($lease) ? $lease->holder_name : null,
             'expires_at' => $this->active($lease) ? Carbon::parse($lease->expires_at)->toIso8601String() : null,
+            'check_interval_seconds' => app(WorkspaceCollaboration::class)->checkSeconds($recipe->workspace_id, WorkspaceCollaboration::RecipeCheckSeconds),
             ...$this->revisions($recipe),
         ];
     }

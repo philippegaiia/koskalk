@@ -18,6 +18,7 @@ class CurrentMaterialPriceService
     public function __construct(
         private readonly MassConverter $massConverter,
         private readonly LiveCostingPricePropagationService $liveCostingPricePropagationService,
+        private readonly WorkspaceWriteLock $workspaceLock,
     ) {}
 
     public function rememberIngredient(
@@ -33,7 +34,7 @@ class CurrentMaterialPriceService
         ?int $exceptCostingId = null,
     ): CurrentMaterialPrice {
         return DB::transaction(function () use ($workspace, $ingredient, $pricePerMassUnit, $massUnit, $currency, $source, $sourceId, $actor, $recordedAt, $exceptCostingId): CurrentMaterialPrice {
-            Workspace::withoutGlobalScopes()->whereKey($workspace->id)->lockForUpdate()->firstOrFail();
+            $this->workspaceLock->held($workspace->id) ?? Workspace::withoutGlobalScopes()->lockForUpdate()->findOrFail($workspace->id);
             $this->assertWritable($actor, $workspace);
             $price = $this->validatedPrice($pricePerMassUnit);
             $gramsPerUnit = $this->massConverter->toGrams('1', $massUnit);
@@ -74,7 +75,7 @@ class CurrentMaterialPriceService
         ?int $exceptCostingId = null,
     ): CurrentMaterialPrice {
         return DB::transaction(function () use ($workspace, $packagingItem, $pricePerItem, $currency, $source, $sourceId, $actor, $recordedAt, $exceptCostingId): CurrentMaterialPrice {
-            Workspace::withoutGlobalScopes()->whereKey($workspace->id)->lockForUpdate()->firstOrFail();
+            $this->workspaceLock->held($workspace->id) ?? Workspace::withoutGlobalScopes()->lockForUpdate()->findOrFail($workspace->id);
             $this->assertWritable($actor, $workspace);
             if ($packagingItem->workspace_id !== $workspace->id) {
                 throw ValidationException::withMessages([
@@ -254,19 +255,23 @@ class CurrentMaterialPriceService
                 return $existing;
             }
 
-            return CurrentMaterialPrice::query()->updateOrCreate(
-                ['workspace_id' => $workspace->id, ...$subject],
-                [
-                    'ingredient_id' => $ingredientId,
-                    'packaging_item_id' => $packagingItemId,
-                    'price_per_canonical_unit' => $canonicalPrice,
-                    'currency' => $currency,
-                    'recorded_at' => $recordedAt,
-                    'source_type' => $source,
-                    'source_id' => $sourceId,
-                    'created_by_user_id' => $actor->id,
-                ],
-            );
+            $attributes = [
+                'ingredient_id' => $ingredientId,
+                'packaging_item_id' => $packagingItemId,
+                'price_per_canonical_unit' => $canonicalPrice,
+                'currency' => $currency,
+                'recorded_at' => $recordedAt,
+                'source_type' => $source,
+                'source_id' => $sourceId,
+                'created_by_user_id' => $actor->id,
+            ];
+            if ($existing instanceof CurrentMaterialPrice) {
+                $existing->fill($attributes)->save();
+
+                return $existing;
+            }
+
+            return CurrentMaterialPrice::query()->updateOrCreate(['workspace_id' => $workspace->id, ...$subject], $attributes);
         });
     }
 

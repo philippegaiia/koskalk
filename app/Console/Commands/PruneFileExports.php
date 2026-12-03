@@ -17,7 +17,8 @@ class PruneFileExports extends Command
     {
         $staleBefore = now()->subSeconds(GenerateFileExport::TIMEOUT_SECONDS + 60);
         FileExport::query()->where('status', 'processing')->where('updated_at', '<', $staleBefore)
-            ->each(function (FileExport $export) use ($staleBefore): void {
+            ->each(function (FileExport $export): void {
+                $staleBefore = now()->subSeconds(GenerateFileExport::timeoutFor($export->type) + 60);
                 if (! FileExport::query()->whereKey($export->id)->where('status', 'processing')
                     ->where('updated_at', '<', $staleBefore)->update([
                         'status' => 'failed',

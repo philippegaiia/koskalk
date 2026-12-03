@@ -24,9 +24,11 @@ class FileExportController extends Controller
         abort_unless($fileExport->status === 'ready' && $fileExport->path && Storage::disk($fileExport->disk)->exists($fileExport->path), 404);
 
         return Storage::disk($fileExport->disk)->download($fileExport->path, $fileExport->filename, [
-            'Content-Type' => $fileExport->parameters['format'] === 'csv'
-                ? 'text/csv; charset=UTF-8'
-                : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Type' => match ($fileExport->parameters['format']) {
+                'csv' => 'text/csv; charset=UTF-8',
+                'zip' => 'application/zip',
+                default => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            },
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);

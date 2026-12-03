@@ -8,14 +8,18 @@ use App\Enums\WorkspaceModule;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceProductionEntitlement;
+use Closure;
 
 class WorkspaceAuthorization
 {
-    public function __construct(private readonly WorkspaceCapabilities $capabilities) {}
+    public function __construct(
+        private readonly WorkspaceCapabilities $capabilities,
+        private readonly WorkspaceRetrieval $retrieval,
+    ) {}
 
     public function role(User $user, int $workspaceId): ?WorkspaceMemberRole
     {
-        $workspace = $user->company(fresh: true);
+        $workspace = $this->selectedCompany($user);
 
         return $workspace?->id === $workspaceId ? $this->workspaceRole($user, $workspace) : null;
     }
@@ -28,7 +32,7 @@ class WorkspaceAuthorization
     /** @return array{workspace: Workspace, role: WorkspaceMemberRole}|null */
     public function selectedWorkspaceWithRole(User $user): ?array
     {
-        $workspace = $user->company(fresh: true);
+        $workspace = $this->selectedCompany($user);
         if ($workspace === null) {
             return null;
         }
@@ -38,6 +42,42 @@ class WorkspaceAuthorization
         return $role === null ? null : ['workspace' => $workspace, 'role' => $role];
     }
 
+    public function selectedCompany(User $user): ?Workspace
+    {
+        [$checkedUser, $checkedWorkspace] = request()->attributes->get(WorkspaceRetrieval::CHECKED_WORKSPACE, [null, null]);
+
+        return $checkedUser === $user->id ? $checkedWorkspace : $user->company(fresh: true);
+    }
+
+    public function withSelection(User $user, Closure $callback, bool $fresh = false, bool $useMiddlewareRead = false): mixed
+    {
+        $attributes = request()->attributes;
+        $previous = $attributes->get(WorkspaceRetrieval::CHECKED_WORKSPACE);
+        [$checkedUser, $checkedWorkspace] = $useMiddlewareRead
+            ? $attributes->get(WorkspaceRetrieval::MIDDLEWARE_WORKSPACE, [null, null])
+            : ($previous ?? [null, null]);
+        $workspace = ! $fresh && $checkedUser === $user->id ? $checkedWorkspace : $user->company(fresh: true);
+        $attributes->set(WorkspaceRetrieval::CHECKED_WORKSPACE, [$user->id, $workspace]);
+
+        try {
+            return $callback($workspace);
+        } finally {
+            if ($previous === null) {
+                $attributes->remove(WorkspaceRetrieval::CHECKED_WORKSPACE);
+            } else {
+                $attributes->set(WorkspaceRetrieval::CHECKED_WORKSPACE, $previous);
+            }
+        }
+    }
+
+    public function refreshPaidAccess(User $user): void
+    {
+        [$checkedUser, $workspace] = request()->attributes->get(WorkspaceRetrieval::CHECKED_WORKSPACE, [null, null]);
+        if ($checkedUser === $user->id && $workspace instanceof Workspace) {
+            $workspace->setAttribute(WorkspaceRetrieval::PAID_ACCESS_ENDED_AT, $this->retrieval->paidAccessEndedAt($workspace, fresh: true));
+        }
+    }
+
     public function canAccessWorkspace(User $user, Workspace $workspace): bool
     {
         return $this->workspaceRole($user, $workspace) !== null;
@@ -45,6 +85,20 @@ class WorkspaceAuthorization
 
     private function workspaceRole(User $user, Workspace $workspace): ?WorkspaceMemberRole
     {
+        $deadline = $this->retrieval->deadline($workspace);
+        if ($deadline !== null) {
+            if (now()->gte($deadline)) {
+                return null;
+            }
+
+            if ($workspace->owner_user_id === $user->id
+                || ($user->workspaceRoleFor($workspace->id) !== null && $this->capabilities->allowsCollaboration($workspace))) {
+                return WorkspaceMemberRole::Viewer;
+            }
+
+            return null;
+        }
+
         if ($workspace->owner_user_id === $user->id) {
             return WorkspaceMemberRole::Owner;
         }

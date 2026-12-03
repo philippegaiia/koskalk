@@ -324,6 +324,102 @@
     },
     {
       "group": "account",
+      "key": "retrieval.download",
+      "text": {
+        "de": "Arbeitsbereichsdaten herunterladen",
+        "es": "Descargar datos del espacio de trabajo",
+        "fr": "Télécharger les données de l’espace de travail",
+        "it": "Scarica i dati dello spazio di lavoro",
+        "nl": "Werkruimtegegevens downloaden",
+        "pt_BR": "Baixar dados do espaço de trabalho"
+      }
+    },
+    {
+      "group": "account",
+      "key": "retrieval.heading",
+      "text": {
+        "de": "Arbeitsbereichsdaten",
+        "es": "Registros del espacio de trabajo",
+        "fr": "Données de l’espace de travail",
+        "it": "Dati dello spazio di lavoro",
+        "nl": "Werkruimtegegevens",
+        "pt_BR": "Registros do espaço de trabalho"
+      }
+    },
+    {
+      "group": "account",
+      "key": "retrieval.preparing",
+      "text": {
+        "de": "Der Export des Arbeitsbereichs wird vorbereitet.",
+        "es": "Se está preparando la exportación del espacio de trabajo.",
+        "fr": "L’export de votre espace de travail est en cours de préparation.",
+        "it": "L’esportazione dello spazio di lavoro è in preparazione.",
+        "nl": "De export van je werkruimte wordt voorbereid.",
+        "pt_BR": "A exportação do seu espaço de trabalho está sendo preparada."
+      }
+    },
+    {
+      "group": "account",
+      "key": "retrieval.print",
+      "text": {
+        "de": "Datensatz drucken",
+        "es": "Imprimir registro",
+        "fr": "Imprimer la fiche",
+        "it": "Stampa scheda",
+        "nl": "Record afdrukken",
+        "pt_BR": "Imprimir registro"
+      }
+    },
+    {
+      "group": "account",
+      "key": "retrieval.production",
+      "text": {
+        "de": "Produktionsläufe",
+        "es": "Órdenes de producción",
+        "fr": "Fabrications",
+        "it": "Produzioni",
+        "nl": "Productieruns",
+        "pt_BR": "Ordens de produção"
+      }
+    },
+    {
+      "group": "account",
+      "key": "retrieval.reactivate",
+      "text": {
+        "de": "Abonnement reaktivieren",
+        "es": "Reactivar suscripción",
+        "fr": "Réactiver l’abonnement",
+        "it": "Riattiva l’abbonamento",
+        "nl": "Abonnement heractiveren",
+        "pt_BR": "Reativar assinatura"
+      }
+    },
+    {
+      "group": "account",
+      "key": "retrieval.refresh",
+      "text": {
+        "de": "Exportstatus prüfen",
+        "es": "Consultar estado de la exportación",
+        "fr": "Vérifier l’état de l’export",
+        "it": "Controlla lo stato dell’esportazione",
+        "nl": "Exportstatus controleren",
+        "pt_BR": "Verificar status da exportação"
+      }
+    },
+    {
+      "group": "account",
+      "key": "retrieval.until",
+      "text": {
+        "de": "Du kannst diesen Arbeitsbereich bis :date :zone einsehen und exportieren.",
+        "es": "Puedes consultar y exportar este espacio de trabajo hasta el :date :zone.",
+        "fr": "Vous pouvez consulter et exporter cet espace de travail jusqu’au :date :zone.",
+        "it": "Puoi consultare ed esportare questo spazio di lavoro fino al :date :zone.",
+        "nl": "Je kunt deze werkruimte bekijken en exporteren tot :date :zone.",
+        "pt_BR": "Você pode consultar e exportar este espaço de trabalho até :date :zone."
+      }
+    },
+    {
+      "group": "account",
       "key": "security.confirm_new_password",
       "text": {
         "de": "Neues Passwort bestätigen",

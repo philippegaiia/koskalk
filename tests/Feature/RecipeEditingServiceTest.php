@@ -11,7 +11,9 @@ use App\Models\Workspace;
 use App\Models\WorkspaceMember;
 use App\Services\RecipeEditingService;
 use App\Services\RecipeMutationGuard;
+use App\Services\WorkspaceAuthorization;
 use App\Services\WorkspaceCollaboration;
+use App\Services\WorkspaceRetrieval;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -111,6 +113,54 @@ it('checks fresh selection and privilege on every request', function (string $ch
 
     expect(fn () => $editing->heartbeat($recipe, $user, $token))->toThrow(AuthorizationException::class);
 })->with(['switch', 'revoke']);
+
+it('denies a locked save after the earlier request check when collaboration is revoked or paid access ends', function (string $change): void {
+    $workspace = Workspace::factory()->create();
+    $recipe = Recipe::factory()->create(['workspace_id' => $workspace->id, 'name' => 'Original']);
+    $actor = $change === 'membership' ? User::factory()->create(['active_workspace_id' => $workspace->id]) : $workspace->owner;
+    $membership = $change === 'membership'
+        ? WorkspaceMember::factory()->for($workspace)->for($actor)->create(['role' => WorkspaceMemberRole::Editor])
+        : null;
+    $entitlement = UserEntitlement::factory()->for($workspace->owner)
+        ->for(Plan::factory()->create(['allows_collaboration' => true]))->create(['source' => 'paddle']);
+    $token = (string) Str::uuid();
+    app(RecipeEditingService::class)->acquire($recipe, $actor, $token);
+
+    $checked = $actor->company(fresh: true);
+    request()->attributes->set(WorkspaceRetrieval::CHECKED_WORKSPACE, [$actor->id, $checked]);
+    expect(app(WorkspaceAuthorization::class)->canEdit($actor, $workspace->id))->toBeTrue();
+
+    if ($membership !== null) {
+        $membership->delete();
+    } else {
+        $entitlement->update(['status' => 'ended', 'ends_at' => now()->subSecond()]);
+    }
+
+    expect(fn () => app(RecipeMutationGuard::class)->run(
+        $recipe, $actor, $token, 0, null,
+        fn (Recipe $locked) => $locked->update(['name' => 'Unauthorized']),
+    ))->toThrow(AuthorizationException::class);
+    expect($recipe->fresh()->name)->toBe('Original');
+})->with(['membership', 'subscription']);
+
+it('rolls back a guarded save when paid access ends during its callback', function (): void {
+    $this->freezeTime();
+    $workspace = Workspace::factory()->create();
+    $recipe = Recipe::factory()->create(['workspace_id' => $workspace->id, 'name' => 'Original']);
+    $owner = $workspace->owner;
+    UserEntitlement::factory()->for($owner)->create(['source' => 'paddle', 'ends_at' => now()->addSeconds(10)]);
+    $token = (string) Str::uuid();
+    app(RecipeEditingService::class)->acquire($recipe, $owner, $token);
+
+    expect(fn () => app(RecipeMutationGuard::class)->run(
+        $recipe, $owner, $token, 0, null,
+        function (Recipe $locked): void {
+            $locked->update(['name' => 'Too late']);
+            $this->travel(20)->seconds();
+        },
+    ))->toThrow(AuthorizationException::class);
+    expect($recipe->fresh()->name)->toBe('Original');
+});
 
 it('atomically rejects stale recipe and costing revisions and preserves data', function (): void {
     $workspace = Workspace::factory()->create();

@@ -32,6 +32,7 @@ use App\Http\Controllers\RecipeMediaController;
 use App\Http\Controllers\RecipeWorkbenchOutputController;
 use App\Http\Controllers\UserMediaController;
 use App\Http\Controllers\WorkspaceInvitationAcceptanceController;
+use App\Http\Controllers\WorkspaceRetrievalController;
 use App\Http\Controllers\WorkspaceSelectionController;
 use Illuminate\Support\Facades\Route;
 
@@ -96,6 +97,9 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         ->middleware('throttle:workspace-exports')
         ->name('recipes.workbench.export');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard/workspace-retrieval', [WorkspaceRetrievalController::class, 'show'])->name('workspace-retrieval.show');
+    Route::post('/dashboard/workspace-retrieval/exports', [WorkspaceRetrievalController::class, 'store'])
+        ->middleware('throttle:workspace-exports')->name('workspace-retrieval.exports.store');
     Route::get('/dashboard/account', [AccountController::class, 'show'])->name('account');
     Route::patch('/dashboard/account/profile', [AccountController::class, 'updateProfile'])->name('account.profile.update');
     Route::patch('/dashboard/account/password', [AccountController::class, 'updatePassword'])

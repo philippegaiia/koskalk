@@ -1,6 +1,16 @@
 <?php
 
 return [
+    'retrieval' => [
+        'heading' => 'Workspace records',
+        'until' => 'You can view and export this workspace until :date :zone.',
+        'reactivate' => 'Reactivate subscription',
+        'download' => 'Download workspace data',
+        'preparing' => 'Your workspace export is being prepared.',
+        'refresh' => 'Check export status',
+        'production' => 'Production runs',
+        'print' => 'Print record',
+    ],
     'page' => [
         'title' => 'Account',
         'intro' => 'Manage your personal details, password, plan, and billing.',

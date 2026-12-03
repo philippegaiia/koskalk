@@ -9,6 +9,8 @@ use App\Livewire\Concerns\InteractsWithMediaAssetPickerUploads;
 use App\Models\ProductFamily;
 use App\Models\ProductType;
 use App\Models\Recipe;
+use App\Models\RecipeVersion;
+use App\Models\RecipeVersionCosting;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\MediaAssetUsageService;
@@ -23,6 +25,7 @@ use App\Services\RecipeWorkbenchContentFormSchema;
 use App\Services\RecipeWorkbenchContextResolver;
 use App\Services\RecipeWorkbenchService;
 use App\Services\RecipeWorkbenchViewDataBuilder;
+use App\Services\WorkspaceAuthorization;
 use Closure;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
@@ -234,7 +237,7 @@ class RecipeWorkbench extends Component implements HasActions, HasForms
     #[Renderless]
     public function saveCosting(array $costing, RecipeWorkbenchService $service): array
     {
-        return $this->mutateRecipe(fn (): array => $this->performSaveCosting($costing, $service));
+        return $this->mutateRecipe(fn (?RecipeVersion $version = null, ?RecipeVersionCosting $savedCosting = null): array => $this->performSaveCosting($costing, $service, $version, $savedCosting));
     }
 
     /** @return array<string, mixed> */
@@ -315,7 +318,10 @@ class RecipeWorkbench extends Component implements HasActions, HasForms
     /** @return array<string, mixed> */
     private function mutateRecipe(Closure $action, bool $allowLocked = false): array
     {
-        $recipe = $this->currentRecipe();
+        $user = $this->currentUser();
+        $recipe = $user instanceof User && $this->recipeId !== null
+            ? app(WorkspaceAuthorization::class)->withSelection($user, fn (): ?Recipe => $this->currentRecipe(), useMiddlewareRead: true)
+            : $this->currentRecipe();
         if (! $recipe instanceof Recipe) {
             return $this->withCreationWorkspace(function () use ($action): array {
                 $result = $action();
@@ -331,7 +337,6 @@ class RecipeWorkbench extends Component implements HasActions, HasForms
                 return [...$result, 'editing' => $state];
             });
         }
-        $user = $this->currentUser();
         abort_unless($user instanceof User, 403);
 
         $originalData = $this->data;
@@ -339,31 +344,31 @@ class RecipeWorkbench extends Component implements HasActions, HasForms
         $originalContentMessage = $this->recipeContentMessage;
 
         try {
-            return app(RecipeEditingService::class)->withLockedRecipe($recipe, function (Recipe $locked) use ($user, $action, $allowLocked): array {
-                $result = app(RecipeMutationGuard::class)->run(
-                    $locked,
-                    $user,
-                    $this->editingToken ?? '',
-                    $this->expectedRecipeRevision,
-                    $this->expectedVersionId,
-                    function (Recipe $fresh) use ($action): array {
-                        $this->resolvedCurrentRecipe = $fresh;
-                        $this->hasResolvedCurrentRecipe = true;
-                        $result = $action();
-                        if (! ($result['ok'] ?? false)) {
-                            throw ValidationException::withMessages($result['errors'] ?? ['draft' => $result['message'] ?? 'Unable to save.']);
-                        }
+            return app(RecipeMutationGuard::class)->run(
+                $recipe,
+                $user,
+                $this->editingToken ?? '',
+                $this->expectedRecipeRevision,
+                $this->expectedVersionId,
+                function (Recipe $fresh, ?RecipeVersion $version, ?RecipeVersionCosting $costing) use ($action): array {
+                    $this->resolvedCurrentRecipe = $fresh;
+                    $this->hasResolvedCurrentRecipe = true;
+                    $result = $action($version, $costing);
+                    if (! ($result['ok'] ?? false)) {
+                        throw ValidationException::withMessages($result['errors'] ?? ['draft' => $result['message'] ?? 'Unable to save.']);
+                    }
 
-                        return $result;
-                    },
-                    $this->expectedCostingRevision,
-                    $allowLocked,
-                );
-                $state = app(RecipeEditingService::class)->status($locked, $user, $this->editingToken);
-                $this->acceptEditingRevisions($state);
+                    return $result;
+                },
+                $this->expectedCostingRevision,
+                $allowLocked,
+                afterSave: function (Recipe $locked, array $result) use ($user): array {
+                    $state = app(RecipeEditingService::class)->status($locked, $user, $this->editingToken);
+                    $this->acceptEditingRevisions($state);
 
-                return [...$result, 'editing' => $state];
-            });
+                    return [...$result, 'editing' => $state];
+                },
+            );
         } catch (ValidationException|InvalidArgumentException $exception) {
             $this->data = $originalData;
             $this->recipeContentStatus = $originalContentStatus;
@@ -689,8 +694,12 @@ class RecipeWorkbench extends Component implements HasActions, HasForms
      * @return array<string, mixed>
      */
     #[Renderless]
-    private function performSaveCosting(array $costing, RecipeWorkbenchService $recipeWorkbenchService): array
-    {
+    private function performSaveCosting(
+        array $costing,
+        RecipeWorkbenchService $recipeWorkbenchService,
+        ?RecipeVersion $version,
+        ?RecipeVersionCosting $savedCosting,
+    ): array {
         $user = $this->currentUser();
         $recipe = $this->currentRecipe();
 
@@ -706,7 +715,7 @@ class RecipeWorkbench extends Component implements HasActions, HasForms
         return [
             'ok' => true,
             'message' => __('workbench.costing.messages.saved'),
-            'costing' => $recipeWorkbenchService->saveCosting($user, $recipe, $costing),
+            'costing' => $recipeWorkbenchService->saveCosting($user, $recipe, $costing, $version, $savedCosting),
         ];
     }
 

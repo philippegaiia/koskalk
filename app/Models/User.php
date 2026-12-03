@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\OwnerType;
 use App\Enums\WorkspaceMemberRole;
 use App\Services\WorkspaceAuthorization;
+use App\Services\WorkspaceRetrieval;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -161,11 +162,20 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
      */
     public function company(bool $fresh = false): ?Workspace
     {
+        if (! $fresh) {
+            [$checkedUser, $workspace] = request()->attributes->get(WorkspaceRetrieval::CHECKED_WORKSPACE, [null, null]);
+            if ($checkedUser === $this->id) {
+                return $workspace;
+            }
+        }
+
         if (! $fresh && $this->hasResolvedCompany) {
             return $this->cachedCompany;
         }
 
         $workspace = Workspace::withoutGlobalScopes()
+            ->select('workspaces.*')
+            ->selectSub(app(WorkspaceRetrieval::class)->endDateSubquery(), WorkspaceRetrieval::PAID_ACCESS_ENDED_AT)
             ->where(function (Builder $query): void {
                 $query->where('owner_user_id', $this->id)
                     ->orWhereIn('id', WorkspaceMember::withoutGlobalScopes()

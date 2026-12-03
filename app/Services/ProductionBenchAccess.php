@@ -13,7 +13,10 @@ use Illuminate\Validation\ValidationException;
 
 class ProductionBenchAccess
 {
-    public function __construct(private readonly WorkspaceAuthorization $authorization) {}
+    public function __construct(
+        private readonly WorkspaceAuthorization $authorization,
+        private readonly WorkspaceRetrieval $retrieval,
+    ) {}
 
     public function activate(User $actor, Workspace $workspace): WorkspaceProductionEntitlement
     {
@@ -37,7 +40,7 @@ class ProductionBenchAccess
 
     public function isActive(Workspace $workspace): bool
     {
-        return WorkspaceProductionEntitlement::query()
+        return $this->retrieval->deadline($workspace) === null && WorkspaceProductionEntitlement::query()
             ->whereBelongsTo($workspace)
             ->where('status', ProductionBenchEntitlementStatus::Active)
             ->exists();
@@ -45,10 +48,12 @@ class ProductionBenchAccess
 
     public function isReadOnly(Workspace $workspace): bool
     {
-        return WorkspaceProductionEntitlement::query()
-            ->whereBelongsTo($workspace)
-            ->where('status', ProductionBenchEntitlementStatus::Cancelled)
-            ->exists();
+        $deadline = $this->retrieval->deadline($workspace);
+        $status = WorkspaceProductionEntitlement::query()->whereBelongsTo($workspace)->value('status');
+
+        return $deadline === null
+            ? $status === ProductionBenchEntitlementStatus::Cancelled
+            : $deadline->isFuture() && $status !== null;
     }
 
     public function canWrite(User $actor, Workspace $workspace): bool
@@ -65,11 +70,14 @@ class ProductionBenchAccess
     public function viewState(User $actor, Workspace $workspace): array
     {
         $status = WorkspaceProductionEntitlement::query()->whereBelongsTo($workspace)->value('status');
-        $isActive = $status === ProductionBenchEntitlementStatus::Active;
+        $deadline = $this->retrieval->deadline($workspace);
+        $isActive = $status === ProductionBenchEntitlementStatus::Active && $deadline === null;
 
         return [
             'isActive' => $isActive,
-            'isReadOnly' => $status === ProductionBenchEntitlementStatus::Cancelled,
+            'isReadOnly' => $deadline === null
+                ? $status === ProductionBenchEntitlementStatus::Cancelled
+                : $deadline->isFuture() && $status !== null,
             'canWrite' => $isActive && $this->hasManageRole($actor, $workspace),
         ];
     }

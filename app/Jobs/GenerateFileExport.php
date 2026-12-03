@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Enums\FileExportType;
 use App\Models\FileExport;
 use App\Models\User;
 use App\Services\QueuedFileExports;
@@ -18,16 +19,26 @@ class GenerateFileExport implements ShouldQueue
 
     public const TIMEOUT_SECONDS = 120;
 
+    private const WORKSPACE_ARCHIVE_TIMEOUT_SECONDS = 600;
+
     public int $timeout = self::TIMEOUT_SECONDS;
 
     public int $tries = 1;
 
     public bool $failOnTimeout = true;
 
-    public function __construct(public int $exportId)
+    public function __construct(public int $exportId, ?FileExportType $type = null)
     {
+        $this->timeout = self::timeoutFor($type);
         $this->onConnection(config('exports.connection', 'database'));
         $this->onQueue(config('exports.queue', 'exports'));
+    }
+
+    public static function timeoutFor(?FileExportType $type): int
+    {
+        return $type === FileExportType::WorkspaceArchive
+            ? self::WORKSPACE_ARCHIVE_TIMEOUT_SECONDS
+            : self::TIMEOUT_SECONDS;
     }
 
     public function handle(QueuedFileExports $exports): void
@@ -50,7 +61,10 @@ class GenerateFileExport implements ShouldQueue
             Storage::disk('local')->makeDirectory($temporaryDirectory);
             $file = $exports->build($export, $actor, Storage::disk('local')->path($temporaryDirectory));
             $temporaryPath = $file['path'];
-            if (filesize($temporaryPath) > (int) config('exports.maximum_bytes', 25 * 1024 * 1024)) {
+            $maximumBytes = $export->type === FileExportType::WorkspaceArchive
+                ? (int) config('exports.workspace_archive_maximum_bytes')
+                : (int) config('exports.maximum_bytes', 25 * 1024 * 1024);
+            if (filesize($temporaryPath) > $maximumBytes) {
                 throw ValidationException::withMessages(['export' => __('ingredients.exports.ui.too_large')]);
             }
             $stream = fopen($temporaryPath, 'rb');

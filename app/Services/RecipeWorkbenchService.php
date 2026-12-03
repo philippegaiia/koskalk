@@ -8,6 +8,7 @@ use App\Models\Ingredient;
 use App\Models\ProductFamily;
 use App\Models\Recipe;
 use App\Models\RecipeVersion;
+use App\Models\RecipeVersionCosting;
 use App\Models\RegulatoryRegime;
 use App\Models\User;
 use App\Models\Workspace;
@@ -366,16 +367,23 @@ class RecipeWorkbenchService
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
-    public function saveCosting(User $user, Recipe $recipe, array $payload): array
-    {
+    public function saveCosting(
+        User $user,
+        Recipe $recipe,
+        array $payload,
+        ?RecipeVersion $lockedVersion = null,
+        ?RecipeVersionCosting $lockedCosting = null,
+    ): array {
         Gate::forUser($user)->authorize('update', $recipe);
 
-        $currentVersion = RecipeVersion::withoutGlobalScopes()
+        $currentVersion = $lockedVersion ?? RecipeVersion::withoutGlobalScopes()
             ->where('recipe_id', $recipe->id)
             ->where('is_current', true)
             ->firstOrFail();
 
-        return $this->recipeVersionCostingSynchronizer->save($currentVersion, $user, $payload);
+        $currentVersion->setRelation('recipe', $recipe);
+
+        return $this->recipeVersionCostingSynchronizer->save($currentVersion, $user, $payload, $lockedCosting);
     }
 
     /**

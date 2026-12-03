@@ -6,11 +6,38 @@ use App\Models\RecipeVersionCosting;
 use App\Models\RecipeVersionCostingItem;
 use App\Models\RecipeVersionCostingPackagingItem;
 use App\Models\Workspace;
+use Closure;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
+#[Scoped]
 class LiveCostingPricePropagationService
 {
+    /** @var array<int, true>|null */
+    private ?array $batchedCostings = null;
+
+    public function __construct(private readonly WorkspaceWriteLock $workspaceLock) {}
+
+    public function withBatchedRevisions(Closure $callback): void
+    {
+        if ($this->batchedCostings !== null) {
+            $callback();
+
+            return;
+        }
+
+        $this->batchedCostings = [];
+        try {
+            $callback();
+            if ($this->batchedCostings !== []) {
+                RecipeVersionCosting::query()->whereKey(array_keys($this->batchedCostings))->increment('edit_revision');
+            }
+        } finally {
+            $this->batchedCostings = null;
+        }
+    }
+
     public function ingredientPriceChanged(Workspace $workspace, int $ingredientId, ?string $pricePerKg, ?int $exceptCostingId = null): void
     {
         $query = RecipeVersionCostingItem::query()
@@ -47,7 +74,7 @@ class LiveCostingPricePropagationService
     private function propagate(Workspace $workspace, Builder $query, array $attributes): void
     {
         DB::transaction(function () use ($workspace, $query, $attributes): void {
-            Workspace::withoutGlobalScopes()->whereKey($workspace->id)->lockForUpdate()->firstOrFail();
+            $this->workspaceLock->held($workspace->id) ?? Workspace::withoutGlobalScopes()->lockForUpdate()->findOrFail($workspace->id);
             $column = array_key_exists('price_per_kg', $attributes) ? 'price_per_kg' : 'unit_cost';
             $price = $attributes[$column];
             if ($price === null) {
@@ -56,8 +83,16 @@ class LiveCostingPricePropagationService
                 $query->where(fn (Builder $prices) => $prices->where($column, '!=', $price)->orWhereNull($column));
             }
             $costingIds = (clone $query)->distinct()->pluck('recipe_version_costing_id');
-            $query->update($attributes);
-            RecipeVersionCosting::query()->whereKey($costingIds)->increment('edit_revision');
+            if ($costingIds->isNotEmpty()) {
+                $query->update($attributes);
+                if ($this->batchedCostings === null) {
+                    RecipeVersionCosting::query()->whereKey($costingIds)->increment('edit_revision');
+                } else {
+                    foreach ($costingIds as $costingId) {
+                        $this->batchedCostings[$costingId] = true;
+                    }
+                }
+            }
         }, attempts: 5);
     }
 }

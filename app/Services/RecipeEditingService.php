@@ -46,10 +46,15 @@ class RecipeEditingService
     {
         $this->validateToken($token);
         $fresh = Recipe::withoutGlobalScopes()->findOrFail($recipe->id);
-        $actor = $this->authorize($fresh, $user);
+        $state = app(WorkspaceAuthorization::class)->withSelection($user, function () use ($fresh, $user, $token): ?array {
+            $actor = $this->authorize($fresh, $user);
 
-        if ($this->renewLease($fresh, $actor, $token)) {
-            return $this->state($fresh, $this->lease($fresh), 'acquired', $actor);
+            return $this->renewLease($fresh, $actor, $token)
+                ? $this->state($fresh, $this->lease($fresh), 'acquired', $actor)
+                : null;
+        }, fresh: true);
+        if ($state !== null) {
+            return $state;
         }
 
         return $this->withLockedRecipe($recipe, function (Recipe $locked) use ($user, $token): array {
@@ -109,27 +114,36 @@ class RecipeEditingService
     {
         return DB::transaction(function () use ($recipe, $callback): mixed {
             $workspaceId = Recipe::withoutGlobalScopes()->whereKey($recipe->id)->value('workspace_id');
-            if ($workspaceId !== null) {
-                app(WorkspaceWriteLock::class)->acquire((int) $workspaceId);
-            }
-            $locked = Recipe::withoutGlobalScopes()->lockForUpdate()->findOrFail($recipe->id);
-            if ($locked->workspace_id !== $workspaceId) {
-                throw new AuthorizationException;
-            }
+            $withRecipe = function () use ($recipe, $callback, $workspaceId): mixed {
+                $locked = Recipe::withoutGlobalScopes()->lockForUpdate()->findOrFail($recipe->id);
+                if ($locked->workspace_id !== $workspaceId) {
+                    throw new AuthorizationException;
+                }
 
-            return $callback($locked);
+                return $callback($locked);
+            };
+
+            return $workspaceId === null ? $withRecipe() : app(WorkspaceWriteLock::class)->within((int) $workspaceId, $withRecipe);
         }, attempts: 5);
     }
 
     public function authorize(Recipe $recipe, User $user, string $ability = 'update'): User
     {
         $actor = User::withoutGlobalScopes()->findOrFail($user->id);
-        if ($recipe->workspace_id !== null && (($actor->active_workspace_id !== null && $actor->active_workspace_id !== $recipe->workspace_id) || $actor->company()?->id !== $recipe->workspace_id)) {
-            throw new AuthorizationException;
-        }
-        Gate::forUser($actor)->authorize($ability, $recipe);
+        if ($recipe->workspace_id === null) {
+            Gate::forUser($actor)->authorize($ability, $recipe);
 
-        return $actor;
+            return $actor;
+        }
+
+        return app(WorkspaceAuthorization::class)->withSelection($actor, function ($workspace) use ($actor, $recipe, $ability): User {
+            if (($actor->active_workspace_id !== null && $actor->active_workspace_id !== $recipe->workspace_id) || $workspace?->id !== $recipe->workspace_id) {
+                throw new AuthorizationException;
+            }
+            Gate::forUser($actor)->authorize($ability, $recipe);
+
+            return $actor;
+        });
     }
 
     public function assertLease(Recipe $recipe, User $user, string $token): void
@@ -150,16 +164,15 @@ class RecipeEditingService
     public function claimLease(Recipe $recipe, User $user, string $token): void
     {
         $this->validateToken($token);
-        if (! $this->owns($this->lease($recipe), $user, $token)) {
+        if (! $this->renewLease($recipe, $user, $token, refreshCreatedAt: true)) {
             throw ValidationException::withMessages(['editing_lease' => __('editing.validation.lease_ended')]);
         }
-
-        $this->writeLease($recipe, $user, $token);
     }
 
-    private function renewLease(Recipe $recipe, User $user, string $token): bool
+    private function renewLease(Recipe $recipe, User $user, string $token, bool $refreshCreatedAt = false): bool
     {
         $tokenHash = hash('sha256', $token);
+        $now = now();
 
         return DB::table('recipe_edit_leases')
             ->where('recipe_id', $recipe->id)
@@ -167,8 +180,9 @@ class RecipeEditingService
             ->where('token_hash', $tokenHash)
             ->update([
                 'holder_name' => $user->name,
-                'expires_at' => now()->addSeconds(self::LeaseSeconds),
-                'updated_at' => now(),
+                'expires_at' => $now->copy()->addSeconds(self::LeaseSeconds),
+                'updated_at' => $now,
+                ...($refreshCreatedAt ? ['created_at' => $now] : []),
             ]) === 1;
     }
 

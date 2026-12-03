@@ -11,7 +11,10 @@ use Illuminate\Validation\ValidationException;
 
 class RecipeMutationGuard
 {
-    public function __construct(private readonly RecipeEditingService $editing) {}
+    public function __construct(
+        private readonly RecipeEditingService $editing,
+        private readonly WorkspaceAuthorization $authorization,
+    ) {}
 
     /** The callback runs under workspace, recipe, version and costing row locks. */
     public function run(
@@ -23,8 +26,9 @@ class RecipeMutationGuard
         Closure $callback,
         ?int $expectedCostingRevision = null,
         bool $allowLocked = false,
+        ?Closure $afterSave = null,
     ): mixed {
-        return $this->editing->withLockedRecipe($recipe, function (Recipe $locked) use ($user, $token, $expectedRecipeRevision, $expectedVersionId, $callback, $expectedCostingRevision, $allowLocked): mixed {
+        return $this->editing->withLockedRecipe($recipe, fn (Recipe $locked): mixed => $this->authorization->withSelection($user, function () use ($locked, $user, $token, $expectedRecipeRevision, $expectedVersionId, $callback, $expectedCostingRevision, $allowLocked, $afterSave): mixed {
             $actor = $this->editing->authorize($locked, $user);
             $this->editing->claimLease($locked, $actor, $token);
             if (! $allowLocked && $locked->locked_at !== null) {
@@ -45,6 +49,7 @@ class RecipeMutationGuard
 
             $result = $callback($locked, $version, $costing);
 
+            $this->authorization->refreshPaidAccess($user);
             $actor = $this->editing->authorize($locked, $user);
             $this->editing->assertLease($locked, $actor, $token);
             $locked->increment('edit_revision');
@@ -52,8 +57,8 @@ class RecipeMutationGuard
                 RecipeVersionCosting::query()->where('recipe_version_id', $version->id)->increment('edit_revision');
             }
 
-            return $result;
-        });
+            return $afterSave === null ? $result : $afterSave($locked, $result);
+        }, fresh: true));
     }
 
     private function conflict(): never

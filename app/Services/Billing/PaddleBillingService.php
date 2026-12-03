@@ -5,7 +5,9 @@ namespace App\Services\Billing;
 use App\Models\Plan;
 use App\Models\User;
 use App\Services\EntitlementService;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Laravel\Paddle\Checkout;
 use Laravel\Paddle\Subscription;
 
@@ -104,8 +106,22 @@ class PaddleBillingService
 
     public function syncEntitlementFromSubscription(User $user, Subscription $subscription): ?Plan
     {
+        return DB::transaction(function () use ($user, $subscription): ?Plan {
+            $user = User::query()->lockForUpdate()->findOrFail($user->id);
+
+            return $this->syncEntitlement($user, $subscription);
+        }, attempts: 5);
+    }
+
+    private function syncEntitlement(User $user, Subscription $subscription): ?Plan
+    {
         if (! $this->subscriptionKeepsPaidAccess($subscription)) {
-            $this->endPaddleEntitlements($user);
+            $remaining = $this->currentSubscriptionFor($user);
+            if ($remaining instanceof Subscription && $remaining->isNot($subscription)) {
+                return $this->syncEntitlement($user, $remaining);
+            }
+
+            $this->endPaddleEntitlements($user, $subscription->ends_at ?? $subscription->paused_at);
 
             return null;
         }
@@ -146,15 +162,19 @@ class PaddleBillingService
         return $plan;
     }
 
-    public function endPaddleEntitlements(User $user): void
+    private function endPaddleEntitlements(User $user, ?Carbon $paidAccessEndedAt = null): void
     {
+        $paidAccessEndedAt ??= now();
         $user->entitlements()
-            ->active()
+            ->where('status', 'active')
             ->where('source', 'paddle')
-            ->update([
-                'status' => 'ended',
-                'ends_at' => now(),
-            ]);
+            ->where(fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', $paidAccessEndedAt))
+            ->update(['status' => 'ended', 'ends_at' => $paidAccessEndedAt]);
+        $user->entitlements()
+            ->where('status', 'active')
+            ->where('source', 'paddle')
+            ->where('ends_at', '<=', $paidAccessEndedAt)
+            ->update(['status' => 'ended']);
 
         $this->entitlementService->assignDefaultPlan($user);
     }
@@ -162,6 +182,7 @@ class PaddleBillingService
     public function subscriptionKeepsPaidAccess(Subscription $subscription): bool
     {
         return $subscription->valid()
+            || $subscription->pastDue()
             || $subscription->onGracePeriod()
             || $subscription->onPausedGracePeriod();
     }

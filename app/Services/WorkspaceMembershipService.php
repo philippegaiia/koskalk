@@ -44,6 +44,7 @@ class WorkspaceMembershipService
 
     public function assertEnabled(Workspace $workspace): void
     {
+        abort_if(app(WorkspaceRetrieval::class)->deadline($workspace) !== null, 403);
         abort_unless(config('workspaces.collaboration_enabled') && $this->capabilities->allowsCollaboration($workspace), 403);
     }
 

@@ -53,6 +53,8 @@ class RecipeVersionCostingSynchronizer
         private readonly CanonicalSoapWaterResolver $waterResolver,
         private readonly ProductSizeSynchronizer $productSizeSynchronizer,
         private readonly ProductSizeResolver $productSizeResolver,
+        private readonly WorkspaceWriteLock $workspaceLock,
+        private readonly LiveCostingPricePropagationService $pricePropagation,
     ) {}
 
     /**
@@ -102,6 +104,13 @@ class RecipeVersionCostingSynchronizer
         }
 
         $workspace = Workspace::withoutGlobalScopes()->findOrFail($currentVersion->workspace_id);
+
+        return $this->costingPayload($currentVersion, $costing, $workspace, $packagingCatalog);
+    }
+
+    /** @param array<int, array<string, mixed>> $packagingCatalog */
+    private function costingPayload(RecipeVersion $currentVersion, RecipeVersionCosting $costing, Workspace $workspace, array $packagingCatalog): array
+    {
         $sizes = $this->productSizeResolver->forVersion($currentVersion, costing: true);
 
         return [
@@ -151,14 +160,16 @@ class RecipeVersionCostingSynchronizer
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
-    public function save(RecipeVersion $recipeVersion, User $user, array $payload): array
+    public function save(RecipeVersion $recipeVersion, User $user, array $payload, ?RecipeVersionCosting $lockedCosting = null): array
     {
         Gate::forUser($user)->authorize('update', $recipeVersion);
 
-        $workspace = Workspace::withoutGlobalScopes()->findOrFail($recipeVersion->workspace_id);
+        $workspace = $this->workspaceLock->held($recipeVersion->workspace_id)
+            ?? Workspace::withoutGlobalScopes()->findOrFail($recipeVersion->workspace_id);
 
-        return DB::transaction(function () use ($payload, $recipeVersion, $user, $workspace): array {
-            $costing = $this->findOrCreateCosting($recipeVersion, $user, $workspace);
+        return DB::transaction(function () use ($payload, $recipeVersion, $user, $workspace, $lockedCosting): array {
+            $costing = $lockedCosting ?? $this->findOrCreateCosting($recipeVersion, $user, $workspace);
+            $costing->setRelation('recipeVersion', $recipeVersion);
             $oilUnit = $this->normalizeOilUnit($payload['oil_unit_for_costing'] ?? $costing->oil_unit_for_costing);
             $oilWeight = $this->nullableFloat($payload['oil_weight_for_costing'] ?? null);
 
@@ -184,13 +195,23 @@ class RecipeVersionCostingSynchronizer
                 }
             }
 
-            $this->syncFormulaItems($costing);
-            $this->applyItemPrices($costing, $user, $payload['items'] ?? []);
-            if (array_key_exists('packaging_items', $payload)) {
-                $this->savePackagingItems($costing, $user, $payload['packaging_items']);
+            $this->syncFormulaItems($costing, $recipeVersion);
+            $this->pricePropagation->withBatchedRevisions(function () use ($costing, $user, $workspace, $payload): void {
+                $this->applyItemPrices($costing, $user, $workspace, $payload['items'] ?? []);
+                if (array_key_exists('packaging_items', $payload)) {
+                    $this->savePackagingItems($costing, $user, $workspace, $payload['packaging_items']);
+                }
+            });
+
+            $recipe = $recipeVersion->recipe;
+            if (! $recipe instanceof Recipe) {
+                return $this->payload(null, $user);
             }
 
-            return $this->payload($recipeVersion->recipe, $user);
+            Gate::forUser($user)->authorize('view', $recipe);
+            $costing->load(['items', 'packagingItems.packagingItem', 'packagingItems.productSize', 'sizeYields']);
+
+            return $this->costingPayload($recipeVersion, $costing, $workspace, $this->packagingCatalogPayload($user));
         });
     }
 
@@ -604,14 +625,13 @@ class RecipeVersionCostingSynchronizer
     /**
      * Keep existing costing items whose ingredient, phase and position still match.
      */
-    private function syncFormulaItems(RecipeVersionCosting $costing): void
+    private function syncFormulaItems(RecipeVersionCosting $costing, ?RecipeVersion $recipeVersion = null): void
     {
-        $recipeVersion = RecipeVersion::withoutGlobalScopes()
-            ->with([
-                'phases' => fn ($query) => $query->withoutGlobalScopes()->orderBy('sort_order'),
-                'phases.items' => fn ($query) => $query->withoutGlobalScopes()->orderBy('position'),
-            ])
-            ->findOrFail($costing->recipe_version_id);
+        $recipeVersion ??= RecipeVersion::withoutGlobalScopes()->findOrFail($costing->recipe_version_id);
+        $recipeVersion->load([
+            'phases' => fn ($query) => $query->withoutGlobalScopes()->orderBy('sort_order'),
+            'phases.items' => fn ($query) => $query->withoutGlobalScopes()->orderBy('position'),
+        ]);
 
         $stored = $costing->items()->get();
         $key = fn (RecipeVersionCostingItem $item): string => $this->costingKey((int) $item->ingredient_id, $item->phase_key, (int) $item->position);
@@ -800,9 +820,15 @@ class RecipeVersionCostingSynchronizer
 
     private function productFamilyFor(RecipeVersion $recipeVersion): ?ProductFamily
     {
-        $recipe = Recipe::query()->withoutGlobalScopes()->find($recipeVersion->recipe_id);
+        if (! $recipeVersion->relationLoaded('recipe')) {
+            $recipeVersion->setRelation('recipe', Recipe::withoutGlobalScopes()->find($recipeVersion->recipe_id));
+        }
+        $recipe = $recipeVersion->recipe;
+        if ($recipe instanceof Recipe && ! $recipe->relationLoaded('productFamily')) {
+            $recipe->setRelation('productFamily', $recipe->productFamily()->withoutGlobalScopes()->first());
+        }
 
-        return $recipe?->productFamily()->withoutGlobalScopes()->first();
+        return $recipe?->productFamily;
     }
 
     private function derivedIngredientDefaultPricePerKg(RecipeVersion $recipeVersion, Ingredient $ingredient): ?float
@@ -869,9 +895,8 @@ class RecipeVersionCostingSynchronizer
      * the workspace current price is also updated so the
      * price can be prefilled in future recipes containing the same ingredient.
      */
-    private function applyItemPrices(RecipeVersionCosting $costing, User $user, mixed $rawItems): void
+    private function applyItemPrices(RecipeVersionCosting $costing, User $user, Workspace $workspace, mixed $rawItems): void
     {
-        $workspace = Workspace::withoutGlobalScopes()->findOrFail($costing->recipeVersion->workspace_id);
         $submittedItems = collect(is_array($rawItems) ? $rawItems : [])
             ->filter(fn (mixed $row): bool => is_array($row) && isset($row['ingredient_id'], $row['phase_key'], $row['position']))
             ->keyBy(fn (array $row): string => $this->costingKey(
@@ -945,12 +970,16 @@ class RecipeVersionCostingSynchronizer
      * Save submitted packaging prices and quantities. Both quantity keys are
      * supported for older frontend payloads.
      */
-    private function savePackagingItems(RecipeVersionCosting $costing, User $user, mixed $rawItems): void
+    private function savePackagingItems(RecipeVersionCosting $costing, User $user, Workspace $workspace, mixed $rawItems): void
     {
-        $workspace = Workspace::withoutGlobalScopes()->findOrFail($costing->recipeVersion->workspace_id);
         $submittedItems = collect(is_array($rawItems) ? $rawItems : [])
             ->filter(fn (mixed $row): bool => is_array($row) && filled($row['name'] ?? null))
             ->values();
+        if ($submittedItems->isEmpty()) {
+            $this->writePackagingRows($costing, collect());
+
+            return;
+        }
 
         $linkedPackagingItems = PackagingItem::query()
             ->where('workspace_id', $workspace->id)

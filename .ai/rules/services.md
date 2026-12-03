@@ -61,6 +61,8 @@ Browser formula writes must enter RecipeMutationGuard (tab lease plus expected r
 ## Shared company authorization separates role, module and subscription
 Use WorkspaceAuthorization for operational access: fresh selected workspace, live role, and actual-owner collaboration entitlement for nonowners. company() may be cached for presentation; never use that cache as authority. Native policies own fixed roles; future per-member module assignments are a separate gate, never permission overrides. Owner alone manages Admins; Admin manages Editor/Viewer. Check roles inside workspace-locked writes, including material services.
 
+RecipeMutationGuard resolves the selection again after acquiring the workspace lock. Policy calls may reuse that selection within the guarded callback and must read the live membership and collaboration grant. Refresh paid access and reauthorize before advancing revisions. Share the held WorkspaceWriteLock with costing and price propagation inside the transaction so each retry acquires its own lock.
+
 ## Do not infer legacy batch ownership from current membership
 Production batches now carry nullable durable workspace_id; new shared snapshots always set it and retain it after source or author deletion. Historical null-workspace rows stay actor-private; reconcile only unambiguous surviving source provenance with the preview-first production-batches:backfill-workspaces command. Never count all current members' old batches as company usage; unresolved owner batches conservatively count toward the selected company allowance. Production Bench runs retain their separate workspace/entitlement model.
 
@@ -114,6 +116,8 @@ For bar soap with a superfat of zero or more, oils added after the reaction stay
 
 ## Costing saves record only changed prices
 `RecipeVersionCostingSynchronizer` compares submitted ingredient and packaging prices (at four decimals, in the costing currency) with the workspace's current prices and calls `CurrentMaterialPriceService::remember*` only for new or different prices. Re-recording an unchanged price re-stamps its source as manual costing, which hides a receipt source so a receipt reversal cannot roll it back, and costs a workspace lock plus a cross-costing scan per row.
+
+Price propagation excludes the costing that the save already wrote. Batch revisions for other affected costings within the save transaction so each advances once even when several of its material prices changed.
 
 ## A window may extend its own lapsed lease
 Solo workspaces run no background lease timer, so leases lapse between saves. Heartbeats and guarded writes call claimLease, which extends the lease only while its row still carries this window's user and token, even after expiry; another window's lease, active or lapsed and re-acquired, and a released (deleted) row refuse. The cheap path is one conditional UPDATE on user and token with no workspace lock; anything else falls back to the locked path. Revision checks, not the lease, refuse stale content.

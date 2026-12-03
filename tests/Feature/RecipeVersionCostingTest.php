@@ -3,6 +3,7 @@
 use App\Enums\IngredientCategory;
 use App\Enums\IngredientSubcategory;
 use App\Enums\MaterialPriceSource;
+use App\Livewire\Dashboard\RecipeWorkbench;
 use App\Models\CurrentMaterialPrice;
 use App\Models\Ingredient;
 use App\Models\PackagingItem;
@@ -19,7 +20,9 @@ use App\Services\RecipeWorkbenchService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
 
@@ -313,6 +316,57 @@ it('records only changed prices so an unchanged price keeps its receipt source',
 
     expect($currentPrice()->source_type)->toBe(MaterialPriceSource::ManualCosting)
         ->and(bcmul($currentPrice()->price_per_canonical_unit, '1000', 4))->toBe('9.2500');
+});
+
+it('propagates guarded costing prices to the other formula and advances each revision once', function (): void {
+    $owner = User::factory()->create();
+    $family = ProductFamily::factory()->create(['slug' => 'soap']);
+    $ingredient = makeSharedCarrierOilIngredient();
+    $secondIngredient = makeSharedCarrierOilIngredient();
+    $service = app(RecipeWorkbenchService::class);
+    $draft = soapDraftPayload($ingredient);
+    $draft['phase_items']['saponified_oils'][0]['percentage'] = 50;
+    $draft['phase_items']['saponified_oils'][0]['weight'] = 500;
+    $draft['phase_items']['saponified_oils'][] = [
+        'ingredient_id' => $secondIngredient->id, 'percentage' => 50, 'weight' => 500, 'note' => null,
+    ];
+    $firstVersion = $service->save($owner, $family, $draft);
+    $secondVersion = $service->save($owner, $family, $draft);
+    $first = Recipe::withoutGlobalScopes()->findOrFail($firstVersion->recipe_id);
+    $second = Recipe::withoutGlobalScopes()->findOrFail($secondVersion->recipe_id);
+    $payload = [
+        'oil_weight_for_costing' => 1000,
+        'oil_unit_for_costing' => 'g',
+        'units_produced' => 10,
+        'items' => [
+            ['ingredient_id' => $ingredient->id, 'phase_key' => 'saponified_oils', 'position' => 1, 'price_per_kg' => 8.5],
+            ['ingredient_id' => $secondIngredient->id, 'phase_key' => 'saponified_oils', 'position' => 2, 'price_per_kg' => 7.5],
+        ],
+    ];
+    $service->saveCosting($owner, $first, $payload);
+    $service->saveCosting($owner, $second, $payload);
+    $sourceCosting = RecipeVersionCosting::query()->where('recipe_version_id', $firstVersion->id)->sole();
+    $otherCosting = RecipeVersionCosting::query()->where('recipe_version_id', $secondVersion->id)->sole();
+    $this->actingAs($owner);
+    $workbench = Livewire::test(RecipeWorkbench::class, ['recipe' => $first])->call('beginEditing', (string) Str::uuid());
+
+    $payload['items'][0]['price_per_kg'] = 9.25;
+    $payload['items'][1]['price_per_kg'] = 8.25;
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    $workbench->call('saveCosting', $payload)
+        ->assertReturned(fn (array $response): bool => $response['ok']
+            && $response['editing']['recipe_revision'] === (int) $first->edit_revision + 1
+            && $response['editing']['costing_revision'] === (int) $sourceCosting->edit_revision + 1);
+    $queries = array_column(DB::getQueryLog(), 'query');
+    DB::disableQueryLog();
+
+    $lookups = array_filter($queries, fn (string $query): bool => str_contains($query, 'case when id = (select active_workspace_id'));
+    expect(count($lookups))->toBeLessThanOrEqual(2)
+        ->and((int) $otherCosting->fresh()->edit_revision)->toBe((int) $otherCosting->edit_revision + 1)
+        ->and((float) $otherCosting->items()->where('ingredient_id', $ingredient->id)->sole()->price_per_kg)->toBe(9.25)
+        ->and((float) $otherCosting->items()->where('ingredient_id', $secondIngredient->id)->sole()->price_per_kg)->toBe(8.25)
+        ->and((int) $second->fresh()->edit_revision)->toBe((int) $second->edit_revision);
 });
 
 it('stores costing mass canonically and derives its displayed quantity', function (): void {

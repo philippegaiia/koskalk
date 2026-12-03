@@ -250,8 +250,8 @@
  <p class="text-sm text-[var(--color-ink-soft)]" role="status" x-text="isCostingSimulation ? t('costing.settings.simulation') : (costingSaveMessage || t('costing.settings.saved_automatically'))"></p>
  </x-slot:leading>
  <button type="button" x-show="isCostingSimulation" x-cloak @click="resetCostingSimulation()" :disabled="!hasLoadedCosting" class="sk-btn sk-btn-outline">{{ __('workbench.costing.settings.reset_simulation') }}</button>
- <button type="button" x-show="!isCostingSimulation" @click="persistCosting()" :disabled="!hasCurrentFormula || isSavingCosting" class="sk-btn sk-btn-primary">
- <span x-text="isSavingCosting ? t('header.saving') : t('header.save')"></span>
+ <button type="button" x-show="!isCostingSimulation" @click="canPublishChanges ? publish() : persistCosting()" :disabled="!canPublishChanges && (costingSaveStatus !== 'error' || isSavingCosting)" class="sk-btn sk-btn-primary disabled:bg-[var(--color-line)] disabled:text-[var(--color-ink-soft)]">
+ <span x-text="isFormulaLocked ? t('header.locked') : (isSaving || isSavingCosting ? t('header.saving') : t('header.save'))"></span>
  </button>
  </x-workflow-action-bar>
 </div>

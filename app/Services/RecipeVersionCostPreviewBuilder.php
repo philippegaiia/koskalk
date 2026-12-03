@@ -271,6 +271,8 @@ class RecipeVersionCostPreviewBuilder
             }
         }
 
+        $ingredientRows = $this->inWorkbenchPhaseOrder($ingredientRows);
+
         $packagingRows = $this->transientPackagingRows(
             is_array($formula['packaging_items'] ?? null) ? $formula['packaging_items'] : [],
             is_array($costing['packaging_items'] ?? null) ? $costing['packaging_items'] : [],
@@ -369,6 +371,26 @@ class RecipeVersionCostPreviewBuilder
      * @param  list<array<string, mixed>>  $costingRows
      * @return list<array<string, mixed>>
      */
+    /**
+     * Synthetic alkali and water rows are appended after the authored phases;
+     * place them as the workbench costing table does (alkali after the oils,
+     * water before the alkali solution liquids). Phases with no fixed place
+     * (cosmetic phases) keep their authored order after the soap phases.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function inWorkbenchPhaseOrder(array $rows): array
+    {
+        $rank = array_flip(RecipeWorkbenchPhaseBlueprints::costingPhaseOrder());
+        $indexed = array_map(null, array_keys($rows), $rows);
+
+        usort($indexed, fn (array $left, array $right): int => [$rank[$left[1]['phase_key']] ?? count($rank), $left[0]]
+            <=> [$rank[$right[1]['phase_key']] ?? count($rank), $right[0]]);
+
+        return array_column($indexed, 1);
+    }
+
     private function transientPackagingRows(array $formulaRows, array $costingRows, ?string $unitsProduced): array
     {
         $rowsByIdentity = [];

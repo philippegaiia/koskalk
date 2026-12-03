@@ -19,3 +19,6 @@ Soap and cosmetic worksheet rows (reaction-core, post-reaction, cosmetic-formula
 
 ## Keep composition rows single-line
 The cured composition table shows the INCI label alone; the Sources column already names the formula ingredients, so do not repeat them as a second line under the label. Sources render as one comma-separated, truncated line with the full list in the title tooltip, keeping the per-source user-owned dot.
+
+## Costing tab Save is the formula Save
+Costing autosaves (debounced, on field change). The costing bar's Save button saves the whole formula like the other tabs: `@click="canPublishChanges ? publish() : persistCosting()"`, disabled unless the formula has unsaved changes or a costing autosave failed (then it retries the costing save). Do not bring back an always-active costing-only Save.

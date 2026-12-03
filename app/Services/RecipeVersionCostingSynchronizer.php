@@ -880,7 +880,10 @@ class RecipeVersionCostingSynchronizer
                 (int) $row['position'],
             ));
 
-        $costing->items()->get()->each(function (RecipeVersionCostingItem $item) use ($costing, $submittedItems, $user, $workspace): void {
+        $currentPricesPerKg = $this->currentPrices($workspace, 'ingredient_id', $costing->currency)
+            ->map(fn (string $pricePerGram): string => bcmul($pricePerGram, '1000', 12));
+
+        $costing->items()->get()->each(function (RecipeVersionCostingItem $item) use ($costing, $submittedItems, $user, $workspace, $currentPricesPerKg): void {
             $submittedRow = $submittedItems->get($this->costingKey(
                 (int) $item->ingredient_id,
                 $item->phase_key,
@@ -894,7 +897,7 @@ class RecipeVersionCostingSynchronizer
             $item->price_per_kg = $this->nullableFloat($submittedRow['price_per_kg'] ?? null);
             $item->save();
 
-            if ($item->price_per_kg !== null) {
+            if ($item->price_per_kg !== null && ! $this->samePrice($currentPricesPerKg->get($item->ingredient_id), $item->price_per_kg)) {
                 $ingredient = Ingredient::withoutGlobalScopes()->findOrFail($item->ingredient_id);
                 $this->currentMaterialPriceService->rememberIngredient(
                     workspace: $workspace,
@@ -909,6 +912,33 @@ class RecipeVersionCostingSynchronizer
                 );
             }
         });
+    }
+
+    /**
+     * The workspace's current prices in the costing currency, keyed by material.
+     * A costing save only records a price that differs from these: re-recording
+     * an unchanged price would re-stamp its source as manual costing, hiding the
+     * receipt it came from (a receipt reversal then cannot roll it back), and
+     * would lock the workspace and scan every other costing for nothing.
+     *
+     * @param  'ingredient_id'|'packaging_item_id'  $subjectColumn
+     * @return Collection<int, string> canonical price (per gram, or per item)
+     */
+    private function currentPrices(Workspace $workspace, string $subjectColumn, string $currency): Collection
+    {
+        return CurrentMaterialPrice::query()
+            ->where('workspace_id', $workspace->id)
+            ->whereNotNull($subjectColumn)
+            ->where('currency', strtoupper(trim($currency)))
+            ->pluck('price_per_canonical_unit', $subjectColumn)
+            ->map(fn (mixed $price): string => (string) $price);
+    }
+
+    /** Costing prices are stored to four decimals, so compare at that precision. */
+    private function samePrice(?string $currentPrice, float|int|string $submittedPrice): bool
+    {
+        return $currentPrice !== null
+            && bccomp(number_format((float) $currentPrice, 4, '.', ''), number_format((float) $submittedPrice, 4, '.', ''), 4) === 0;
     }
 
     /**
@@ -955,11 +985,13 @@ class RecipeVersionCostingSynchronizer
             });
 
         $this->writePackagingRows($costing, $rows);
+        $currentUnitCosts = $this->currentPrices($workspace, 'packaging_item_id', $costing->currency);
 
         foreach ($rows as $row) {
             $linkedPackagingItem = $linkedPackagingItems->get($row['packaging_item_id']);
 
-            if (! $linkedPackagingItem instanceof PackagingItem) {
+            if (! $linkedPackagingItem instanceof PackagingItem
+                || $this->samePrice($currentUnitCosts->get($linkedPackagingItem->id), $row['unit_cost'])) {
                 continue;
             }
 

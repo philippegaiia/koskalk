@@ -2,6 +2,7 @@
 
 use App\Enums\IngredientCategory;
 use App\Enums\IngredientSubcategory;
+use App\Enums\MaterialPriceSource;
 use App\Models\CurrentMaterialPrice;
 use App\Models\Ingredient;
 use App\Models\PackagingItem;
@@ -280,6 +281,38 @@ it('saves formula costing separately while updating the user price memory', func
             ->where('workspace_id', $user->company()?->id)
             ->where('ingredient_id', $ingredient->id)
             ->value('price_per_canonical_unit'), '1000', 4))->toBe('8.9123');
+});
+
+it('records only changed prices so an unchanged price keeps its receipt source', function (): void {
+    $user = User::factory()->create();
+    $soapFamily = ProductFamily::factory()->create(['slug' => 'soap', 'name' => 'Soap']);
+    $ingredient = makeSharedCarrierOilIngredient();
+    $service = app(RecipeWorkbenchService::class);
+    $draftVersion = $service->save($user, $soapFamily, soapDraftPayload($ingredient));
+    $recipe = Recipe::withoutGlobalScopes()->findOrFail($draftVersion->recipe_id);
+    $saveWithPrice = fn (float $pricePerKg, int $units) => $service->saveCosting($user, $recipe, [
+        'oil_weight_for_costing' => 1000,
+        'oil_unit_for_costing' => 'g',
+        'units_produced' => $units,
+        'items' => [['ingredient_id' => $ingredient->id, 'phase_key' => 'saponified_oils', 'position' => 1, 'price_per_kg' => $pricePerKg]],
+    ]);
+    $currentPrice = fn (): CurrentMaterialPrice => CurrentMaterialPrice::query()
+        ->where('workspace_id', $user->company()?->id)
+        ->where('ingredient_id', $ingredient->id)
+        ->sole();
+
+    $saveWithPrice(8.5, 8);
+    $currentPrice()->forceFill(['source_type' => MaterialPriceSource::Receipt, 'source_id' => 4242])->save();
+
+    $saveWithPrice(8.5, 10);
+
+    expect($currentPrice()->source_type)->toBe(MaterialPriceSource::Receipt)
+        ->and($currentPrice()->source_id)->toBe(4242);
+
+    $saveWithPrice(9.25, 10);
+
+    expect($currentPrice()->source_type)->toBe(MaterialPriceSource::ManualCosting)
+        ->and(bcmul($currentPrice()->price_per_canonical_unit, '1000', 4))->toBe('9.2500');
 });
 
 it('stores costing mass canonically and derives its displayed quantity', function (): void {

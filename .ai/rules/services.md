@@ -111,3 +111,6 @@ Ingredient price-book CSV/XLSX prices per kg/lb show exactly 2 decimals; packagi
 
 ## Oils added after the reaction stay as added at non-negative superfat
 For bar soap with a superfat of zero or more, oils added after the reaction stay at their full weight. At negative superfat, the base oils react first and the remaining alkali is allocated to verified added oils in proportion to their SAP demand. The cured composition shows the soap salt and the remaining free oil separately. The as-added list keeps the original addition. Effective superfat still uses the total SAP demand of the base and verified added oils.
+
+## Costing saves record only changed prices
+`RecipeVersionCostingSynchronizer` compares submitted ingredient and packaging prices (at four decimals, in the costing currency) with the workspace's current prices and calls `CurrentMaterialPriceService::remember*` only for new or different prices. Re-recording an unchanged price re-stamps its source as manual costing, which hides a receipt source so a receipt reversal cannot roll it back, and costs a workspace lock plus a cross-costing scan per row.

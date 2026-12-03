@@ -26,7 +26,8 @@ it('provides bottom workflow actions for costing and label output', function ():
         'isPublicCalculator' => false,
     ])->render();
 
-    expect($costing)->toContain('data-costing-save-bar', '@click="persistCosting()"', 'sk-btn sk-btn-primary');
+    // Costing saves itself; the bar's Save saves the formula and only wakes for formula changes or a failed costing save.
+    expect($costing)->toContain('data-costing-save-bar', '@click="canPublishChanges ? publish() : persistCosting()"', ':disabled="!canPublishChanges && (costingSaveStatus !== \'error\' || isSavingCosting)"', 'sk-btn sk-btn-primary');
     expect($output)->toContain('data-output-save-bar', '@click="publish()"', 'sk-btn sk-btn-primary');
 });
 

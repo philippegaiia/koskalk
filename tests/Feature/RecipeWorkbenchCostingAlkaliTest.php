@@ -15,6 +15,7 @@ use App\Services\RecipeVersionCostingSynchronizer;
 use App\Services\RecipeVersionCostPreviewBuilder;
 use App\Services\RecipeWorkbenchService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -544,3 +545,42 @@ function costingAlkaliDraftPayload(Ingredient $oil): array
         ],
     ];
 }
+
+it('orders costing rows like the workbench and prints them at screen precision', function (): void {
+    $preview = app(RecipeVersionCostPreviewBuilder::class)->buildFromTransientRows([
+        'family' => 'soap',
+        'basis_weight' => '3600',
+        'basis_unit' => 'g',
+        'phases' => [
+            'saponified_oils' => ['label' => 'Saponified Oils', 'rows' => [['ingredient_id' => 1, 'position' => 1, 'name' => 'Olive oil', 'percentage' => '100', 'weight' => '3600']]],
+            'additives' => ['label' => 'Additives', 'rows' => [['ingredient_id' => 2, 'position' => 1, 'name' => 'Kaolin clay', 'percentage' => '1', 'weight' => '36']]],
+            'fragrance' => ['label' => 'Fragrance', 'rows' => [['ingredient_id' => 3, 'position' => 1, 'name' => 'Lavender oil', 'percentage' => '0.5', 'weight' => '18']]],
+        ],
+        'synthetic_rows' => [
+            ['ingredient_id' => 4, 'position' => 1, 'phase_key' => 'lye_alkali', 'phase_name' => 'Alkali', 'name' => 'Lye', 'percentage' => '0', 'weight' => '512.0265', 'is_derived' => true],
+            ['ingredient_id' => 5, 'position' => 1, 'phase_key' => 'implicit_water', 'phase_name' => 'Dilution liquids', 'name' => 'Water', 'percentage' => '0', 'weight' => '910.2693', 'is_derived' => true],
+        ],
+        'packaging_items' => [],
+    ], [
+        'oil_weight_for_costing' => '3600',
+        'oil_unit_for_costing' => 'g',
+        'currency' => 'EUR',
+        'items' => [
+            ['ingredient_id' => 4, 'phase_key' => 'lye_alkali', 'position' => 1, 'price_per_kg' => '2.6'],
+            ['ingredient_id' => 5, 'phase_key' => 'implicit_water', 'position' => 1, 'price_per_kg' => '0.0125'],
+        ],
+    ]);
+
+    expect(array_column($preview['ingredient_rows'], 'ingredient_name'))
+        ->toBe(['Olive oil', 'Lye', 'Water', 'Kaolin clay', 'Lavender oil']);
+
+    $html = Blade::render('<x-formula-document.costing :projection="$projection" number-locale="en" :is-selected="true" />', [
+        'projection' => [...$preview, 'basis_weight' => 3600, 'basis_unit' => 'g', 'units_produced' => 46, 'percentage_basis' => 'oils', 'product_size_label' => null],
+    ]);
+
+    expect($html)
+        ->toContain('14.22', '512.03', '1.33', '0.0125')
+        ->not->toContain('14.222958')
+        ->not->toContain('512.0265')
+        ->not->toContain('1.3312');
+});

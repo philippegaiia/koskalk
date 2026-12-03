@@ -26,3 +26,6 @@ Recorded batch ingredients (screen and print) follow `RecipeWorkbenchPhaseBluepr
 
 ## Costing printout precision and order
 The costing document (`components/formula-document/costing`) prints percentages, quantities, line costs and totals at 2 decimals (`NumberLocale::formatDecimal`) like the workbench screen; prices per kg and packaging unit costs use 2–4 adaptive decimals. Rows come from `RecipeVersionCostPreviewBuilder`, which orders them by `RecipeWorkbenchPhaseBlueprints::costingPhaseOrder()` so alkali and water follow the oils.
+
+## Print pages never paint unstyled
+Print popups receive their sheet through document.write, which can paint before the stylesheet loads. layouts/print.blade.php keeps body[data-print-page] hidden (with a 3s CSS fallback) until app.css reveals it, and tints the screen background so the gap before the body parses is not white. The waiting popup uses showPrintPreparing (resources/js/print-popup.js) for a centred, styled status message. Keep both when adding a print flow.

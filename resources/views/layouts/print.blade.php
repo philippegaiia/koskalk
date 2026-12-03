@@ -7,6 +7,28 @@
 
         <title>@yield('title', config('app.name', 'Soapkraft'))</title>
 
+        {{-- Print popups receive this page through document.write, which can paint
+             before the stylesheet arrives. Keep the page hidden until app.css
+             reveals it, and show it anyway after 3s if the stylesheet never loads. --}}
+        <style>
+            @media screen {
+                html {
+                    background: #f6f5f0;
+                }
+            }
+
+            body[data-print-page] {
+                visibility: hidden;
+                animation: print-page-reveal 0s 3s forwards;
+            }
+
+            @keyframes print-page-reveal {
+                to {
+                    visibility: visible;
+                }
+            }
+        </style>
+
         @vite(['resources/css/app.css', 'resources/js/print-document.js'])
 
         <style>
@@ -58,7 +80,7 @@
             }
         </style>
     </head>
-    <body class="min-h-screen bg-[var(--color-surface)] text-[var(--color-ink)] antialiased @yield('print_document_class')">
+    <body data-print-page class="min-h-screen bg-[var(--color-surface)] text-[var(--color-ink)] antialiased @yield('print_document_class')">
         <main class="mx-auto max-w-[90rem] px-6 py-8 lg:px-8">
             @yield('content')
         </main>

@@ -1,3 +1,4 @@
+import { showPrintPreparing } from '../print-popup.js';
 import { serializeDraft } from './payload';
 import { parseDecimalInput } from './number-format';
 
@@ -148,11 +149,7 @@ function fallbackPage(state, html, messages) {
 }
 
 function showPreparingPage(popup, messages) {
-    popup.document.title = outputMessage(messages, 'preparingTitle');
-
-    const message = popup.document.createElement('p');
-    message.textContent = outputMessage(messages, 'preparingSheet');
-    popup.document.body.replaceChildren(message);
+    showPrintPreparing(popup, outputMessage(messages, 'preparingTitle'), outputMessage(messages, 'preparingSheet'));
 }
 
 function outputErrorMessage(error, messages, fallbackKey) {

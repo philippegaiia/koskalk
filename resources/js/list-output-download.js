@@ -1,3 +1,5 @@
+import { showPrintPreparing } from './print-popup.js';
+
 export function buildListOutputUrl({ endpoint, origin, parameters }) {
     const url = new URL(endpoint, origin);
 
@@ -175,10 +177,7 @@ export function createListOutputDownload(dependencies = {}) {
             }
             this.outputPending = true;
             try {
-                popup.document.title = outputRoot(this).dataset.exportPreparing;
-                const message = popup.document.createElement('p');
-                message.textContent = outputRoot(this).dataset.exportPreparing;
-                popup.document.body.replaceChildren(message);
+                showPrintPreparing(popup, outputRoot(this).dataset.exportPreparing, outputRoot(this).dataset.exportPreparing);
                 const url = buildListOutputUrl({ endpoint: outputRoot(this).dataset.printUrl, origin: window.location.origin, parameters: this.captureParameters() });
                 const response = await fetch(url, { method: 'GET', credentials: 'same-origin', headers: { Accept: 'application/json' } });
                 if (! response.ok) {

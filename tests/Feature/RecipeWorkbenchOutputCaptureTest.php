@@ -391,11 +391,12 @@ function createPopup() {
         document: {
             title: '',
             body: {
+                style: {},
                 children: [],
                 replaceChildren(...children) { this.children = children; },
             },
             writes: [],
-            createElement(tag) { return { tagName: tag, textContent: '' }; },
+            createElement(tag) { return { tagName: tag, textContent: '', attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } }; },
             open() { events.push('popup-document-open'); },
             write(html) { this.writes.push(html); },
             close() { events.push('popup-document-close'); },
@@ -563,6 +564,7 @@ assert.equal(popups.length, 1);
 assert.equal(component.outputPending, true);
 assert.equal(popups[0].document.title, messages.preparingTitle);
 assert.equal(popups[0].document.body.children[0].textContent, messages.preparingSheet);
+assert.equal(popups[0].document.body.children[0].attributes.role, 'status');
 assert.deepEqual(popups[0].document.writes, []);
 
 const duplicatePrint = component.printCurrentFormula({ printContext: 'instructions' });
@@ -790,8 +792,8 @@ global.window.open = () => {
         close() { this.closed = true; },
         focus() { this.focused = true; },
         document: {
-            body: { replaceChildren() {} },
-            createElement() { return { textContent: '' }; },
+            body: { style: {}, replaceChildren() {} },
+            createElement() { return { textContent: '', setAttribute() {} }; },
             open() {},
             write(html) { this.printedHtml = html; },
             close() {},

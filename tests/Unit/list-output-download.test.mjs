@@ -206,7 +206,7 @@ test('opens print synchronously, captures visible filters and writes the success
     fixture.root.dataset.printUrl = '/inventory/count/print';
     fixture.root.dataset.exportPreparing = 'Preparing';
     const order = [];
-    const popup = { document: { createElement: () => ({}), body: { replaceChildren() {} }, open() {}, write(html) { this.html = html; }, close() {} }, focus() { this.focused = true; } };
+    const popup = { document: { createElement: () => ({ setAttribute() {} }), body: { style: {}, replaceChildren() {} }, open() {}, write(html) { this.html = html; }, close() {} }, focus() { this.focused = true; } };
     const helper = createListOutputDownload({ ...fixture, window: { location: { origin: 'https://koskalk.test' }, open() { order.push('open'); return popup; } }, fetch: async (url) => {
         order.push('fetch');
         assert.equal(new URL(url).searchParams.get('search'), 'Immediate');
@@ -233,7 +233,7 @@ test('blocked popup avoids the request and failed print closes its placeholder',
     assert.equal(await helper.printList(), false);
     assert.equal(requests, 0);
     assert.equal(helper.outputError, 'Allow popups');
-    popup = { document: { createElement: () => ({}), body: { replaceChildren() {} } }, close() { this.closed = true; } };
+    popup = { document: { createElement: () => ({ setAttribute() {} }), body: { style: {}, replaceChildren() {} } }, close() { this.closed = true; } };
     assert.equal(await helper.printList(), false);
     assert.equal(popup.closed, true);
     assert.equal(helper.outputError, 'Workspace changed.');

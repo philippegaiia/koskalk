@@ -1535,3 +1535,9 @@
     .sk-help-prose a { text-decoration: underline; color: var(--color-accent-strong); }
     @media (min-width: 64rem) { .sk-help-panel { width: min(26rem, 100vw); } }
 }
+
+/* Reveals print pages once this stylesheet applies (see layouts/print.blade.php). */
+html body[data-print-page] {
+    visibility: visible;
+    animation: none;
+}

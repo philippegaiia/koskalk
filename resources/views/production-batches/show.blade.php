@@ -119,27 +119,30 @@
                                 <th class="px-5 py-3">{{ __('batch_log.columns.lot_number') }}</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-[var(--color-line)]">
+                        <tbody class="bg-white">
+                            @php($previousPhase = null)
                             @foreach ($productionBatch->ingredients as $ingredient)
                                 @php($lotKey = implode(':', [$ingredient->ingredient_id, $ingredient->phase_key, $ingredient->position]))
-                                <tr>
-                                    <td class="px-5 py-4 align-top text-[var(--color-ink-soft)]">{{ $ingredient->phase_name }}</td>
-                                    <td class="px-5 py-4 align-top font-medium text-[var(--color-ink-strong)]"><span class="inline-flex items-center gap-1.5">{{ $ingredient->ingredient_name }} <x-ingredient-source-marker :is-user-owned="$ingredient->ingredient?->owner_type !== null" /></span></td>
-                                    <td class="numeric px-5 py-4 align-top text-[var(--color-ink-strong)]">{{ $formatQuantity($ingredient->quantity, $ingredient->unit) }}</td>
+                                @php($startsPhase = $previousPhase !== $ingredient->phase_name)
+                                <tr @class(['sk-row-stripe' => $loop->even, 'border-t border-[var(--color-line)]' => $startsPhase && ! $loop->first])>
+                                    <td class="px-5 py-2 align-middle text-[var(--color-ink-soft)]"><span @class(['sr-only' => ! $startsPhase])>{{ $ingredient->phase_name }}</span></td>
+                                    <td class="px-5 py-2 align-middle font-medium text-[var(--color-ink-strong)]"><span class="inline-flex items-center gap-1.5">{{ $ingredient->ingredient_name }} <x-ingredient-source-marker :is-user-owned="$ingredient->ingredient?->owner_type !== null" /></span></td>
+                                    <td class="numeric px-5 py-2 align-middle text-[var(--color-ink-strong)]">{{ $formatQuantity($ingredient->quantity, $ingredient->unit) }}</td>
                                     @if ($ingredient->price_per_kg === null)
-                                        <td class="px-5 py-4 align-top text-[var(--color-ink-soft)]">{{ __('batch_log.costs.not_priced') }}</td>
-                                        <td class="px-5 py-4 align-top text-[var(--color-ink-soft)]">—</td>
+                                        <td class="px-5 py-2 align-middle text-[var(--color-ink-soft)]">{{ __('batch_log.costs.not_priced') }}</td>
+                                        <td class="px-5 py-2 align-middle text-[var(--color-ink-soft)]">—</td>
                                     @else
-                                        <td class="numeric px-5 py-4 align-top text-[var(--color-ink-soft)]">{{ $formatMoney($ingredient->price_per_kg, $productionBatch->currency) }}</td>
-                                        <td class="numeric px-5 py-4 align-top font-medium text-[var(--color-ink-strong)]">{{ $formatMoney($ingredient->line_cost, $productionBatch->currency) }}</td>
+                                        <td class="numeric px-5 py-2 align-middle text-[var(--color-ink-soft)]">{{ $formatMoney($ingredient->price_per_kg, $productionBatch->currency) }}</td>
+                                        <td class="numeric px-5 py-2 align-middle font-medium text-[var(--color-ink-strong)]">{{ $formatMoney($ingredient->line_cost, $productionBatch->currency) }}</td>
                                     @endif
-                                    <td class="px-5 py-4 align-top">
-                                        <input name="ingredient_lot_numbers[{{ $lotKey }}]" value="{{ old('ingredient_lot_numbers.'.$lotKey, $ingredient->ingredient_lot_number) }}" type="text" class="w-full min-w-40 rounded-lg border border-[var(--color-line)] bg-[var(--color-field)] px-3 py-2 text-sm text-[var(--color-ink-strong)] outline outline-1 outline-[var(--color-field-outline)] transition focus:outline-2 focus:outline-[var(--color-accent)]" />
+                                    <td class="px-5 py-2 align-middle">
+                                        <input name="ingredient_lot_numbers[{{ $lotKey }}]" value="{{ old('ingredient_lot_numbers.'.$lotKey, $ingredient->ingredient_lot_number) }}" type="text" class="w-full min-w-40 rounded-lg border border-[var(--color-line)] bg-[var(--color-field)] px-3 py-1.5 text-sm text-[var(--color-ink-strong)] outline outline-1 outline-[var(--color-field-outline)] transition focus:outline-2 focus:outline-[var(--color-accent)]" />
                                         @error('ingredient_lot_numbers.'.$lotKey)
                                             <span class="mt-1 block text-xs font-medium text-[var(--color-danger-strong)]">{{ $message }}</span>
                                         @enderror
                                     </td>
                                 </tr>
+                                @php($previousPhase = $ingredient->phase_name)
                             @endforeach
                         </tbody>
                     </table>
@@ -166,17 +169,17 @@
                                     <th class="px-5 py-3">{{ __('batch_log.columns.batch_cost_currency', ['currency' => $productionBatch->currency]) }}</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-[var(--color-line)]">
+                            <tbody class="bg-white">
                                 @foreach ($productionBatch->packagingItems as $packagingItem)
-                                    <tr>
-                                        <td class="px-5 py-4 font-medium text-[var(--color-ink-strong)]">{{ $packagingItem->name }}</td>
-                                        <td class="numeric px-5 py-4 text-[var(--color-ink-soft)]">{{ $formatNumber($packagingItem->components_per_unit, 3) }}</td>
+                                    <tr @class(['sk-row-stripe' => $loop->even])>
+                                        <td class="px-5 py-2.5 align-middle font-medium text-[var(--color-ink-strong)]">{{ $packagingItem->name }}</td>
+                                        <td class="numeric px-5 py-2.5 align-middle text-[var(--color-ink-soft)]">{{ $formatNumber($packagingItem->components_per_unit, 3) }}</td>
                                         @if ($packagingItem->is_unpriced)
-                                            <td class="px-5 py-4 text-[var(--color-ink-soft)]">{{ __('batch_log.costs.not_priced') }}</td>
-                                            <td class="px-5 py-4 text-[var(--color-ink-soft)]">—</td>
+                                            <td class="px-5 py-2.5 align-middle text-[var(--color-ink-soft)]">{{ __('batch_log.costs.not_priced') }}</td>
+                                            <td class="px-5 py-2.5 align-middle text-[var(--color-ink-soft)]">—</td>
                                         @else
-                                            <td class="numeric px-5 py-4 text-[var(--color-ink-soft)]">{{ $formatNumber($packagingItem->unit_cost, 2) }}</td>
-                                            <td class="numeric px-5 py-4 font-medium text-[var(--color-ink-strong)]">{{ $formatNumber($packagingItem->line_cost, 2) }}</td>
+                                            <td class="numeric px-5 py-2.5 align-middle text-[var(--color-ink-soft)]">{{ $formatNumber($packagingItem->unit_cost, 2) }}</td>
+                                            <td class="numeric px-5 py-2.5 align-middle font-medium text-[var(--color-ink-strong)]">{{ $formatNumber($packagingItem->line_cost, 2) }}</td>
                                         @endif
                                     </tr>
                                 @endforeach

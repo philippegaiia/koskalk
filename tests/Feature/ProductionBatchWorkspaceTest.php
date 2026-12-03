@@ -67,6 +67,22 @@ it('allows viewer printing but refuses annotation and deletion endpoints', funct
     expect($batch->fresh()->production_notes)->toBeNull();
 });
 
+it('shows recorded batch ingredients centred and striped with the phase named once per group', function (): void {
+    extract(batchWorkspaceFixture());
+    foreach ([['additive', 'Additives', 'Kaolin clay'], ['additive', 'Additives', 'Sodium lactate'], ['oil', 'Oils', 'Olive oil']] as $position => [$phaseKey, $phaseName, $name]) {
+        $batch->ingredients()->create(['ingredient_name' => $name, 'phase_key' => $phaseKey, 'phase_name' => $phaseName, 'position' => $position, 'percentage' => 10, 'quantity' => 100, 'unit' => 'g', 'price_per_kg' => 5, 'line_cost' => 0.5]);
+    }
+
+    $html = $this->actingAs($member)->get(route('production-batches.show', $batch))->assertOk()->getContent();
+    preg_match('/<tbody class="bg-white">(.*?)<\/tbody>/s', $html, $body);
+    preg_match_all('/<tr class="([^"]*)">/', $body[1], $rows);
+
+    expect($body[1])->not->toContain('align-top')
+        ->and($rows[1])->toBe(['', 'sk-row-stripe', 'border-t border-[var(--color-line)]'])
+        ->and(substr_count($body[1], '<span class="sr-only">Additives</span>'))->toBe(1)
+        ->and(substr_count($body[1], '<span class="">Oils</span>'))->toBe(1);
+});
+
 it('renders batch history permissions without adding workspace lookups for each row', function (): void {
     extract(batchWorkspaceFixture());
     $route = route('recipes.saved', $recipe);

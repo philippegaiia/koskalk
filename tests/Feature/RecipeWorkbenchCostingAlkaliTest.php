@@ -249,6 +249,7 @@ it('projects saved alkali and implicit water rows with weighed KOH and saved pri
         ->and($rows['implicit_water']['ingredient_id'])->toBe($water->id)
         ->and($rows['implicit_water']['quantity'])->toBe(round((float) $allocation['water_weight'] / 2000, 8))
         ->and($rows['implicit_water']['price_per_kg'])->toBe(0.0)
+        ->and($rows['implicit_water']['phase_name'])->toBe('Dilution liquids')
         ->and($rows['lye_water']['quantity'])->toBe(0.0475)
         ->and($rows['lye_water']['percentage_basis'])->toBe('oils')
         ->and($rows['lye_water']['unit'])->toBe('kg')
@@ -301,6 +302,7 @@ it('keeps the implicit plain-water remainder visible when its saved price row is
 
     expect($writes)->toBe([])
         ->and($waterRow['ingredient_id'])->toBe($water->id)
+        ->and($waterRow['phase_name'])->toBe('Dilution liquids')
         ->and($waterRow['quantity'])->toBeGreaterThan(0)
         ->and($waterRow['price_per_kg'])->toBeNull()
         ->and($waterRow['is_unpriced'])->toBeTrue()

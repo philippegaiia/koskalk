@@ -646,7 +646,7 @@ class RecipeVersionCostPreviewBuilder
                 'ingredient_id' => $waterIngredient instanceof Ingredient ? (int) $waterIngredient->id : 0,
                 'position' => 1,
                 'phase_key' => 'implicit_water',
-                'phase_name' => __('workbench.costing.phases.implicit_water'),
+                'phase_name' => __('workbench.costing.phases.lye_liquid'),
                 'name' => $waterIngredient instanceof Ingredient
                     ? ($waterIngredient->localizedDisplayName() ?? $waterIngredient->display_name)
                     : __('formula_documents.ingredients.water'),

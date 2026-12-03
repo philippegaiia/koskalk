@@ -327,7 +327,7 @@ class RecipeWorkbenchOutputBuilder
                 'ingredient_id' => (int) $waterIngredient->id,
                 'position' => 1,
                 'phase_key' => 'implicit_water',
-                'phase_name' => __('workbench.costing.phases.implicit_water'),
+                'phase_name' => __('workbench.costing.phases.lye_liquid'),
                 'name' => $waterIngredient->localizedDisplayName() ?? $waterIngredient->display_name,
                 'percentage' => '0',
                 'weight' => $waterWeight,

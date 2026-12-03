@@ -1524,6 +1524,24 @@ it('requires explicit confirmation before starting ahead of the planned date', f
     expect($reserved->fresh()->status)->toBe(ProductionRunStatus::InProduction);
 });
 
+it('stripes batch material rows per group and centres them vertically without row dividers', function (): void {
+    $fixture = productionExecutionFixture();
+    $reserved = productionExecutionRun($fixture, 'materials-stripes-1', start: false);
+
+    $html = Livewire::actingAs($fixture['owner'])
+        ->test(ProductionDetail::class, ['productionId' => (string) $reserved->id])
+        ->html();
+
+    preg_match('/data-testid="batch-materials-table".*?<\/table>/s', $html, $table);
+    preg_match_all('/<tr data-testid="material-row"[^>]*class="([^"]*)"/', $table[0], $rows);
+
+    expect($table[0])->not->toContain('divide-y')
+        ->and($rows[1])->not->toBeEmpty()
+        ->and($rows[1][0])->toContain('align-middle')->not->toContain('sk-row-stripe')
+        ->and(collect($rows[1])->every(fn (string $classes): bool => ! str_contains($classes, 'align-top')))->toBeTrue()
+        ->and(collect($rows[1])->contains(fn (string $classes): bool => str_contains($classes, 'sk-row-stripe')))->toBeTrue();
+});
+
 it('renders one workflow table with formula, lye, water, packaging, and lifecycle landmarks', function (): void {
     $fixture = productionExecutionFixture();
     $reserved = productionExecutionRun($fixture, 'workflow-page-contract-1', start: false);

@@ -217,7 +217,7 @@
                 </div>
                 @error('actuals') <p role="alert" class="border-b border-[var(--color-line)] px-5 py-3 text-sm text-[var(--color-danger-strong)] sm:px-6">{{ $message }}</p> @enderror
                 <x-sticky-table-scroll>
-                    <table class="w-full min-w-[900px] divide-y divide-[var(--color-line)] text-sm">
+                    <table class="w-full min-w-[900px] text-sm">
                         <thead wire:ignore.self data-sticky-table-header class="relative z-20 whitespace-nowrap bg-[var(--color-surface-muted)] text-left text-xs uppercase tracking-wide text-[var(--color-ink-muted)] shadow-[0_1px_0_0_var(--color-line)]">
                             <tr>
                                 <th class="px-5 py-3 font-medium sm:px-6">{{ __('production_bench.production.material') }}</th>
@@ -226,16 +226,22 @@
                                 <th class="px-5 py-3 font-medium sm:px-6">{{ __('production_bench.production.actual_used') }}</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-[var(--color-line)]">
-                            @php $lastGroup = null; @endphp
+                        <tbody class="bg-white">
+                            @php
+                                $lastGroup = null;
+                                $groupRowIndex = 0;
+                            @endphp
                             @forelse ($productionDetail['materials'] as $material)
                                 @if ($lastGroup !== $material['group_key'])
-                                    <tr>
+                                    <tr class="border-t border-[var(--color-line)] first:border-t-0">
                                         <th colspan="4" class="bg-[var(--color-surface-muted)] px-5 py-2 text-left text-xs uppercase tracking-wide text-[var(--color-ink-muted)] sm:px-6">{{ $material['group_name'] }}</th>
                                     </tr>
-                                    @php $lastGroup = $material['group_key']; @endphp
+                                    @php
+                                        $lastGroup = $material['group_key'];
+                                        $groupRowIndex = 0;
+                                    @endphp
                                 @endif
-                                <tr data-testid="material-row" data-material-key="{{ $material['key'] }}" class="align-top">
+                                <tr data-testid="material-row" data-material-key="{{ $material['key'] }}" @class(['align-middle', 'sk-row-stripe' => $groupRowIndex++ % 2 === 1])>
                                     <td class="px-5 py-2 sm:px-6">
                                         <p class="font-medium text-[var(--color-ink-strong)]">
                                             {{ $material['material_name'] }}

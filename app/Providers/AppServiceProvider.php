@@ -12,6 +12,7 @@ use App\Contracts\IngredientIdentityNameLocalizationClient;
 use App\Contracts\IngredientInciSuggestionClient;
 use App\Listeners\CreateDefaultCompany;
 use App\Listeners\SyncPlanEntitlementFromPaddleSubscription;
+use App\Models\User;
 use App\Services\ContextualHelp\OpenAiHelpTranslationClient;
 use App\Services\FrankfurterExchangeRateProvider;
 use App\Services\IngredientEnrichment\OpenAiIngredientEditorialClient;
@@ -28,6 +29,7 @@ use Filament\Auth\Events\Registered;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -36,6 +38,7 @@ use Laravel\Paddle\Events\SubscriptionCanceled;
 use Laravel\Paddle\Events\SubscriptionCreated;
 use Laravel\Paddle\Events\SubscriptionPaused;
 use Laravel\Paddle\Events\SubscriptionUpdated;
+use Laravel\Pulse\Facades\Pulse;
 use LogicException;
 
 class AppServiceProvider extends ServiceProvider
@@ -61,6 +64,14 @@ class AppServiceProvider extends ServiceProvider
             ->mixedCase()
             ->numbers()
             ->symbols());
+
+        Gate::define('viewPulse', fn (User $user): bool => $user->is_admin);
+
+        Pulse::user(fn (User $user): array => [
+            'name' => $user->name,
+            'extra' => $user->email,
+            'avatar' => null,
+        ]);
 
         RateLimiter::for('calculator-preview', function (Request $request): array {
             return [

@@ -4,6 +4,35 @@
 @endphp
 
 <div x-show="activeWorkbenchTab === 'output'" x-cloak role="tabpanel" aria-labelledby="tab-output" id="panel-output" class="space-y-6 pb-24">
+@unless ($isPublicCalculator || ($isGuestCalculator ?? false))
+ <template x-if="needsCatalogReview && hasCurrentFormula">
+ <section data-catalog-review-panel class="rounded-lg border border-[var(--color-line)] bg-[var(--color-panel)] px-4 py-3" aria-labelledby="catalog-review-heading">
+ <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+ <div class="min-w-0">
+ <h2 id="catalog-review-heading" class="text-sm font-medium text-[var(--color-ink-strong)]">{{ __('workbench.catalog_review.title') }}</h2>
+ <p x-show="catalogReview?.reviewed_at" class="mt-1 text-xs text-[var(--color-ink-soft)]" x-text="t('catalog_review.last_reviewed', { date: formatCatalogReviewDate(catalogReview?.reviewed_at) })"></p>
+ </div>
+ <template x-if="canMarkCatalogReviewed">
+ <button type="button" data-mark-catalog-reviewed @click="markCatalogReviewed()" :disabled="!canWriteRecipe || catalogReviewSaving" class="sk-btn sk-btn-outline min-h-11 shrink-0 whitespace-nowrap py-2.5" x-text="catalogReviewSaving ? t('catalog_review.marking') : t('catalog_review.mark_reviewed')"></button>
+ </template>
+ </div>
+ <template x-if="catalogReviewChangedIngredients.length > 0">
+ <div class="mt-3">
+ <p class="text-xs font-medium text-[var(--color-ink-strong)]">{{ __('workbench.catalog_review.changed_ingredients') }}</p>
+ <ul class="mt-1 list-disc space-y-1 pl-5 text-sm leading-6 text-[var(--color-ink-soft)]">
+ <template x-for="change in catalogReviewChangedIngredients" :key="change.ingredient_id">
+ <li><span class="font-medium text-[var(--color-ink-strong)]" x-text="change.name || t('catalog_review.unnamed_ingredient')"></span> <span class="text-xs" x-text="'· ' + t('catalog_review.changed_on', { date: formatCatalogReviewDate(change.changed_at) })"></span></li>
+ </template>
+ </ul>
+ </div>
+ </template>
+ <p x-show="canMarkCatalogReviewed" class="mt-3 text-xs text-[var(--color-ink-soft)]">{{ __('workbench.catalog_review.help') }}</p>
+ </section>
+ </template>
+ <template x-if="catalogReviewStatus">
+ <p role="status" class="text-sm text-[var(--color-ink-soft)]" x-text="catalogReviewStatus"></p>
+ </template>
+@endunless
 @if ($isCosmeticWorkbench)
  <section class="sk-card p-5" aria-labelledby="output-cosmetic-heading">
  <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">

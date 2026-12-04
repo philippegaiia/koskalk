@@ -24,6 +24,22 @@ export function createVersionSection() {
             return Boolean(this.catalogReview?.needs_review);
         },
 
+        get canMarkCatalogReviewed() {
+            return this.canEditRecipe && this.hasCurrentFormula && !this.isFormulaLocked && this.needsCatalogReview;
+        },
+
+        get catalogReviewChangedIngredients() {
+            return Array.isArray(this.catalogReview?.changed_ingredients) ? this.catalogReview.changed_ingredients : [];
+        },
+
+        formatCatalogReviewDate(value) {
+            const date = value ? new Date(value) : null;
+
+            return date === null || Number.isNaN(date.getTime())
+                ? String(value ?? '')
+                : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+        },
+
         get manufacturingModeLabel() {
             return this.manufacturingMode === 'blend_only' ? this.t('cosmetic.blend_only') : 'Saponify in formula';
         },

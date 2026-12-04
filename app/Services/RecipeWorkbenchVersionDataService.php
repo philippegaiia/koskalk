@@ -73,7 +73,7 @@ class RecipeWorkbenchVersionDataService
         return $this->recipeWorkbenchVersionPayloadMapper->toWorkbenchPayload(
             $version,
             $this->recipeWorkbenchPhaseBlueprints->all($recipe?->productFamily),
-            $this->catalogReviewStateForIngredientIds($version, $ingredientIds->all()),
+            $this->catalogReviewStateForIngredientIds($version, $ingredientIds->all(), $catalogByIngredientId),
             $catalogByIngredientId,
         );
     }
@@ -310,29 +310,48 @@ class RecipeWorkbenchVersionDataService
     }
 
     /**
+     * Review state for the version's linked ingredients, read straight from the
+     * database. Used after a review is recorded, when no catalog is at hand.
+     *
+     * @return array<string, mixed>
+     */
+    public function catalogReviewStateForVersion(RecipeVersion $version): array
+    {
+        $ingredientIds = DB::table('recipe_items')
+            ->where('recipe_version_id', $version->id)
+            ->distinct()
+            ->pluck('ingredient_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
+        return $this->catalogReviewStateForIngredientIds($version, $ingredientIds);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function catalogReviewState(RecipeVersion $version): array
     {
-        $reviewedAt = $version->catalog_reviewed_at;
-        $latestIngredientChangeAt = $version->phases
-            ->flatMap(fn (RecipePhase $phase) => $phase->items)
-            ->map(fn (RecipeItem $item): ?Carbon => $this->latestIngredientChangeAt($item))
-            ->filter()
-            ->sortDesc()
-            ->first();
+        $changes = [];
 
-        $needsReview = $reviewedAt === null
-            || ($latestIngredientChangeAt !== null && $latestIngredientChangeAt->gt($reviewedAt));
+        foreach ($version->phases->flatMap(fn (RecipePhase $phase) => $phase->items) as $item) {
+            $changedAt = $this->latestIngredientChangeAt($item);
 
-        return [
-            'needs_review' => $needsReview,
-            'reviewed_at' => $reviewedAt?->toIso8601String(),
-            'latest_ingredient_change_at' => $latestIngredientChangeAt?->toIso8601String(),
-            'message' => $needsReview
-                ? 'One or more linked ingredients changed after this formula was last reviewed. Recheck INCI and compliance before export.'
-                : 'Ingredient-linked data matches the last recorded catalog review for this formula version.',
-        ];
+            if (! $changedAt instanceof Carbon) {
+                continue;
+            }
+
+            $ingredientId = (int) $item->ingredient_id;
+
+            if (! isset($changes[$ingredientId]) || $changedAt->gt($changes[$ingredientId]['changed_at'])) {
+                $changes[$ingredientId] = [
+                    'name' => $item->ingredient->localizedDisplayName(),
+                    'changed_at' => $changedAt,
+                ];
+            }
+        }
+
+        return $this->catalogReviewStateFromChanges($version, $changes);
     }
 
     private function latestIngredientChangeAt(RecipeItem $item): ?Carbon
@@ -361,64 +380,105 @@ class RecipeWorkbenchVersionDataService
 
     /**
      * @param  array<int, int>  $ingredientIds
+     * @param  array<int, array<string, mixed>>  $catalogByIngredientId
      * @return array<string, mixed>
      */
-    private function catalogReviewStateForIngredientIds(RecipeVersion $version, array $ingredientIds): array
+    private function catalogReviewStateForIngredientIds(RecipeVersion $version, array $ingredientIds, array $catalogByIngredientId = []): array
     {
-        $latestIngredientChangeAt = $this->latestCatalogChangeAt($ingredientIds);
+        $changedAtByIngredientId = $this->latestCatalogChangesByIngredient($ingredientIds);
+        $reviewedAt = $version->catalog_reviewed_at;
+        $unnamedChangedIds = collect($changedAtByIngredientId)
+            ->filter(fn (Carbon $changedAt, int $ingredientId): bool => $reviewedAt !== null
+                && $changedAt->gt($reviewedAt)
+                && ! isset($catalogByIngredientId[$ingredientId]['name']))
+            ->keys();
+        $names = $unnamedChangedIds->isEmpty()
+            ? collect()
+            : Ingredient::withoutGlobalScopes()
+                ->whereKey($unnamedChangedIds->all())
+                ->get()
+                ->mapWithKeys(fn (Ingredient $ingredient): array => [$ingredient->id => $ingredient->localizedDisplayName()]);
 
-        return $this->catalogReviewStateFromLatestChange($version, $latestIngredientChangeAt);
+        $changes = collect($changedAtByIngredientId)
+            ->map(fn (Carbon $changedAt, int $ingredientId): array => [
+                'name' => $catalogByIngredientId[$ingredientId]['name'] ?? $names->get($ingredientId),
+                'changed_at' => $changedAt,
+            ])
+            ->all();
+
+        return $this->catalogReviewStateFromChanges($version, $changes);
     }
 
     /**
+     * Latest change per ingredient across every table that feeds INCI and compliance output.
+     *
      * @param  array<int, int>  $ingredientIds
+     * @return array<int, Carbon>
      */
-    private function latestCatalogChangeAt(array $ingredientIds): ?Carbon
+    private function latestCatalogChangesByIngredient(array $ingredientIds): array
     {
         if ($ingredientIds === []) {
-            return null;
+            return [];
         }
 
         $queries = collect([
-            DB::table('ingredients')->select('updated_at')->whereIn('id', $ingredientIds),
-            DB::table('ingredient_sap_profiles')->select('updated_at')->whereIn('ingredient_id', $ingredientIds),
-            DB::table('ingredient_fatty_acids')->select('updated_at')->whereIn('ingredient_id', $ingredientIds),
-            DB::table('ingredient_allergen_entries')->select('updated_at')->whereIn('ingredient_id', $ingredientIds),
-            DB::table('ifra_certificates')->select('updated_at')->whereIn('ingredient_id', $ingredientIds),
+            DB::table('ingredients')->select(['id as ingredient_id', 'updated_at'])->whereIn('id', $ingredientIds),
+            DB::table('ingredient_sap_profiles')->select(['ingredient_id', 'updated_at'])->whereIn('ingredient_id', $ingredientIds),
+            DB::table('ingredient_fatty_acids')->select(['ingredient_id', 'updated_at'])->whereIn('ingredient_id', $ingredientIds),
+            DB::table('ingredient_allergen_entries')->select(['ingredient_id', 'updated_at'])->whereIn('ingredient_id', $ingredientIds),
+            DB::table('ifra_certificates')->select(['ingredient_id', 'updated_at'])->whereIn('ingredient_id', $ingredientIds),
             DB::table('ifra_certificate_limits')
                 ->join('ifra_certificates', 'ifra_certificates.id', '=', 'ifra_certificate_limits.ifra_certificate_id')
-                ->select('ifra_certificate_limits.updated_at')
+                ->select(['ifra_certificates.ingredient_id', 'ifra_certificate_limits.updated_at'])
                 ->whereIn('ifra_certificates.ingredient_id', $ingredientIds),
         ]);
         $union = $queries->shift();
 
         $queries->each(fn ($query) => $union->unionAll($query));
 
-        $latestChangeAt = DB::query()
+        return DB::query()
             ->fromSub($union, 'catalog_changes')
-            ->max('updated_at');
-
-        return $latestChangeAt === null ? null : Carbon::parse($latestChangeAt);
+            ->whereNotNull('updated_at')
+            ->groupBy('ingredient_id')
+            ->selectRaw('ingredient_id, max(updated_at) as changed_at')
+            ->get()
+            ->mapWithKeys(fn (object $row): array => [(int) $row->ingredient_id => Carbon::parse($row->changed_at)])
+            ->all();
     }
 
     /**
-     * @return array<string, mixed>
+     * @param  array<int, array{name: string|null, changed_at: Carbon}>  $changes
+     * @return array{needs_review: bool, reviewed_at: string|null, latest_ingredient_change_at: string|null, changed_ingredients: list<array{ingredient_id: int, name: string|null, changed_at: string}>, message: string}
      */
-    private function catalogReviewStateFromLatestChange(
-        RecipeVersion $version,
-        ?Carbon $latestIngredientChangeAt,
-    ): array {
+    private function catalogReviewStateFromChanges(RecipeVersion $version, array $changes): array
+    {
         $reviewedAt = $version->catalog_reviewed_at;
+        $latestIngredientChangeAt = collect($changes)->pluck('changed_at')->sortDesc()->first();
         $needsReview = $reviewedAt === null
             || ($latestIngredientChangeAt !== null && $latestIngredientChangeAt->gt($reviewedAt));
+        $changedIngredients = $reviewedAt === null
+            ? []
+            : collect($changes)
+                ->filter(fn (array $change): bool => $change['changed_at']->gt($reviewedAt))
+                ->sortByDesc(fn (array $change): int => $change['changed_at']->getTimestamp())
+                ->map(fn (array $change, int $ingredientId): array => [
+                    'ingredient_id' => $ingredientId,
+                    'name' => $change['name'],
+                    'changed_at' => $change['changed_at']->toIso8601String(),
+                ])
+                ->values()
+                ->all();
 
         return [
             'needs_review' => $needsReview,
             'reviewed_at' => $reviewedAt?->toIso8601String(),
             'latest_ingredient_change_at' => $latestIngredientChangeAt?->toIso8601String(),
-            'message' => $needsReview
-                ? 'One or more linked ingredients changed after this formula was last reviewed. Recheck INCI and compliance before export.'
-                : 'Ingredient-linked data matches the last recorded catalog review for this formula version.',
+            'changed_ingredients' => $changedIngredients,
+            'message' => match (true) {
+                $reviewedAt === null => __('workbench.catalog_review.never_reviewed'),
+                $needsReview => __('workbench.catalog_review.needs_review'),
+                default => __('workbench.catalog_review.up_to_date'),
+            },
         ];
     }
 

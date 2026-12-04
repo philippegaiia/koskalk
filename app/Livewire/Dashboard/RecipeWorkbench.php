@@ -24,6 +24,7 @@ use App\Services\RecipeSopSnapshotService;
 use App\Services\RecipeWorkbenchContentFormSchema;
 use App\Services\RecipeWorkbenchContextResolver;
 use App\Services\RecipeWorkbenchService;
+use App\Services\RecipeWorkbenchVersionDataService;
 use App\Services\RecipeWorkbenchViewDataBuilder;
 use App\Services\WorkspaceAuthorization;
 use Closure;
@@ -238,6 +239,18 @@ class RecipeWorkbench extends Component implements HasActions, HasForms
     public function saveCosting(array $costing, RecipeWorkbenchService $service): array
     {
         return $this->mutateRecipe(fn (?RecipeVersion $version = null, ?RecipeVersionCosting $savedCosting = null): array => $this->performSaveCosting($costing, $service, $version, $savedCosting));
+    }
+
+    /**
+     * Records that someone allowed to edit has rechecked INCI and compliance after
+     * linked ingredients changed, without saving the formula itself.
+     *
+     * @return array<string, mixed>
+     */
+    #[Renderless]
+    public function markCatalogReviewed(RecipeWorkbenchVersionDataService $versionData): array
+    {
+        return $this->mutateRecipe(fn (?RecipeVersion $version = null): array => $this->performMarkCatalogReviewed($versionData, $version));
     }
 
     /** @return array<string, mixed> */
@@ -851,6 +864,28 @@ class RecipeWorkbench extends Component implements HasActions, HasForms
     /**
      * @return array{ok: bool, message: string, saved_at?: string}
      */
+    /** @return array<string, mixed> */
+    private function performMarkCatalogReviewed(RecipeWorkbenchVersionDataService $versionData, ?RecipeVersion $version): array
+    {
+        $recipe = $this->currentRecipe();
+
+        if (! $recipe instanceof Recipe || ! $version instanceof RecipeVersion) {
+            return [
+                'ok' => false,
+                'message' => __('workbench.catalog_review.save_product_first'),
+            ];
+        }
+
+        $this->authorize('update', $recipe);
+        $version->forceFill(['catalog_reviewed_at' => now()])->save();
+
+        return [
+            'ok' => true,
+            'message' => __('workbench.catalog_review.marked'),
+            'catalogReview' => $versionData->catalogReviewStateForVersion($version),
+        ];
+    }
+
     private function performSaveRecipeContent(RecipeContentPersistenceService $recipeContentPersistenceService): array
     {
         $recipe = $this->currentRecipe();

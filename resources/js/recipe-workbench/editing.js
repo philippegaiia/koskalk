@@ -80,6 +80,8 @@ export function createEditingSection(payload) {
         editingTakeoverOpen: false,
         editingTakeoverReason: '',
         editingMessage: '',
+        catalogReviewSaving: false,
+        catalogReviewStatus: '',
 
         get isEditingUnavailable() {
             return (this.editingRequired && this.editingStatus !== 'acquired') || runtime.departing;
@@ -465,6 +467,29 @@ export function createEditingSection(payload) {
 
         async saveRecipeContentWithRevision() {
             return this.queueRevisionMutation(() => this.$wire.saveRecipeContent());
+        },
+
+        async markCatalogReviewed() {
+            if (this.catalogReviewSaving || !this.canWriteRecipe) {
+                return null;
+            }
+
+            this.catalogReviewSaving = true;
+            this.catalogReviewStatus = '';
+
+            try {
+                const response = await this.queueRevisionMutation(() => this.$wire.markCatalogReviewed());
+
+                if (response?.ok && response.catalogReview) {
+                    this.catalogReview = response.catalogReview;
+                }
+
+                this.catalogReviewStatus = response?.message ?? '';
+
+                return response;
+            } finally {
+                this.catalogReviewSaving = false;
+            }
         },
 
         async submitRecipeControlMutation(event) {

@@ -95,7 +95,10 @@
 
     <template x-if="needsCatalogReview">
         <div role="status" aria-live="polite" data-catalog-review-warning class="mt-3 rounded-lg border border-[var(--color-warning-soft)] bg-[var(--color-warning-soft)] px-3 py-2.5 text-sm text-[var(--color-warning-strong)]">
-            <p class="font-medium" x-text="catalogReview?.message"></p>
+            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <p class="font-medium" x-text="catalogReview?.message"></p>
+                <button type="button" x-show="activeWorkbenchTab !== 'output'" @click="activeWorkbenchTab = 'output'" class="shrink-0 font-semibold underline underline-offset-2">{{ __('workbench.catalog_review.open_review') }}</button>
+            </div>
         </div>
     </template>
 

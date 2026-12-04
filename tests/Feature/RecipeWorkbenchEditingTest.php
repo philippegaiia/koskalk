@@ -180,6 +180,7 @@ it('requires an explicit tab reservation before each saved formula mutation', fu
     'costing' => ['saveCosting', [[]]],
     'content' => ['saveRecipeContent', []],
     'output ingredient' => ['createManufacturedIngredient', ['Unsaved output']],
+    'catalog review' => ['markCatalogReviewed', []],
 ]);
 
 it('does not replace the loaded revision when a stale tab acquires or heartbeats', function (): void {

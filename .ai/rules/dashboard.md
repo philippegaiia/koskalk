@@ -18,3 +18,6 @@ Every render of an editable saved workbench must include editing protection meta
 
 ## Invalidate sharing previews only for effective ingredient changes
 Filament hydration/default updates and irrelevant substitution confirmations in Automatic mode must not invalidate the reviewed preview. Compare canonical effective choices: Automatic ignores local UUID/confirmation, Import ignores them, and substitution includes explicit per-offer confirmation. Meaningful changes must still clear the acceptance hash and overall review confirmation; server acceptance rechecks the authoritative preview.
+
+## Record catalog reviews through the mutation guard
+The "linked ingredients changed" banner clears when `catalog_reviewed_at` moves past the latest linked-ingredient change. Formula saves set it; `markCatalogReviewed` sets it alone through `mutateRecipe` (update permission, edit lease, revision checks, locked formulas refused) without saving the formula. Never clear the review on tab visits or other passive actions: the timestamp claims someone allowed to edit rechecked INCI and compliance. Both review-state paths in `RecipeWorkbenchVersionDataService` must list the same `changed_ingredients`.

@@ -47340,6 +47340,174 @@
     },
     {
       "group": "workbench",
+      "key": "catalog_review.changed_ingredients",
+      "text": {
+        "de": "Geänderte Zutaten",
+        "es": "Ingredientes modificados",
+        "fr": "Ingrédients modifiés",
+        "it": "Ingredienti modificati",
+        "nl": "Gewijzigde ingrediënten",
+        "pt_BR": "Ingredientes alterados"
+      }
+    },
+    {
+      "group": "workbench",
+      "key": "catalog_review.changed_on",
+      "text": {
+        "de": "Geändert am :date",
+        "es": "Modificado el :date",
+        "fr": "Modifié le :date",
+        "it": "Modificato il :date",
+        "nl": "Gewijzigd op :date",
+        "pt_BR": "Alterado em :date"
+      }
+    },
+    {
+      "group": "workbench",
+      "key": "catalog_review.help",
+      "text": {
+        "de": "Prüfen Sie die Zutatenliste und die Compliance in diesem Tab und markieren Sie die Formel dann als geprüft. Auch das Speichern der Formel erfasst die Prüfung.",
+        "es": "Compruebe la lista de ingredientes y el cumplimiento en esta pestaña y luego marque la fórmula como revisada. Guardar la fórmula también registra la revisión.",
+        "fr": "Vérifiez la liste des ingrédients et la conformité dans cet onglet, puis marquez la formule comme vérifiée. Enregistrer la formule enregistre aussi la vérification.",
+        "it": "Controlla l’elenco ingredienti e la conformità in questa scheda, poi segna la formula come rivista. Anche il salvataggio della formula registra la revisione.",
+        "nl": "Controleer de ingrediëntenlijst en de naleving op dit tabblad en markeer de formule daarna als gecontroleerd. Opslaan van de formule legt de controle ook vast.",
+        "pt_BR": "Verifique a lista de ingredientes e a conformidade nesta aba e depois marque a fórmula como revisada. Salvar a fórmula também registra a revisão."
+      }
+    },
+    {
+      "group": "workbench",
+      "key": "catalog_review.last_reviewed",
+      "text": {
+        "de": "Zuletzt geprüft am :date",
+        "es": "Última revisión: :date",
+        "fr": "Dernière vérification le :date",
+        "it": "Ultima revisione il :date",
+        "nl": "Laatst gecontroleerd op :date",
+        "pt_BR": "Última revisão em :date"
+      }
+    },
+    {
+      "group": "workbench",
+      "key": "catalog_review.mark_reviewed",
+      "text": {
+        "de": "Als geprüft markieren",
+        "es": "Marcar como revisada",
+        "fr": "Marquer comme vérifiée",
+        "it": "Segna come rivista",
+        "nl": "Markeren als gecontroleerd",
+        "pt_BR": "Marcar como revisada"
+      }
+    },
+    {
+      "group": "workbench",
+      "key": "catalog_review.marked",
+      "text": {
+        "de": "Prüfung erfasst.",
+        "es": "Revisión registrada.",
+        "fr": "Vérification enregistrée.",
+        "it": "Revisione registrata.",
+        "nl": "Controle vastgelegd.",
+        "pt_BR": "Revisão registrada."
+      }
+    },
+    {
+      "group": "workbench",
+      "key": "catalog_review.marking",
+      "text": {
+        "de": "Prüfung wird erfasst…",
+        "es": "Registrando la revisión…",
+        "fr": "Enregistrement de la vérification…",
+        "it": "Registrazione della revisione…",
+        "nl": "Controle wordt vastgelegd…",
+        "pt_BR": "Registrando a revisão…"
+      }
+    },
+    {
+      "group": "workbench",
+      "key": "catalog_review.needs_review",
+      "text": {
+        "de": "Mindestens eine verknüpfte Zutat wurde nach der letzten Prüfung dieser Formel geändert. Prüfen Sie INCI und Compliance vor dem Export erneut.",
+        "es": "Uno o más ingredientes vinculados cambiaron después de la última revisión de esta fórmula. Vuelva a comprobar el INCI y el cumplimiento antes de exportar.",
+        "fr": "Un ou plusieurs ingrédients liés ont changé depuis la dernière vérification de cette formule. Revérifiez l’INCI et la conformité avant l’export.",
+        "it": "Uno o più ingredienti collegati sono cambiati dopo l’ultima revisione di questa formula. Ricontrolla INCI e conformità prima dell’esportazione.",
+        "nl": "Een of meer gekoppelde ingrediënten zijn gewijzigd sinds deze formule voor het laatst is gecontroleerd. Controleer INCI en naleving opnieuw vóór export.",
+        "pt_BR": "Um ou mais ingredientes vinculados mudaram depois da última revisão desta fórmula. Verifique novamente o INCI e a conformidade antes de exportar."
+      }
+    },
+    {
+      "group": "workbench",
+      "key": "catalog_review.never_reviewed",
+      "text": {
+        "de": "Für diese Formel ist noch keine Zutatenprüfung erfasst. Prüfen Sie INCI und Compliance vor dem Export.",
+        "es": "Esta fórmula aún no tiene una revisión de ingredientes registrada. Compruebe el INCI y el cumplimiento antes de exportar.",
+        "fr": "Aucune vérification des ingrédients n’est encore enregistrée pour cette formule. Vérifiez l’INCI et la conformité avant l’export.",
+        "it": "Per questa formula non è ancora registrata alcuna revisione degli ingredienti. Controlla INCI e conformità prima dell’esportazione.",
+        "nl": "Voor deze formule is nog geen ingrediëntcontrole vastgelegd. Controleer INCI en naleving vóór export.",
+        "pt_BR": "Esta fórmula ainda não tem uma revisão de ingredientes registrada. Verifique o INCI e a conformidade antes de exportar."
+      }
+    },
+    {
+      "group": "workbench",
+      "key": "catalog_review.open_review",
+      "text": {
+        "de": "Änderungen prüfen",
+        "es": "Revisar cambios",
+        "fr": "Vérifier les changements",
+        "it": "Rivedi le modifiche",
+        "nl": "Wijzigingen controleren",
+        "pt_BR": "Revisar alterações"
+      }
+    },
+    {
+      "group": "workbench",
+      "key": "catalog_review.save_product_first",
+      "text": {
+        "de": "Speichern Sie das Produkt, bevor Sie eine Prüfung erfassen.",
+        "es": "Guarde el producto antes de registrar una revisión.",
+        "fr": "Enregistrez le produit avant d’enregistrer une vérification.",
+        "it": "Salva il prodotto prima di registrare una revisione.",
+        "nl": "Sla het product op voordat u een controle vastlegt.",
+        "pt_BR": "Salve o produto antes de registrar uma revisão."
+      }
+    },
+    {
+      "group": "workbench",
+      "key": "catalog_review.title",
+      "text": {
+        "de": "Zu prüfende Zutatenänderungen",
+        "es": "Cambios de ingredientes por revisar",
+        "fr": "Changements d’ingrédients à vérifier",
+        "it": "Modifiche agli ingredienti da rivedere",
+        "nl": "Te controleren ingrediëntwijzigingen",
+        "pt_BR": "Alterações de ingredientes a revisar"
+      }
+    },
+    {
+      "group": "workbench",
+      "key": "catalog_review.unnamed_ingredient",
+      "text": {
+        "de": "Unbenannte Zutat",
+        "es": "Ingrediente sin nombre",
+        "fr": "Ingrédient sans nom",
+        "it": "Ingrediente senza nome",
+        "nl": "Naamloos ingrediënt",
+        "pt_BR": "Ingrediente sem nome"
+      }
+    },
+    {
+      "group": "workbench",
+      "key": "catalog_review.up_to_date",
+      "text": {
+        "de": "Die zutatenbezogenen Daten entsprechen der zuletzt erfassten Katalogprüfung dieser Formelversion.",
+        "es": "Los datos vinculados a los ingredientes coinciden con la última revisión del catálogo registrada para esta versión de la fórmula.",
+        "fr": "Les données liées aux ingrédients correspondent à la dernière vérification du catalogue enregistrée pour cette version de la formule.",
+        "it": "I dati collegati agli ingredienti corrispondono all’ultima revisione del catalogo registrata per questa versione della formula.",
+        "nl": "De ingrediëntgegevens komen overeen met de laatst vastgelegde cataloguscontrole voor deze formuleversie.",
+        "pt_BR": "Os dados vinculados aos ingredientes correspondem à última revisão de catálogo registrada para esta versão da fórmula."
+      }
+    },
+    {
+      "group": "workbench",
       "key": "categories.additive",
       "text": {
         "de": "Zusätze",

@@ -732,3 +732,54 @@ JS;
     $process->run();
     expect($process->isSuccessful())->toBeTrue($process->getErrorOutput().$process->getOutput());
 });
+
+it('records a catalog review through the revision queue and keeps the banner on refusal', function (): void {
+    $script = <<<'JS'
+import assert from 'node:assert/strict';
+import { createEditingSection } from './resources/js/recipe-workbench/editing.js';
+globalThis.document = Object.assign(new EventTarget(), { visibilityState: 'visible', hasFocus: () => true, querySelector: () => ({ getAttribute: () => 'csrf' }) });
+globalThis.window = new EventTarget();
+globalThis.setInterval = () => 1;
+globalThis.clearInterval = () => {};
+const baseline = { recipe_revision: 4, current_version_id: 12, costing_revision: 0, status: 'available' };
+const pending = { needs_review: true, changed_ingredients: [{ ingredient_id: 3, name: 'Olive oil', changed_at: '2026-11-03T09:00:00+00:00' }] };
+const responses = [
+    { ok: true, message: 'Review recorded.', catalogReview: { needs_review: false, changed_ingredients: [] }, editing: { ...baseline, recipe_revision: 5, status: 'acquired' } },
+    { ok: false, message: 'Stale', errors: { edit_revision: ['Stale'] } },
+];
+let reviewCalls = 0;
+let releaseFirst;
+const workbench = { t: key => key, isFormulaLocked: false, catalogReview: pending, $wire: {
+    async beginEditing() { return { ok: true, editing: { ...baseline, status: 'acquired' } }; },
+    async heartbeatEditing() { return { ok: true, editing: { ...baseline, status: 'acquired' } }; },
+    async markCatalogReviewed() {
+        reviewCalls++;
+        if (reviewCalls === 1) { await new Promise(resolve => { releaseFirst = resolve; }); }
+        return responses[reviewCalls - 1];
+    },
+} };
+Object.defineProperties(workbench, Object.getOwnPropertyDescriptors(createEditingSection({ canPersist: true, recipe: { id: 1 }, editing: baseline })));
+await workbench.startEditingProtection();
+
+const first = workbench.markCatalogReviewed();
+assert.equal(await workbench.markCatalogReviewed(), null, 'A second click while recording must not send another request');
+await new Promise(resolve => setTimeout(resolve, 0));
+releaseFirst();
+await first;
+assert.equal(reviewCalls, 1);
+assert.equal(workbench.catalogReview.needs_review, false);
+assert.equal(workbench.catalogReviewStatus, 'Review recorded.');
+assert.equal(workbench.editingRecipeRevision, 5);
+assert.equal(workbench.catalogReviewSaving, false);
+
+workbench.catalogReview = pending;
+await workbench.markCatalogReviewed();
+assert.equal(workbench.catalogReview, pending, 'A refused review keeps the banner');
+assert.equal(workbench.editingStatus, 'stale');
+assert.equal(await workbench.markCatalogReviewed(), null, 'A stale tab cannot record a review');
+assert.equal(reviewCalls, 2);
+JS;
+    $process = new Process(['node', '--input-type=module', '--eval', $script], base_path());
+    $process->run();
+    expect($process->isSuccessful())->toBeTrue($process->getErrorOutput().$process->getOutput());
+});

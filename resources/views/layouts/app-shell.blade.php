@@ -218,6 +218,6 @@
         <x-contextual-help.panel />
 
         @livewireScripts
-        @filamentScripts
+        @filamentScripts(['app', 'filament/actions', 'filament/forms', 'filament/notifications', 'filament/schemas', 'filament/support'])
     </body>
 </html>

@@ -14,6 +14,7 @@ import { createProductionPickingPrint } from './production-picking-print';
 import { createListOutputDownload } from './list-output-download';
 import { createRecipeContentAutosave } from './recipe-content-autosave';
 import { createRecipeWorkbench } from './recipe-workbench/component';
+import { registerInstructionsFormMorph } from './recipe-workbench/instructions-form';
 import { createSearchCombobox } from './search-combobox';
 import { createStickyTableHeader } from './sticky-table-header';
 import { createProductionCalendar, createProductionCalendarComponent } from './production-calendar';
@@ -42,6 +43,8 @@ window.productionEditing = createProductionEditing;
 window.productionRegister = createProductionRegister;
 window.productionCalendar = createProductionCalendar;
 window.productionCalendarComponent = createProductionCalendarComponent;
+
+document.addEventListener('livewire:init', () => registerInstructionsFormMorph(window.Livewire), { once: true });
 
 const sidebarController = createSidebarController({
     document,

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\App;
 
 uses(RefreshDatabase::class);
 
-it('limits the application Tailwind scan to explicit runtime sources', function () {
+it('limits the application Tailwind scan to explicit user-facing sources', function (): void {
     $source = (string) file_get_contents(resource_path('css/app.css'));
     preg_match_all('/^\s*@source\s+.+;$/m', $source, $matches);
     $sourceDeclarations = array_map('trim', $matches[0]);
@@ -17,10 +17,13 @@ it('limits the application Tailwind scan to explicit runtime sources', function 
     expect($source)->toContain("@import 'tailwindcss' source(none);");
     expect($sourceDeclarations)->toBe([
         "@source '../../app/**/*.php';",
+        "@source not '../../app/Filament/**/*';",
         "@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';",
-        "@source '../../storage/framework/views/*.php';",
+        "@source '../../vendor/livewire/livewire/src/Features/SupportPagination/views/*tailwind*.blade.php';",
         "@source '../views/**/*.blade.php';",
+        "@source not '../views/filament/**/*';",
         "@source '../js/**/*.js';",
+        "@source not '../js/filament/**/*';",
     ]);
 });
 

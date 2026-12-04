@@ -53,6 +53,52 @@ On open, the workbench sends `beginEditing` and a first `previewCalculation`; bo
 - Commit only when Philippe asks.
 - **Uncommitted work from Claude is in the tree** (print popup fix): `resources/css/app.css` (one rule at the end, `html body[data-print-page]`), `resources/views/layouts/print.blade.php`, `resources/js/print-popup.js`, `resources/js/list-output-download.js`, `resources/js/recipe-workbench/outputs.js`, `tests/Feature/RecipeWorkbenchOutputCaptureTest.php`, `tests/Unit/list-output-download.test.mjs`, `.ai/rules/views.md`. Ask Philippe whether it has been committed; do not revert or rewrite it. If it is still uncommitted when you edit `app.css`, keep that rule.
 
+## Review of Tasks A and B (Claude, 2026-12-04)
+
+**Task A (CSS sources, Filament tables CSS, `@filamentScripts` filter): approved.** Verified:
+- Old and new `app.css` built side by side: 918.6 → 732.9 kB unminified (94.2 → 80.2 kB gzip).
+- 1,098 selectors removed: 880 `fi-ta-*`; the other 218 trace to Laravel's error pages (own styles), admin-only views (the admin theme scans them, `theme.css:5-6`), stale compiled views, and the tables CSS. None comes from a current user template.
+- The IFRA limits table (`IngredientEditor.php:1303`) uses `fi-fo-table-repeater` from Filament forms and renders correctly.
+- All 23 screenshot pairs are pixel-identical.
+
+**Task B (lazy Instructions form): one blocking bug.** Everything else passed in Chrome:
+- the workbench start downloads neither `rich-editor.js` nor `tables.js`;
+- the form starts once on first open, on tab switches, and on an `#instructions` deep link;
+- autosave and the unsaved-changes guard work.
+
+### Bug to fix
+
+After the tab has been opened once, any re-rendering Livewire request makes both media-picker dialogs inside the form visible: `saveRecipeContent` (every autosave) and `publish` (formula Save), `RecipeWorkbench.php:231-244`. Their state still says `open: false`, but Alpine's `display: none` is gone. Reproduced with a normal save.
+
+Cause:
+- The server HTML keeps `x-ignore` on the form.
+- On each morph, Alpine first runs `Alpine.cloneNode(from, to)` on every element (`livewire.esm.js:10356`). For the form this happens even with `wire:ignore.self`, which only skips attribute patching.
+- `initTree(formTo)` reads the server's `x-ignore` and marks the copy ignored, so every descendant's clone returns early (`findClosest(..., _x_ignore)`, `livewire.esm.js:3689`).
+- The morph then patches live descendants from un-Alpined copies, which strips every Alpine-applied style and attribute inside the form, not only the dialogs.
+
+Fix verified in the page console:
+
+```js
+Livewire.hook('morph.updating', ({ el, toEl }) => {
+    if (el.tagName === 'FORM' && el.closest('#panel-instructions') && !el.hasAttribute('x-ignore')) {
+        toEl.removeAttribute('x-ignore');
+    }
+});
+```
+
+With it, the dialogs stay hidden through repeated `$refresh` and real saves, and the form still starts once (`lifecycleVersion` 1). `morph.updating` runs before `cloneNode`.
+
+Done when:
+- the hook, or an equivalent, lives in the workbench JS, scoped to this form;
+- a client test in `tests/Unit/*.mjs` covers it: after the form has started, the hook removes `x-ignore` from `toEl`; before the first open, it leaves `x-ignore` in place;
+- a Pest markup test pins `x-ignore` and `wire:ignore.self` on the Instructions form and the section's `x-effect`, like `RecipeWorkbenchPersistenceTest.php:684`;
+- the rule in `.ai/rules/partials-recipe-workbench.md` says why the hook is needed;
+- a manual check passes: open Instructions, type, Save, and both media-picker overlays stay `display: none`.
+
+Minor, optional:
+- `calculators/show.blade.php:13` still uses a bare `@filamentScripts`, which loads `tables.js` on the guest calculator.
+- On first open the tab shows for one frame before the form starts.
+
 ## What Claude will check in review
 
 - Before/after sizes and median Lighthouse scores for each task.

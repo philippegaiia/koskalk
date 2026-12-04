@@ -5,6 +5,9 @@ paths:
 
 # Css
 
+## Build user CSS from source files
+Keep the user bundle independent of compiled Blade views. Scan user-facing Blade, JavaScript, and PHP class strings, including the Laravel and Livewire pagination templates. The admin theme owns Filament Tables styles and admin source files. Keep Filament support, schemas, actions, and forms available in the user bundle.
+
 ## Keep public selects light and on-brand
 The authenticated user shell is light-only. Style both native selects (progressively with `appearance: base-select`) and Filament non-native select popovers with Soapkraft field, line, and ink tokens. Selected options use a neutral `--color-panel-strong` surface; reserve green for the checkmark or selected text, and do not leave OS-blue or Filament dark/default states in Production Bench.
 

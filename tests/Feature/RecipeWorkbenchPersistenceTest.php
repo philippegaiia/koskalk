@@ -706,6 +706,24 @@ it('returns the saved recipe state with each save because the bench does not re-
     ]);
 });
 
+it('defers Alpine on the rendered Instructions form until the tab first opens', function (): void {
+    $user = User::factory()->create();
+    ProductFamily::factory()->create(['slug' => 'soap', 'name' => 'Soap']);
+    $this->actingAs($user);
+
+    $document = HTMLDocument::createFromString(Livewire::test(RecipeWorkbench::class)->html(), LIBXML_NOERROR);
+    $panel = $document->querySelector('#panel-instructions');
+    $form = $document->querySelector('#panel-instructions > form');
+
+    expect($form->hasAttribute('x-ignore'))->toBeTrue()
+        ->and($form->hasAttribute('wire:ignore.self'))->toBeTrue()
+        ->and($panel->getAttribute('x-effect'))->toContain(
+            "activeWorkbenchTab === 'instructions'",
+            "form.removeAttribute('x-ignore')",
+            '$nextTick(() => Alpine.initTree(form))',
+        );
+});
+
 it('stores instructions entered before the first draft on the new current version', function () {
     $user = User::factory()->create();
     ProductFamily::factory()->create([

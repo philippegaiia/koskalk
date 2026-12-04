@@ -4,15 +4,17 @@
 @import '../../vendor/filament/schemas/resources/css/index.css';
 @import '../../vendor/filament/actions/resources/css/index.css';
 @import '../../vendor/filament/forms/resources/css/index.css';
-@import '../../vendor/filament/tables/resources/css/index.css';
 @import './shared/soapkraft.css';
 @import './shared/filament-soapkraft.css';
 
 @source '../../app/**/*.php';
+@source not '../../app/Filament/**/*';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
+@source '../../vendor/livewire/livewire/src/Features/SupportPagination/views/*tailwind*.blade.php';
 @source '../views/**/*.blade.php';
+@source not '../views/filament/**/*';
 @source '../js/**/*.js';
+@source not '../js/filament/**/*';
 
 @layer base {
     html {

@@ -6,6 +6,11 @@ paths:
 
 # Partials Recipe Workbench
 
+## Initialize the Instructions form on its first visit
+The Instructions form starts with `x-ignore` so Filament does not import the editor on workbench startup. When the tab first opens, remove `x-ignore` and initialize the Alpine subtree after the attribute cleanup. Keep the form mounted across tab switches so autosave and the shared navigation guard retain the draft. Preserve `wire:ignore.self` so Livewire morphs the form fields without resetting the form's Alpine state.
+
+After the live form starts, the `morph.updating` hook removes `x-ignore` from the incoming Instructions form before Alpine clones it. `wire:ignore.self` protects the live form's attributes. Alpine still clones the incoming form, where `x-ignore` would suppress descendant bindings and strip styles such as the media pickers' hidden state during saves.
+
 ## Keep the soap ingredient rail row-bounded
 At the desktop workbench breakpoint, keep the ingredient selector and soap fatty-acid profile inside the same sticky wrapper. The wrapper is bounded by the formula grid row, so it stops with the formula content. Do not make the ingredient selector independently sticky; the fatty-acid panel will scroll underneath and overlap it.
 

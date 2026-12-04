@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'title' => 'Formula Sheet',
+    'title' => 'Formula sheet',
     'intro' => 'Review the formula, scale the quantity, print a bench copy, or export the ingredient data.',
     'replace_confirmation' => [
         'eyebrow' => 'Formula confirmation',

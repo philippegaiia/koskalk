@@ -12,6 +12,7 @@ use App\Enums\Visibility;
 use App\Models\Concerns\HasMediaAssetUsages;
 use App\Models\Concerns\HasPublicId;
 use App\Models\Concerns\HasTenantOwnership;
+use App\Models\Concerns\RefreshesIngredientOutputFingerprint;
 use App\Services\CanonicalSoapWaterResolver;
 use App\Services\MediaStorage;
 use App\Services\WorkspaceAuthorization;
@@ -68,6 +69,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 #[Hidden(['share_lineage_key'])]
 class Ingredient extends Model
 {
+    use RefreshesIngredientOutputFingerprint;
+
     /**
      * Catalogue keys of the platform materials that soap math and costing
      * resolve by identity: NaOH (CH1), plain water (CH2) and KOH (CH3).
@@ -113,6 +116,11 @@ class Ingredient extends Model
             $this->catalog_reviewed_at = now();
             $this->catalog_reviewed_by_user_id = auth()->id();
         }
+    }
+
+    public function outputFingerprintIngredientId(): ?int
+    {
+        return $this->getKey() === null ? null : (int) $this->getKey();
     }
 
     public function isPlatformCatalogRecord(): bool
@@ -609,6 +617,7 @@ class Ingredient extends Model
             'requires_aromatic_compliance' => 'bool',
             'requires_admin_review' => 'bool',
             'catalog_reviewed_at' => 'datetime',
+            'output_changed_at' => 'datetime',
             'is_active' => 'bool',
             'is_manufactured' => 'bool',
             'source_data' => 'array',

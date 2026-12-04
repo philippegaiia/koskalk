@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RefreshesIngredientOutputFingerprint;
 use Database\Factories\IfraCertificateFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -30,6 +31,8 @@ class IfraCertificate extends Model
 {
     /** @use HasFactory<IfraCertificateFactory> */
     use HasFactory;
+
+    use RefreshesIngredientOutputFingerprint;
 
     public function ingredient(): BelongsTo
     {

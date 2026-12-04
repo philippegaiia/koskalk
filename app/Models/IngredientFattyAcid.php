@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RefreshesIngredientOutputFingerprint;
 use Database\Factories\IngredientFattyAcidFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -19,6 +20,8 @@ class IngredientFattyAcid extends Model
 {
     /** @use HasFactory<IngredientFattyAcidFactory> */
     use HasFactory;
+
+    use RefreshesIngredientOutputFingerprint;
 
     public function ingredient(): BelongsTo
     {

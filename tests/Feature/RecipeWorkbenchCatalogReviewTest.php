@@ -49,7 +49,8 @@ function catalogReviewFormula(array $recipeAttributes = []): array
     }
 
     Carbon::setTestNow('2026-11-03 09:00:00');
-    $changed->touch();
+    $changed->update(['inci_name' => 'Olea Europaea Fruit Oil (revised)']);
+    $unchanged->update(['info_markdown' => 'New guidance only']);
     Carbon::setTestNow('2026-11-04 09:00:00');
 
     return compact('workspace', 'recipe', 'version', 'changed', 'unchanged');

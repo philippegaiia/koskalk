@@ -268,7 +268,7 @@ it('uses the approved product and formula terminology on the soap workbench', fu
         ->not->toContain('data-help-index')
         ->and($navigation)
         ->toContain('aria-label="Product sections"')
-        ->toContain('Product sheet')
+        ->toContain('Formula sheet')
         ->toContain('Composition &amp; labeling')
         ->toContain('Instructions &amp; media')
         ->and($settings)

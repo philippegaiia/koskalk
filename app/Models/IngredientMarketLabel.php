@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\IngredientEvidenceConfidence;
 use App\Enums\IngredientLabelMarket;
 use App\Enums\IngredientSourceTier;
+use App\Models\Concerns\RefreshesIngredientOutputFingerprint;
 use Database\Factories\IngredientMarketLabelFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -31,6 +32,8 @@ class IngredientMarketLabel extends Model
 {
     /** @use HasFactory<IngredientMarketLabelFactory> */
     use HasFactory;
+
+    use RefreshesIngredientOutputFingerprint;
 
     public function ingredient(): BelongsTo
     {

@@ -34,7 +34,7 @@ return [
         'product_name' => 'Product name',
         'untitled_soap' => 'Untitled soap',
         'untitled_cosmetic' => 'Untitled cosmetic product',
-        'product_sheet' => 'Product sheet',
+        'product_sheet' => 'Formula sheet',
         'locked' => 'Locked',
         'saving' => 'Saving…',
         'save' => 'Save',

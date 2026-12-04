@@ -28,6 +28,7 @@ class IngredientDataEntryService
     public function __construct(
         private readonly IngredientFunctionAssignmentService $functionAssignments,
         private readonly IngredientIdentitySynchronizer $ingredientIdentitySynchronizer,
+        private readonly IngredientOutputFingerprint $ingredientOutputFingerprint,
     ) {}
 
     /**
@@ -122,11 +123,17 @@ class IngredientDataEntryService
         ?Closure $ifraCategoryValidationMessageFactory = null,
     ): Ingredient {
         return DB::transaction(
-            fn (): Ingredient => $this->syncCurrentDataWithinTransaction(
-                $ingredient,
-                $state,
-                $ifraCategoryValidationMessageFactory,
-            ),
+            function () use ($ingredient, $state, $ifraCategoryValidationMessageFactory): Ingredient {
+                $synced = $this->syncCurrentDataWithinTransaction(
+                    $ingredient,
+                    $state,
+                    $ifraCategoryValidationMessageFactory,
+                );
+                // Bulk deletes fire no model events; check the final state once after commit.
+                $this->ingredientOutputFingerprint->queue($synced->getKey());
+
+                return $synced;
+            },
             attempts: 5,
         );
     }

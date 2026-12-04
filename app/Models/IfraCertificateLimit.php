@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RefreshesIngredientOutputFingerprint;
 use Database\Factories\IfraCertificateLimitFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -19,6 +20,15 @@ class IfraCertificateLimit extends Model
 {
     /** @use HasFactory<IfraCertificateLimitFactory> */
     use HasFactory;
+
+    use RefreshesIngredientOutputFingerprint;
+
+    public function outputFingerprintIngredientId(): ?int
+    {
+        $ingredientId = IfraCertificate::query()->whereKey($this->ifra_certificate_id)->value('ingredient_id');
+
+        return $ingredientId === null ? null : (int) $ingredientId;
+    }
 
     public function certificate(): BelongsTo
     {

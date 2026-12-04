@@ -33,9 +33,13 @@ class MediaAssetPolicy
         return $this->canEditWorkspaceRecords($user, $mediaAsset->workspace_id);
     }
 
+    /**
+     * Editors may delete media: owners decide who gets editing rights, and a
+     * file's usages are shown and confirmed before it is removed everywhere.
+     */
     public function delete(User $user, MediaAsset $mediaAsset): bool
     {
-        return $this->canDeleteWorkspaceRecords($user, $mediaAsset->workspace_id);
+        return $this->canEditWorkspaceRecords($user, $mediaAsset->workspace_id);
     }
 
     public function restore(User $user, MediaAsset $mediaAsset): bool

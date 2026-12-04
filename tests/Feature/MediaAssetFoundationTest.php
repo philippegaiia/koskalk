@@ -275,7 +275,9 @@ it('authorizes workspace members by role', function () {
         ->and(Gate::forUser($viewer)->allows('update', $asset))->toBeFalse()
         ->and(Gate::forUser($owner)->allows('delete', $asset))->toBeTrue()
         ->and(Gate::forUser($admin)->allows('delete', $asset))->toBeTrue()
-        ->and(Gate::forUser($editor)->allows('delete', $asset))->toBeFalse();
+        ->and(Gate::forUser($editor)->allows('delete', $asset))->toBeTrue()
+        ->and(Gate::forUser($viewer)->allows('delete', $asset))->toBeFalse()
+        ->and(Gate::forUser($outsider)->allows('delete', $asset))->toBeFalse();
 });
 
 it('seeds a 100 asset limit for the free plan', function () {

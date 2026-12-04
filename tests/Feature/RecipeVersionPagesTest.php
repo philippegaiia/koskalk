@@ -140,7 +140,7 @@ it('renders the formula sheet around one aligned table', function () {
     ])->actingAs($user)
         ->get(route('recipes.saved', ['recipe' => $recipe]))
         ->assertSuccessful()
-        ->assertSee('Formula Sheet')
+        ->assertSee('Formula sheet')
         ->assertSee('data-update-uri', false)
         ->assertSeeInOrder(['Saponified oils', 'Lye and water', 'Formula additions'])
         ->assertSee('% of oils')
@@ -318,7 +318,7 @@ it('renders the formula workbench with one save path and lock controls', functio
         ->get(route('recipes.edit', ['recipe' => $recipe]))
         ->assertSuccessful()
         ->assertSee('Formula')
-        ->assertSee('Product sheet')
+        ->assertSee('Formula sheet')
         ->assertSee('Save')
         ->assertSee('Lock product')
         ->assertSeeInOrder(['Lock product', 'Duplicate product'])
@@ -1134,7 +1134,7 @@ it('uses approved product and formula terminology on formula outputs', function 
         ->getContent();
 
     expect($content)
-        ->toContain('Formula Sheet')
+        ->toContain('Formula sheet')
         ->toContain('Formula additions')
         ->not->toContain('Core reaction')
         ->not->toContain('Post-reaction phases')

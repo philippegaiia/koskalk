@@ -46,8 +46,8 @@
         @enderror
 
         <section class="sk-card p-5">
-            <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-                <div class="min-w-0 flex-1">
+            <div>
+                <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
                         <p class="sk-eyebrow">{{ __('formula_documents.title') }}</p>
                         <span class="rounded-full border border-[var(--color-success-soft)] bg-[var(--color-success-soft)] px-3 py-1 text-xs font-medium text-[var(--color-success-strong)]">{{ __('formula_documents.states.saved') }}</span>
@@ -95,7 +95,12 @@
                     </div>
                 </div>
 
-                <form method="GET" action="{{ $sheetRoute }}" class="sk-inset p-4 lg:min-w-[16rem]">
+            </div>
+        </section>
+
+        <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start">
+            <aside aria-label="{{ __('formula_documents.scale.title') }}" class="lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1">
+                <form method="GET" action="{{ $sheetRoute }}" class="sk-card p-4">
                     @foreach (collect($printQuery)->only(['batch_number', 'manufacture_date']) as $key => $value)
                         <input type="hidden" name="{{ $key }}" value="{{ $value }}" />
                     @endforeach
@@ -117,7 +122,7 @@
                             @endforeach
                         </select>
                     @endif
-                    <p class="sk-eyebrow">{{ __('formula_documents.scale.title') }}</p>
+                    <p @class(['sk-eyebrow', 'mt-4' => $costingSize !== null])>{{ __('formula_documents.scale.title') }}</p>
                     <label class="mt-2 block text-sm font-medium text-[var(--color-ink-strong)]" for="oil_weight">{{ $isCosmeticFormula ? __('formula_documents.scale.total_batch_quantity') : __('formula_documents.scale.oil_quantity') }}</label>
                     <div class="mt-2 flex items-center gap-2">
                         <input id="oil_weight" name="oil_weight" type="number" min="0.01" max="{{ $maximumScaleQuantity }}" step="0.01" value="{{ rtrim(rtrim(number_format($selectedOilWeight, 2, '.', ''), '0'), '.') }}" class="numeric w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-field)] px-3 py-2 text-sm text-[var(--color-ink-strong)] outline outline-1 outline-[var(--color-field-outline)] transition focus:outline-2 focus:outline-[var(--color-accent)]" />
@@ -132,13 +137,15 @@
                         </a>
                     </div>
                 </form>
-            </div>
-        </section>
+            </aside>
 
-        @include('recipes.partials.version-sheet', [
-            'formulaDocument' => $formulaDocument,
-            'compositionExportUrl' => route('recipes.export.composition', $printQuery),
-        ])
+            <div class="min-w-0 lg:col-start-1 lg:row-start-1">
+                @include('recipes.partials.version-sheet', [
+                    'formulaDocument' => $formulaDocument,
+                    'compositionExportUrl' => route('recipes.export.composition', $printQuery),
+                ])
+            </div>
+        </div>
 
         @if ($costingSize !== null && $hasCostingData)
             <section class="sk-card p-5" aria-labelledby="saved-size-costing">

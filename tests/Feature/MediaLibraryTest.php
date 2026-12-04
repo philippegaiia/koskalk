@@ -460,7 +460,7 @@ it('hides rename controls and forbids rename actions for workspace viewers', fun
     expect($asset->refresh()->display_name)->toBeNull();
 });
 
-it('shows update and retry controls but no remove controls to workspace editors', function () {
+it('shows update, retry and remove controls to workspace editors', function () {
     [$owner, $workspace] = mediaLibraryWorkspace();
     UserEntitlement::factory()->for($owner, 'user')->for(Plan::factory()->create(['allows_collaboration' => true]))->create();
     $editor = User::factory()->create([
@@ -481,7 +481,8 @@ it('shows update and retry controls but no remove controls to workspace editors'
         ->call('openAssetPanel', $readyAsset->id, 'settings')
         ->assertSee(__('media_library.crop.adjust'))
         ->assertSee(__('media_library.actions.retry'))
-        ->assertDontSeeHtml('wire:click="remove(');
+        ->assertSeeHtml('data-media-delete-action')
+        ->assertSeeHtml('wire:click="remove('.$readyAsset->id.')"');
 });
 
 it('shows a validation error instead of a server error when pending storage is unavailable', function () {
@@ -1235,7 +1236,7 @@ it('exposes picker lifecycle action urls only for permitted failed assets', func
     $this->actingAs($editor)
         ->getJson(route('media.status', $failed))
         ->assertJsonPath('retry_url', route('media.retry', $failed))
-        ->assertJsonPath('remove_url', null);
+        ->assertJsonPath('remove_url', route('media.remove', $failed));
 
     $this->actingAs($viewer)
         ->getJson(route('media.status', $failed))
@@ -1322,11 +1323,17 @@ it('enforces picker retry and remove permissions by workspace role', function ()
         ->postJson(route('media.retry', $failed))
         ->assertForbidden();
 
-    $this->actingAs($editor)
+    $this->actingAs($viewer)
         ->deleteJson(route('media.remove', $failed))
         ->assertForbidden();
 
     expect($failed->fresh())->not->toBeNull();
+
+    $this->actingAs($editor)
+        ->deleteJson(route('media.remove', $failed))
+        ->assertOk();
+
+    expect($failed->fresh())->toBeNull();
 });
 
 it('keeps a failed picker upload failed when retry cannot reserve quota', function () {

@@ -10,6 +10,8 @@ use App\Models\RecipeVersion;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 uses(RefreshDatabase::class);
 
@@ -85,3 +87,18 @@ it('routes private records by public UUID and rejects numeric enumeration', func
     $this->get(route('packaging-items.edit', $packagingItem))->assertOk();
     $this->get('/dashboard/packaging-items/'.$packagingItem->id)->assertNotFound();
 });
+
+it('rejects malformed public ids at the router so PostgreSQL uuid columns never see them', function (string $method, string $path): void {
+    expect(fn () => app('router')->getRoutes()->match(Request::create($path, $method)))
+        ->toThrow(NotFoundHttpException::class);
+})->with([
+    'formula' => ['GET', '/dashboard/recipes/15'],
+    'formula print' => ['GET', '/dashboard/recipes/not-a-uuid/print'],
+    'formula delete' => ['DELETE', '/dashboard/recipes/15'],
+    'ingredient' => ['GET', '/dashboard/ingredients/15'],
+    'ingredient inventory' => ['GET', '/dashboard/production-bench/inventory/materials/ingredients/15'],
+    'packaging item' => ['GET', '/dashboard/packaging-items/15'],
+    'production batch' => ['GET', '/dashboard/production-batches/15'],
+    'media asset' => ['GET', '/dashboard/media/15/download'],
+    'media asset removal' => ['DELETE', '/dashboard/media/15'],
+]);

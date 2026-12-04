@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\IngredientTranslationOrigin;
+use App\Models\Concerns\RefreshesIngredientOutputFingerprint;
 use Database\Factories\IngredientTranslationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -23,6 +24,8 @@ class IngredientTranslation extends Model
 {
     /** @use HasFactory<IngredientTranslationFactory> */
     use HasFactory;
+
+    use RefreshesIngredientOutputFingerprint;
 
     public function ingredient(): BelongsTo
     {

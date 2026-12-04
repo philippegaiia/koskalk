@@ -7394,12 +7394,12 @@
       "group": "formula_documents",
       "key": "title",
       "text": {
-        "de": "Rezepturblatt",
+        "de": "Formelblatt",
         "es": "Ficha de fórmula",
         "fr": "Fiche de formule",
         "it": "Scheda formula",
         "nl": "Formuleblad",
-        "pt_BR": "Ficha da fórmula"
+        "pt_BR": "Ficha de fórmula"
       }
     },
     {
@@ -49646,12 +49646,12 @@
       "group": "workbench",
       "key": "header.product_sheet",
       "text": {
-        "de": "Produktblatt",
-        "es": "Ficha del producto",
-        "fr": "Fiche produit",
-        "it": "Scheda prodotto",
-        "nl": "Productblad",
-        "pt_BR": "Ficha do produto"
+        "de": "Formelblatt",
+        "es": "Ficha de fórmula",
+        "fr": "Fiche de formule",
+        "it": "Scheda formula",
+        "nl": "Formuleblad",
+        "pt_BR": "Ficha de fórmula"
       }
     },
     {

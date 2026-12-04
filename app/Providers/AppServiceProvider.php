@@ -22,6 +22,7 @@ use App\Services\IngredientEnrichment\OpenAiIngredientGuidanceLocalizationClient
 use App\Services\IngredientEnrichment\OpenAiIngredientIdentityNameLocalizationClient;
 use App\Services\IngredientEnrichment\OpenAiIngredientInciSuggestionClient;
 use App\Services\IngredientEnrichment\SourcePublisherDomainResolver;
+use App\Services\IngredientOutputFingerprint;
 use App\Services\LocalePreferenceResolver;
 use App\Services\WorkspaceAuthorization;
 use App\Services\WorkspaceCollaboration;
@@ -48,6 +49,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(HelpTranslationClient::class, OpenAiHelpTranslationClient::class);
         $this->app->scoped(LocalePreferenceResolver::class);
         $this->app->scoped(WorkspaceCollaboration::class);
+        $this->app->scoped(IngredientOutputFingerprint::class);
         $this->app->singleton(SourcePublisherDomainResolver::class);
         $this->app->bind(ExchangeRateProvider::class, FrankfurterExchangeRateProvider::class);
         $this->app->bind(IngredientEditorialClient::class, OpenAiIngredientEditorialClient::class);

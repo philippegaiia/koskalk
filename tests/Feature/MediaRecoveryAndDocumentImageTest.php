@@ -29,7 +29,7 @@ use function Pest\Laravel\mock;
 
 uses(RefreshDatabase::class);
 
-it('reserves deletion of all media statuses for workspace owners and admins', function () {
+it('lets workspace editors, owners and admins delete media of every status in their own workspace', function () {
     [$owner, $workspace] = mediaRecoveryWorkspace();
     $editor = User::factory()->create();
     WorkspaceMember::factory()->for($workspace)->for($editor)->create([
@@ -85,12 +85,12 @@ it('reserves deletion of all media statuses for workspace owners and admins', fu
         'status' => MediaAssetStatus::Processing,
     ]);
 
-    expect(Gate::forUser($editor)->allows('delete', $ownProcessing))->toBeFalse()
-        ->and(Gate::forUser($editor)->allows('delete', $ownFailed))->toBeFalse()
-        ->and(Gate::forUser($editor)->allows('delete', $ownReady))->toBeFalse()
-        ->and(Gate::forUser($editor)->allows('delete', $otherUpload))->toBeFalse()
-        ->and(Gate::forUser($editor)->allows('delete', $usageAsset))->toBeFalse()
-        ->and(Gate::forUser($editor)->allows('delete', $documentAsset))->toBeFalse()
+    expect(Gate::forUser($editor)->allows('delete', $ownProcessing))->toBeTrue()
+        ->and(Gate::forUser($editor)->allows('delete', $ownFailed))->toBeTrue()
+        ->and(Gate::forUser($editor)->allows('delete', $ownReady))->toBeTrue()
+        ->and(Gate::forUser($editor)->allows('delete', $otherUpload))->toBeTrue()
+        ->and(Gate::forUser($editor)->allows('delete', $usageAsset))->toBeTrue()
+        ->and(Gate::forUser($editor)->allows('delete', $documentAsset))->toBeTrue()
         ->and(Gate::forUser($editor)->allows('delete', $crossWorkspace))->toBeFalse();
 
     $admin = User::factory()->create();
@@ -201,7 +201,7 @@ it('does not republish a PDF after cancellation removes it before publishing', f
         ->and(app(EntitlementService::class)->mediaAssetUsageFor($user)['used'])->toBe(0);
 });
 
-it('hides editor removal and preserves their pending processing upload', function () {
+it('lets an editor cancel a pending processing upload and release its quota', function () {
     Storage::fake('local');
     config()->set('media.asset_pending_disk', 'local');
 
@@ -223,15 +223,15 @@ it('hides editor removal and preserves their pending processing upload', functio
     $this->actingAs($editor)
         ->getJson(route('media.status', $asset))
         ->assertOk()
-        ->assertJsonPath('remove_url', null);
+        ->assertJsonPath('remove_url', route('media.remove', $asset));
 
     $this->actingAs($editor)
         ->deleteJson(route('media.remove', $asset))
-        ->assertForbidden();
+        ->assertOk();
 
-    expect(MediaAsset::query()->find($asset->id))->not->toBeNull()
-        ->and(Storage::disk('local')->exists($pendingPath))->toBeTrue()
-        ->and(app(EntitlementService::class)->mediaAssetUsageFor($editor)['used'])->toBe(1);
+    expect(MediaAsset::query()->find($asset->id))->toBeNull()
+        ->and(Storage::disk('local')->exists($pendingPath))->toBeFalse()
+        ->and(app(EntitlementService::class)->mediaAssetUsageFor($editor)['used'])->toBe(0);
 });
 
 /**

@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\Ingredient;
 use App\Models\ProductSize;
 use App\Models\Recipe;
-use App\Models\RecipeItem;
 use App\Models\RecipePhase;
 use App\Models\RecipeVersion;
 use Illuminate\Database\Eloquent\Collection;
@@ -335,7 +334,7 @@ class RecipeWorkbenchVersionDataService
         $changes = [];
 
         foreach ($version->phases->flatMap(fn (RecipePhase $phase) => $phase->items) as $item) {
-            $changedAt = $this->latestIngredientChangeAt($item);
+            $changedAt = $item->ingredient?->output_changed_at;
 
             if (! $changedAt instanceof Carbon) {
                 continue;
@@ -352,30 +351,6 @@ class RecipeWorkbenchVersionDataService
         }
 
         return $this->catalogReviewStateFromChanges($version, $changes);
-    }
-
-    private function latestIngredientChangeAt(RecipeItem $item): ?Carbon
-    {
-        $ingredient = $item->ingredient;
-
-        if (! $ingredient instanceof Ingredient) {
-            return null;
-        }
-
-        return collect([
-            $ingredient->updated_at,
-            $ingredient->sapProfile?->updated_at,
-            $ingredient->allergenEntries->max('updated_at'),
-            $ingredient->ifraCertificates->max('updated_at'),
-            $ingredient->ifraCertificates
-                ->flatMap(fn ($certificate) => $certificate->limits)
-                ->max('updated_at'),
-            $ingredient->fattyAcidEntries->max('updated_at'),
-        ])
-            ->filter()
-            ->map(fn ($value) => $value instanceof Carbon ? $value : Carbon::parse($value))
-            ->sortDesc()
-            ->first();
     }
 
     /**
@@ -410,7 +385,8 @@ class RecipeWorkbenchVersionDataService
     }
 
     /**
-     * Latest change per ingredient across every table that feeds INCI and compliance output.
+     * When each ingredient's label, chemistry or compliance data last changed,
+     * as tracked by IngredientOutputFingerprint.
      *
      * @param  array<int, int>  $ingredientIds
      * @return array<int, Carbon>
@@ -421,28 +397,11 @@ class RecipeWorkbenchVersionDataService
             return [];
         }
 
-        $queries = collect([
-            DB::table('ingredients')->select(['id as ingredient_id', 'updated_at'])->whereIn('id', $ingredientIds),
-            DB::table('ingredient_sap_profiles')->select(['ingredient_id', 'updated_at'])->whereIn('ingredient_id', $ingredientIds),
-            DB::table('ingredient_fatty_acids')->select(['ingredient_id', 'updated_at'])->whereIn('ingredient_id', $ingredientIds),
-            DB::table('ingredient_allergen_entries')->select(['ingredient_id', 'updated_at'])->whereIn('ingredient_id', $ingredientIds),
-            DB::table('ifra_certificates')->select(['ingredient_id', 'updated_at'])->whereIn('ingredient_id', $ingredientIds),
-            DB::table('ifra_certificate_limits')
-                ->join('ifra_certificates', 'ifra_certificates.id', '=', 'ifra_certificate_limits.ifra_certificate_id')
-                ->select(['ifra_certificates.ingredient_id', 'ifra_certificate_limits.updated_at'])
-                ->whereIn('ifra_certificates.ingredient_id', $ingredientIds),
-        ]);
-        $union = $queries->shift();
-
-        $queries->each(fn ($query) => $union->unionAll($query));
-
-        return DB::query()
-            ->fromSub($union, 'catalog_changes')
-            ->whereNotNull('updated_at')
-            ->groupBy('ingredient_id')
-            ->selectRaw('ingredient_id, max(updated_at) as changed_at')
-            ->get()
-            ->mapWithKeys(fn (object $row): array => [(int) $row->ingredient_id => Carbon::parse($row->changed_at)])
+        return DB::table('ingredients')
+            ->whereIn('id', $ingredientIds)
+            ->whereNotNull('output_changed_at')
+            ->pluck('output_changed_at', 'id')
+            ->mapWithKeys(fn (string $changedAt, int|string $ingredientId): array => [(int) $ingredientId => Carbon::parse($changedAt)])
             ->all();
     }
 

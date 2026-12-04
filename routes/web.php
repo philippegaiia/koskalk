@@ -112,18 +112,23 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         ->middleware('throttle:120,1')
         ->name('media.picker-assets');
     Route::get('/dashboard/media/{mediaAsset}/status', MediaAssetStatusController::class)
+        ->whereUuid('mediaAsset')
         ->middleware('throttle:120,1')
         ->name('media.status');
     Route::post('/dashboard/media/{mediaAsset}/retry', [MediaAssetPickerMutationController::class, 'retry'])
+        ->whereUuid('mediaAsset')
         ->middleware('throttle:20,1')
         ->name('media.retry');
     Route::delete('/dashboard/media/{mediaAsset}', [MediaAssetPickerMutationController::class, 'remove'])
+        ->whereUuid('mediaAsset')
         ->middleware('throttle:20,1')
         ->name('media.remove');
     Route::get('/dashboard/media/{mediaAsset}/download', MediaAssetDownloadController::class)
+        ->whereUuid('mediaAsset')
         ->middleware('throttle:120,1')
         ->name('media.download');
     Route::get('/dashboard/media/{mediaAsset}/{conversion}', MediaAssetController::class)
+        ->whereUuid('mediaAsset')
         ->middleware('throttle:240,1')
         ->name('media.show');
 
@@ -134,6 +139,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::controller(RecipeController::class)
         ->prefix('/dashboard/recipes')
         ->name('recipes.')
+        ->whereUuid('recipe')
         ->group(function (): void {
             Route::get('/', 'index')->name('index');
             Route::get('/start', 'start')->name('start');
@@ -172,6 +178,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::controller(ProductionBatchController::class)
         ->prefix('/dashboard/production-batches')
         ->name('production-batches.')
+        ->whereUuid('productionBatch')
         ->group(function (): void {
             Route::get('/{productionBatch}', 'show')->name('show');
             Route::patch('/{productionBatch}', 'update')->name('update');
@@ -182,6 +189,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::controller(IngredientController::class)
         ->prefix('/dashboard/ingredients')
         ->name('ingredients.')
+        ->whereUuid('ingredient')
         ->group(function (): void {
             Route::get('/', 'index')->name('index');
             Route::post('/export', IngredientExportController::class)
@@ -201,6 +209,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::controller(PackagingItemController::class)
         ->prefix('/dashboard/packaging-items')
         ->name('packaging-items.')
+        ->whereUuid('packagingItem')
         ->group(function (): void {
             Route::get('/', 'index')->name('index');
             Route::get('/new', 'create')->name('create');
@@ -232,8 +241,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             Route::get('/inventory/count/print', [InventoryOutputController::class, 'printCount'])
                 ->middleware('throttle:workspace-prints')
                 ->name('inventory.count.print');
-            Route::view('/inventory/materials/ingredients/{ingredient}', 'production-bench.inventory-material-detail', ['subjectType' => 'ingredient'])->name('inventory.material.ingredient');
-            Route::view('/inventory/materials/packaging/{packagingItem}', 'production-bench.inventory-material-detail', ['subjectType' => 'packaging'])->name('inventory.material.packaging');
+            Route::view('/inventory/materials/ingredients/{ingredient}', 'production-bench.inventory-material-detail', ['subjectType' => 'ingredient'])->whereUuid('ingredient')->name('inventory.material.ingredient');
+            Route::view('/inventory/materials/packaging/{packagingItem}', 'production-bench.inventory-material-detail', ['subjectType' => 'packaging'])->whereUuid('packagingItem')->name('inventory.material.packaging');
             // Materials now covers both demanded and listed-only materials, so
             // the requirements page is gone. The URL survives as a redirect so
             // bookmarks and older links still land somewhere useful.

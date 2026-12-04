@@ -481,10 +481,7 @@ class MediaLibraryIndex extends Component
             WorkspaceMemberRole::Admin,
             WorkspaceMemberRole::Editor,
         ], true);
-        $canDeleteMedia = in_array($mediaRole, [
-            WorkspaceMemberRole::Owner,
-            WorkspaceMemberRole::Admin,
-        ], true);
+        $canDeleteMedia = $canUpdateMedia;
         $hasProcessingAssets = $workspace instanceof Workspace
             && MediaAsset::query()
                 ->where('workspace_id', $workspace->id)

@@ -3,17 +3,15 @@
 namespace App\Services;
 
 use App\Models\Ingredient;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection as SupportCollection;
 
 class IngredientFormulaContextResolver
 {
     /**
-     * @var array<int, Ingredient|null>
-     */
-    private array $ingredientCache = [];
-
-    /**
      * @param  array<string, mixed>  $payload
      * @param  array<int, string>  $relations
+     * @param  SupportCollection<int, Ingredient>|null  $ingredients
      * @return array<int, array{
      *     phase_key: string,
      *     weight: float,
@@ -23,11 +21,9 @@ class IngredientFormulaContextResolver
      *     prepared_material_name?: string
      * }>
      */
-    public function resolve(array $payload, array $relations = []): array
+    public function resolve(array $payload, array $relations = [], ?SupportCollection $ingredients = null): array
     {
-        $this->ingredientCache = [];
-        $relations = $this->ingredientGraphRelations($relations);
-        $this->preloadIngredientsForPayload($payload, $relations);
+        $ingredients ??= $this->loadIngredients($payload, $relations);
 
         $phaseItems = is_array($payload['phase_items'] ?? null) ? $payload['phase_items'] : [];
         $contexts = [];
@@ -44,14 +40,14 @@ class IngredientFormulaContextResolver
 
                 $ingredient = $ingredientId === null
                     ? null
-                    : $this->ingredientById($ingredientId, $relations);
+                    : $ingredients->get($ingredientId);
 
                 $expanded = $this->expandedContexts(
                     $phaseKey,
                     $this->rowWeight($row, $payload),
                     $ingredient,
                     $ingredient?->display_name ?? trim((string) ($row['name'] ?? '')),
-                    $relations,
+                    $ingredients,
                 );
 
                 if ($expanded !== [] && $ingredient instanceof Ingredient && $ingredient->components->isNotEmpty()) {
@@ -111,8 +107,10 @@ class IngredientFormulaContextResolver
     /**
      * @param  array<string, mixed>  $payload
      * @param  array<int, string>  $relations
+     * @param  SupportCollection<int, Ingredient>|null  $loadedIngredients
+     * @return Collection<int, Ingredient>
      */
-    private function preloadIngredientsForPayload(array $payload, array $relations): void
+    public function loadIngredients(array $payload, array $relations, ?SupportCollection $loadedIngredients = null): Collection
     {
         $phaseItems = is_array($payload['phase_items'] ?? null) ? $payload['phase_items'] : [];
         $ingredientIds = [];
@@ -127,7 +125,39 @@ class IngredientFormulaContextResolver
             }
         }
 
-        $this->preloadIngredientGraph($ingredientIds, $relations);
+        $ingredients = new Collection;
+        $visited = [];
+        $pendingIds = array_values(array_unique(array_filter($ingredientIds, fn (int $id): bool => $id > 0)));
+
+        while ($pendingIds !== []) {
+            $idsToLoad = array_diff($pendingIds, array_keys($visited));
+
+            if ($idsToLoad === []) {
+                break;
+            }
+
+            $existing = $loadedIngredients?->only($idsToLoad)->all() ?? [];
+            $missing = array_diff($idsToLoad, array_keys($existing));
+            $level = new Collection($existing);
+            if ($missing !== []) {
+                $level = $level->merge(Ingredient::query()->whereKey(array_values($missing))->get());
+            }
+
+            $level->loadMissing('components');
+            foreach ($level as $ingredient) {
+                $ingredients->put($ingredient->id, $ingredient);
+            }
+            foreach ($idsToLoad as $id) {
+                $visited[$id] = true;
+            }
+
+            $pendingIds = $level->flatMap(fn (Ingredient $ingredient) => $ingredient->components->pluck('component_ingredient_id'))
+                ->filter(fn (mixed $id): bool => is_int($id) && $id > 0)
+                ->unique()
+                ->all();
+        }
+
+        return $ingredients->loadMissing($relations);
     }
 
     /**
@@ -143,74 +173,7 @@ class IngredientFormulaContextResolver
     }
 
     /**
-     * @param  array<int, int>  $ingredientIds
-     * @param  array<int, string>  $relations
-     */
-    private function preloadIngredientGraph(array $ingredientIds, array $relations): void
-    {
-        $pendingIds = collect($ingredientIds)
-            ->filter(fn (mixed $id): bool => is_int($id) && $id > 0)
-            ->unique()
-            ->values()
-            ->all();
-
-        while ($pendingIds !== []) {
-            $idsToLoad = array_values(array_filter(
-                $pendingIds,
-                fn (int $id): bool => ! array_key_exists($id, $this->ingredientCache),
-            ));
-
-            if ($idsToLoad === []) {
-                break;
-            }
-
-            $loadedIngredients = Ingredient::query()
-                ->with($relations)
-                ->whereKey($idsToLoad)
-                ->get()
-                ->keyBy('id');
-
-            foreach ($idsToLoad as $ingredientId) {
-                $this->ingredientCache[$ingredientId] = $loadedIngredients->get($ingredientId);
-            }
-
-            $pendingIds = $loadedIngredients
-                ->flatMap(fn (Ingredient $ingredient) => $ingredient->components->pluck('component_ingredient_id'))
-                ->filter(fn (mixed $id): bool => is_int($id) && $id > 0)
-                ->unique()
-                ->values()
-                ->all();
-        }
-    }
-
-    /**
-     * @param  array<int, string>  $relations
-     */
-    private function ingredientById(int $ingredientId, array $relations): ?Ingredient
-    {
-        if (! array_key_exists($ingredientId, $this->ingredientCache)) {
-            $this->ingredientCache[$ingredientId] = Ingredient::query()
-                ->with($relations)
-                ->find($ingredientId);
-        }
-
-        return $this->ingredientCache[$ingredientId];
-    }
-
-    /**
-     * @param  array<int, string>  $relations
-     * @return array<int, string>
-     */
-    private function ingredientGraphRelations(array $relations): array
-    {
-        return array_values(array_unique([
-            ...$relations,
-            'components',
-        ]));
-    }
-
-    /**
-     * @param  array<int, string>  $relations
+     * @param  SupportCollection<int, Ingredient>  $ingredients
      * @param  array<int, int>  $ancestry
      * @return array<int, array{
      *     phase_key: string,
@@ -225,7 +188,7 @@ class IngredientFormulaContextResolver
         float $weight,
         ?Ingredient $ingredient,
         string $fallbackName,
-        array $relations,
+        SupportCollection $ingredients,
         array $ancestry = [],
     ): array {
         if ($weight <= 0) {
@@ -270,7 +233,7 @@ class IngredientFormulaContextResolver
         $nextAncestry = [...$ancestry, $ingredient->id];
 
         foreach ($validComponents as $component) {
-            $componentIngredient = $this->ingredientById((int) $component->component_ingredient_id, $relations);
+            $componentIngredient = $ingredients->get((int) $component->component_ingredient_id);
             $componentWeight = $weight * (((float) $component->percentage_in_parent) / 100);
 
             $expandedContexts = [
@@ -280,7 +243,7 @@ class IngredientFormulaContextResolver
                     $componentWeight,
                     $componentIngredient,
                     $componentIngredient?->display_name ?? $ingredient->display_name,
-                    $relations,
+                    $ingredients,
                     $nextAncestry,
                 ),
             ];

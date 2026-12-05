@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Enums\MassDisplaySystem;
 use App\Enums\OwnerType;
-use App\Models\IfraProductCategory;
 use App\Models\Ingredient;
 use App\Models\ProductFamily;
 use App\Models\ProductType;
@@ -41,10 +40,10 @@ class RecipeWorkbenchViewDataBuilder
         $defaultCurrency = $user?->defaultCurrency() ?? 'EUR';
         $productType ??= $recipe?->productType;
         $selectedIfraCategoryId = $savedDraft['selectedIfraProductCategoryId'] ?? null;
-        $selectedIfraCategory = is_numeric($selectedIfraCategoryId)
-            ? IfraProductCategory::query()->find((int) $selectedIfraCategoryId)
-            : null;
-        $ifraOptions = $this->productTypeIfraOptionsBuilder->build($productType, $selectedIfraCategory);
+        $ifraOptions = $this->productTypeIfraOptionsBuilder->build(
+            $productType,
+            is_numeric($selectedIfraCategoryId) ? (int) $selectedIfraCategoryId : null,
+        );
         $defaultMassGrams = $productFamily->calculation_basis === 'total_formula' ? '100' : '1000';
         $outputWorkspace = $user?->company();
         $massDisplaySystem = $outputWorkspace?->mass_display_system ?? MassDisplaySystem::Metric;

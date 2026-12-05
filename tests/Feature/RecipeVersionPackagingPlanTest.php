@@ -278,7 +278,7 @@ it('renders packaging as its own workbench tab', function () {
         ->assertDontSee('aria-label="Search packaging items"', false);
 });
 
-it('shows packaging and batch use controls on the reference formula page', function () {
+it('keeps the packaging plan off the formula page and offers batch recording', function () {
     $user = User::factory()->create();
     $this->actingAs($user);
 
@@ -310,10 +310,9 @@ it('shows packaging and batch use controls on the reference formula page', funct
 
     $this->get(route('recipes.saved', ['recipe' => $recipe]))
         ->assertSuccessful()
-        ->assertSee('Packaging plan')
-        ->assertSee('Soap box')
-        ->assertSee('1 per unit')
-        ->assertSee('Record production')
+        ->assertDontSee('Packaging plan')
+        ->assertDontSee('Sleeve box')
+        ->assertSee('Record a batch')
         ->assertSee('Production batch number')
         ->assertSee('Manufacture date')
         ->assertSee('Oil quantity')
@@ -673,7 +672,7 @@ it('uses the selected size yield and packaging for saved formula output', functi
         DB::flushQueryLog();
     }
     expect($sizeQueries)->toHaveCount(1)
-        ->and($sapQueries)->toHaveCount(2);
+        ->and($sapQueries)->toHaveCount(1);
 
     $this->get(route('recipes.print.recipe', $route + ['sections' => ['costing']]))
         ->assertOk()

@@ -79,3 +79,41 @@ test('keeps the original header in the table and synchronizes horizontal scroll'
     assert.equal(header.style.opacity, '');
     assert.equal(component.overlay.hidden, true);
 });
+
+test('discards the pinned header when the table sort changes so the arrow can refresh', () => {
+    let observer;
+    class FakeMutationObserver {
+        constructor(callback) {
+            this.callback = callback;
+            observer = this;
+        }
+
+        observe(target, options) {
+            this.target = target;
+            this.options = options;
+        }
+
+        disconnect() {
+            this.disconnected = true;
+        }
+    }
+
+    const component = createStickyTableHeader({ MutationObserver: FakeMutationObserver });
+    component.$el = {};
+    let scheduledUpdates = 0;
+    component.scheduleUpdate = () => scheduledUpdates++;
+    component.init();
+    assert.equal(observer?.target, component.$el);
+    assert.deepEqual(observer.options, { attributes: true, attributeFilter: ['aria-sort'], subtree: true });
+
+    let removed = false;
+    component.overlay = { remove: () => { removed = true; } };
+    observer.callback();
+
+    assert.equal(removed, true);
+    assert.equal(component.overlay, null);
+    assert.equal(scheduledUpdates, 2);
+
+    component.destroy();
+    assert.equal(observer.disconnected, true);
+});

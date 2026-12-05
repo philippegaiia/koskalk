@@ -2,7 +2,12 @@
 
 return [
     'title' => 'Formula sheet',
-    'intro' => 'Review the formula, scale the quantity, print a bench copy, or export the ingredient data.',
+    'intro' => 'Review the formula, scale the quantity, print a bench copy, export the ingredient data, or record a batch.',
+    'tabs' => [
+        'label' => 'Formula page',
+        'sheet' => 'Formula sheet',
+        'batches' => 'Batches',
+    ],
     'replace_confirmation' => [
         'eyebrow' => 'Formula confirmation',
         'title' => 'Replace the current formula?',
@@ -11,18 +16,6 @@ return [
         'body_backup' => 'The current formula differs from this saved backup. Confirming will replace the formula with the selected saved state.',
         'action' => 'Replace formula',
         'keep' => 'Keep current formula',
-    ],
-    'packaging_plan' => [
-        'title' => 'Packaging plan',
-        'intro' => 'Selected packaging items for one finished unit. Edit the packaging on the workbench, then save a new version to refresh this list.',
-        'item' => 'Item',
-        'per_unit' => 'Per unit',
-        'per_unit_value' => ':count per unit',
-        'unit_cost' => 'Unit cost',
-        'notes' => 'Notes',
-        'not_priced' => 'Not priced',
-        'empty' => 'No packaging items in this formula\'s plan yet.',
-        'add' => 'Add packaging on the workbench',
     ],
     'states' => [
         'current' => 'Current formula',
@@ -44,6 +37,7 @@ return [
         'export_costing_excel' => 'Export costing Excel',
         'export_xlsx_option' => 'Excel (.xlsx)',
         'open' => 'Open formula',
+        'open_costing' => 'Open costing',
         'print' => 'Print formula',
         'print_sheet' => 'Print sheet',
         'recalculate' => 'Recalculate',

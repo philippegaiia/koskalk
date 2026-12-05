@@ -13,6 +13,7 @@ use App\Services\EntitlementService;
 use App\Services\ProductionSnapshotService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class ProductionBatchController extends Controller
@@ -122,7 +123,7 @@ class ProductionBatchController extends Controller
         ]);
     }
 
-    public function destroy(ProductionBatch $productionBatch): RedirectResponse
+    public function destroy(ProductionBatch $productionBatch, Request $request): RedirectResponse
     {
         $this->authorize('delete', $productionBatch);
 
@@ -135,9 +136,11 @@ class ProductionBatchController extends Controller
             $productionBatch->delete();
         }, attempts: 5);
 
-        $redirect = $recipe instanceof Recipe
-            ? redirect()->route('recipes.saved', $recipe)
-            : redirect()->route('recipes.index');
+        $redirect = match (true) {
+            $request->string('return')->toString() === 'index' => redirect()->route('production-batches.index'),
+            $recipe instanceof Recipe => redirect()->route('recipes.saved', ['recipe' => $recipe, 'tab' => 'batches']),
+            default => redirect()->route('production-batches.index'),
+        };
 
         return $redirect->with('status', __('batch_log.status.deleted', ['batch' => $batchLabel]));
     }

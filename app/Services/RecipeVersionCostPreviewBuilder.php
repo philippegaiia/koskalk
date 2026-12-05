@@ -67,7 +67,7 @@ class RecipeVersionCostPreviewBuilder
             ->where('recipe_version_id', $version->id)
             ->first();
 
-        $costing = $this->costingSynchronizer->projectCosting($version, $existingCosting);
+        $costing = $this->costingSynchronizer->projectCosting($version, $existingCosting, reuseLoadedFormula: $savedSnapshot !== null);
         $currency = $costing->currency ?: $user->defaultCurrency();
         $version = $costing->recipeVersion;
 

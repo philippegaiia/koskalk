@@ -12,51 +12,42 @@
         </section>
     @else
         <section class="overflow-hidden sk-card p-0" aria-labelledby="ingredient-catalog-heading">
-            <div class="flex flex-col gap-2.5 border-b border-[var(--color-line)] bg-[var(--color-field-muted)] px-5 py-3">
+            <div
+                x-data="listOutputDownload()"
+                data-export-url="{{ route('ingredients.export') }}"
+                data-export-parameters="{{ \Illuminate\Support\Js::encode(['workspace' => $destinationWorkspacePublicId, 'ownershipFilter' => $ownershipFilter, 'sortField' => $sortField, 'sortDirection' => $sortDirection]) }}"
+                data-export-search-parameter="search"
+                data-export-server-search="{{ $search }}"
+                data-export-has-results="{{ $ingredients->total() > 0 ? 'true' : 'false' }}"
+                data-export-ownership-filter="{{ $ownershipFilter }}"
+                data-export-sort-field="{{ $sortField }}"
+                data-export-sort-direction="{{ $sortDirection }}"
+                data-export-filename-fallback="{{ __('ingredients.exports.filename') }}.{format}"
+                data-export-error-access="{{ __('ingredients.exports.ui.errors.access') }}"
+                data-export-error-forbidden="{{ __('ingredients.exports.ui.errors.forbidden') }}"
+                data-export-error-workspace-changed="{{ __('ingredients.exports.ui.errors.workspace_changed') }}"
+                data-export-error-invalid="{{ __('ingredients.exports.ui.errors.invalid') }}"
+                data-export-error-throttled="{{ __('ingredients.exports.ui.errors.throttled') }}"
+                data-export-error-failed="{{ __('ingredients.exports.ui.errors.failed') }}"
+                class="flex flex-col gap-2.5 border-b border-[var(--color-line)] bg-[var(--color-field-muted)] px-5 py-3"
+                @keydown.escape.window="if (outputMenuOpen) { outputMenuOpen = false; $refs.exportMenuTrigger.focus(); }"
+            >
                 <h3 id="ingredient-catalog-heading" tabindex="-1" data-contextual-help-heading class="sr-only">{{ __('ingredients.catalog.heading') }}</h3>
 
-                <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between" aria-label="{{ __('ingredients.catalog.filters_label') }}">
-                    <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="{{ __('ingredients.catalog.filter_label') }}">
-                        @foreach ($this->ownershipFilterOptions() as $filterValue => $filterLabel)
-                            <button
-                                type="button"
-                                role="radio"
-                                aria-checked="{{ $ownershipFilter === $filterValue ? 'true' : 'false' }}"
-                                wire:click="setOwnershipFilter('{{ $filterValue }}')"
-                                class="{{ $ownershipFilter === $filterValue ? 'border-[var(--color-active)] bg-[var(--color-active-soft)] text-[var(--color-active-strong)]' : 'border-[var(--color-line)] bg-[var(--color-panel)] text-[var(--color-ink-soft)] hover:bg-[var(--color-field-muted)] hover:text-[var(--color-ink-strong)]' }} rounded-full border px-3.5 py-2.5 text-sm font-medium leading-4 transition"
-                            >
-                                {{ $filterValue === 'mine' ? $filterLabel.' ('.$privateIngredientUsage['used'].')' : $filterLabel }}
-                            </button>
-                        @endforeach
+                <div class="flex flex-wrap items-start gap-x-6 gap-y-2">
+                    <div class="min-w-0 grow basis-96 space-y-1 text-xs text-[var(--color-ink-soft)]">
+                        <p>{{ __('ingredients.page.intro') }}</p>
+                        <p>
+                            @if ($privateIngredientUsage['limit'] === null)
+                                {{ trans_choice('ingredients.limits.unlimited', $privateIngredientUsage['used'], ['used' => $privateIngredientUsage['used']]) }}
+                            @else
+                                {{ trans_choice('ingredients.limits.limited', $privateIngredientUsage['limit'], ['used' => $privateIngredientUsage['used'], 'limit' => $privateIngredientUsage['limit']]) }}
+                            @endif
+                        </p>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2 xl:justify-end">
-                    <div
-                        x-data="listOutputDownload()"
-                        data-export-url="{{ route('ingredients.export') }}"
-                        data-export-parameters="{{ \Illuminate\Support\Js::encode(['workspace' => $destinationWorkspacePublicId, 'ownershipFilter' => $ownershipFilter, 'sortField' => $sortField, 'sortDirection' => $sortDirection]) }}"
-                        data-export-search-parameter="search"
-                        data-export-server-search="{{ $search }}"
-                        data-export-has-results="{{ $ingredients->total() > 0 ? 'true' : 'false' }}"
-                        data-export-ownership-filter="{{ $ownershipFilter }}"
-                        data-export-sort-field="{{ $sortField }}"
-                        data-export-sort-direction="{{ $sortDirection }}"
-                        data-export-filename-fallback="{{ __('ingredients.exports.filename') }}.{format}"
-                        data-export-error-access="{{ __('ingredients.exports.ui.errors.access') }}"
-                        data-export-error-forbidden="{{ __('ingredients.exports.ui.errors.forbidden') }}"
-                        data-export-error-workspace-changed="{{ __('ingredients.exports.ui.errors.workspace_changed') }}"
-                        data-export-error-invalid="{{ __('ingredients.exports.ui.errors.invalid') }}"
-                        data-export-error-throttled="{{ __('ingredients.exports.ui.errors.throttled') }}"
-                        data-export-error-failed="{{ __('ingredients.exports.ui.errors.failed') }}"
-                        class="flex flex-wrap items-center gap-2"
-                        @keydown.escape.window="if (outputMenuOpen) { outputMenuOpen = false; $refs.exportMenuTrigger.focus(); }"
-                    >
-                        <label class="sk-field min-h-11 w-64 py-2">
-                            <input data-list-output-search @input="visibleSearch = $event.target.value" autocomplete="off" wire:model.live.debounce.250ms="search" type="text" placeholder="{{ __('ingredients.search.placeholder') }}" class="sk-field-control" aria-label="{{ __('ingredients.search.aria_label') }}" />
-                        </label>
-
+                    <div class="flex max-w-full flex-wrap items-center gap-2">
                         @if ($destinationWorkspacePublicId)
-                        <div class="flex flex-wrap items-center gap-2">
                             <div class="relative" @click.outside="outputMenuOpen = false">
                                 <button
                                     x-ref="exportMenuTrigger"
@@ -79,34 +70,43 @@
                                     <button x-ref="csvExport" type="button" role="menuitem" :disabled="outputPending" wire:loading.attr="disabled" wire:target="setOwnershipFilter,sortBy" @click="outputMenuOpen = false; $nextTick(() => $refs.exportMenuTrigger.focus()); exportList('csv')" @keydown.arrow-down.prevent="$refs.xlsxExport.focus()" @keydown.arrow-up.prevent="$refs.xlsxExport.focus()" class="block min-h-11 w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-[var(--color-ink-strong)] hover:bg-[var(--color-panel-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]">{{ __('ingredients.exports.ui.csv') }}</button>
                                 </div>
                             </div>
-
-                            <p x-show="currentResultsAreEmpty()" x-cloak class="max-w-64 text-xs text-[var(--color-ink-soft)]">{{ __('ingredients.exports.validation.empty') }}</p>
-                            <p x-show="outputPending" x-cloak role="status" aria-live="polite" class="text-xs text-[var(--color-ink-soft)]">{{ __('ingredients.exports.ui.pending') }}</p>
-                            <p x-show="outputError" x-cloak role="alert" class="text-xs text-[var(--color-danger-strong)]" x-text="outputError"></p>
-                        </div>
                         @endif
-                    </div>
 
-                    @if ($canDuplicateIngredients)
-                        @include('livewire.dashboard.partials.duplicate-ingredient-modal', ['duplicateButtonLabel' => __('ingredients.duplicate.button_short'), 'duplicateButtonVariant' => 'sk-btn-outline min-h-11'])
-                    @endif
+                        @if ($canDuplicateIngredients)
+                            @include('livewire.dashboard.partials.duplicate-ingredient-modal', ['duplicateButtonLabel' => __('ingredients.duplicate.button_short'), 'duplicateButtonVariant' => 'sk-btn-outline min-h-11'])
+                        @endif
 
-                    @if ($canCreateIngredients)
-                        <a href="{{ route('ingredients.create') }}" wire:navigate class="sk-btn sk-btn-primary min-h-11 justify-center">{{ __('ingredients.actions.add_short') }}</a>
-                    @endif
+                        @if ($canCreateIngredients)
+                            <a href="{{ route('ingredients.create') }}" wire:navigate class="sk-btn sk-btn-primary min-h-11 justify-center">{{ __('ingredients.actions.add_short') }}</a>
+                        @endif
                     </div>
                 </div>
 
-                <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-xs text-[var(--color-ink-soft)]">
-                    <p>{{ __('ingredients.page.intro') }}</p>
-                    <p class="shrink-0">
-                        @if ($privateIngredientUsage['limit'] === null)
-                            {{ trans_choice('ingredients.limits.unlimited', $privateIngredientUsage['used'], ['used' => $privateIngredientUsage['used']]) }}
-                        @else
-                            {{ trans_choice('ingredients.limits.limited', $privateIngredientUsage['limit'], ['used' => $privateIngredientUsage['used'], 'limit' => $privateIngredientUsage['limit']]) }}
-                        @endif
-                    </p>
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-2" role="group" aria-label="{{ __('ingredients.catalog.filters_label') }}">
+                    <div class="flex max-w-full flex-wrap gap-2" role="radiogroup" aria-label="{{ __('ingredients.catalog.filter_label') }}">
+                        @foreach ($this->ownershipFilterOptions() as $filterValue => $filterLabel)
+                            <button
+                                type="button"
+                                role="radio"
+                                aria-checked="{{ $ownershipFilter === $filterValue ? 'true' : 'false' }}"
+                                wire:click="setOwnershipFilter('{{ $filterValue }}')"
+                                class="{{ $ownershipFilter === $filterValue ? 'border-[var(--color-active)] bg-[var(--color-active-soft)] text-[var(--color-active-strong)]' : 'border-[var(--color-line)] bg-[var(--color-panel)] text-[var(--color-ink-soft)] hover:bg-[var(--color-field-muted)] hover:text-[var(--color-ink-strong)]' }} rounded-full border px-3.5 py-2.5 text-sm font-medium leading-4 transition"
+                            >
+                                {{ $filterValue === 'mine' ? $filterLabel.' ('.$privateIngredientUsage['used'].')' : $filterLabel }}
+                            </button>
+                        @endforeach
+                    </div>
+
+                    <label class="sk-field min-h-11 min-w-0 grow basis-80 py-2">
+                        <input data-list-output-search @input="visibleSearch = $event.target.value" autocomplete="off" wire:model.live.debounce.250ms="search" type="text" placeholder="{{ __('ingredients.search.placeholder') }}" class="sk-field-control" aria-label="{{ __('ingredients.search.aria_label') }}" />
+                    </label>
                 </div>
+
+                @if ($destinationWorkspacePublicId)
+                    <p x-show="currentResultsAreEmpty()" x-cloak class="text-xs text-[var(--color-ink-soft)]">{{ __('ingredients.exports.validation.empty') }}</p>
+                    <p x-show="outputPending" x-cloak role="status" aria-live="polite" class="text-xs text-[var(--color-ink-soft)]">{{ __('ingredients.exports.ui.pending') }}</p>
+                    <p x-show="outputError" x-cloak role="alert" class="text-xs text-[var(--color-danger-strong)]" x-text="outputError"></p>
+                @endif
             </div>
 
             @if ($ingredients->isEmpty())
@@ -133,18 +133,8 @@
                         <thead wire:ignore.self data-sticky-table-header class="relative z-20 whitespace-nowrap shadow-[0_1px_0_0_var(--color-line)]">
                             <tr>
                                 <th scope="col"><span class="sr-only">{{ __('ingredients.table.picture') }}</span></th>
-                                <th scope="col">
-                                    <button type="button" wire:click="sortBy('display_name')" class="sk-table-sort-button">
-                                        {{ __('ingredients.table.name') }}
-                                        <span class="text-xs text-[var(--color-ink-soft)]">{{ $sortField === 'display_name' ? ($sortDirection === 'asc' ? __('ingredients.sort.ascending') : __('ingredients.sort.descending')) : '' }}</span>
-                                    </button>
-                                </th>
-                                <th scope="col">
-                                    <button type="button" wire:click="sortBy('category')" class="sk-table-sort-button">
-                                        {{ __('ingredients.table.category') }}
-                                        <span class="text-xs text-[var(--color-ink-soft)]">{{ $sortField === 'category' ? ($sortDirection === 'asc' ? __('ingredients.sort.ascending') : __('ingredients.sort.descending')) : '' }}</span>
-                                    </button>
-                                </th>
+                                <x-table-sort-header field="display_name" :label="__('ingredients.table.name')" :sort-field="$sortField" :sort-direction="$sortDirection" />
+                                <x-table-sort-header field="category" :label="__('ingredients.table.category')" :sort-field="$sortField" :sort-direction="$sortDirection" />
                                 <th scope="col">{{ __('ingredients.table.source.label') }}</th>
                                 <th scope="col">{{ $priceLabel }}</th>
                                 <th scope="col" class="text-right">{{ __('ingredients.table.actions') }}</th>

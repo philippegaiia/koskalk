@@ -179,8 +179,9 @@ class RecipeController extends Controller
         $batchSearch = is_string($batchSearch) ? Str::limit(trim($batchSearch), 120, '') : '';
         $productionBatches = null;
         $batchDeletePermissions = [];
+        $batchRecordCount = 0;
         if ($user !== null && $user->can('view', $recipe)) {
-            $productionBatches = $recipe->productionBatches()
+            $visibleBatches = $recipe->productionBatches()
                 ->where(function (Builder $query) use ($recipe, $user): void {
                     if ($recipe->workspace_id !== null) {
                         $query->where('workspace_id', $recipe->workspace_id);
@@ -193,7 +194,9 @@ class RecipeController extends Controller
                             ->whereNull('workspace_id')
                             ->where('user_id', $user->id);
                     });
-                })
+                });
+            $batchRecordCount = (clone $visibleBatches)->count();
+            $productionBatches = $visibleBatches
                 ->when($batchSearch !== '', fn (Builder $query): Builder => $query->where(
                     fn (Builder $matches): Builder => $matches
                         ->whereLike('recipe_name', "%{$batchSearch}%")
@@ -201,6 +204,7 @@ class RecipeController extends Controller
                 ))
                 ->simplePaginate(8, pageName: 'batch_page')
                 ->withQueryString()
+                ->appends(['tab' => 'batches'])
                 ->fragment('production-history');
 
             $batchDeletePermissions = app(ProductionBatchPolicy::class)
@@ -224,6 +228,8 @@ class RecipeController extends Controller
             'productionBatches' => $productionBatches,
             'batchDeletePermissions' => $batchDeletePermissions,
             'batchSearch' => $batchSearch,
+            'batchRecordCount' => $batchRecordCount,
+            'activeTab' => $request->query('tab') === 'batches' || $request->old('recipe_version_id') !== null ? 'batches' : 'sheet',
         ]);
     }
 

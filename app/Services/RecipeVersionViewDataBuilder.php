@@ -7,7 +7,6 @@ use App\Models\ProductSize;
 use App\Models\Recipe;
 use App\Models\RecipeVersion;
 use App\Models\RecipeVersionCosting;
-use App\Models\RecipeVersionPackagingItem;
 use App\Models\RegulatoryRegime;
 use App\Models\User;
 use App\SoapSap;
@@ -20,7 +19,6 @@ class RecipeVersionViewDataBuilder
     private const string MaximumScaleGrams = '1000000';
 
     public function __construct(
-        private readonly RecipeWorkbenchService $recipeWorkbenchService,
         private readonly RecipeVersionCostPreviewBuilder $costPreviewBuilder,
         private readonly RecipeCostingExportDataBuilder $costingExportDataBuilder,
         private readonly FormulaDocumentBuilder $formulaDocumentBuilder,
@@ -56,7 +54,12 @@ class RecipeVersionViewDataBuilder
         $version->setRelation('recipe', $recipe);
         $version->loadMissing('packagingItems.packagingItem');
         $sizes = $this->productSizeResolver->forVersionAndCosting($version);
-        $savedSnapshot = $this->versionData->snapshotFromVersion($version, includeProductSizeUsage: ! $forSheetPage, versionSizes: $sizes['draft']);
+        $savedSnapshot = $this->versionData->snapshotFromVersion(
+            $version,
+            includeProductSizeUsage: ! $forSheetPage,
+            versionSizes: $sizes['draft'],
+            includeRestrictions: ! $forSheetPage,
+        );
         $version->packagingItems->loadMissing('packagingItem.currentPrice');
         $snapshot = $savedSnapshot;
 
@@ -72,8 +75,10 @@ class RecipeVersionViewDataBuilder
         );
 
         if (abs($selectedOilWeight - (float) ($snapshot['draft']['oilWeight'] ?? 0)) > 0.0001) {
-            $snapshot = $this->recipeWorkbenchService->snapshotFromPersistedWorkbenchDraft(
+            $snapshot = $this->versionData->snapshotForDraft(
+                $version,
                 $this->rescaledDraft($snapshot['draft'], $selectedOilWeight),
+                includeRestrictions: ! $forSheetPage,
             );
         }
 
@@ -117,7 +122,6 @@ class RecipeVersionViewDataBuilder
             'summaryCards' => $this->summaryCards($snapshot['draft'], $snapshot['calculation'], $isCosmetic),
             'contextRows' => $this->contextRows($snapshot['draft'], $snapshot['calculation'], $version, $isCosmetic),
             'lyeRows' => $isCosmetic ? [] : $this->lyeRows($snapshot['draft'], $snapshot['calculation']),
-            'packagingPlanRows' => $this->packagingPlanRows($version),
             'costingSummary' => $costingData['summary'],
             'costingIngredientRows' => $costingData['ingredientRows'],
             'costingPackagingRows' => $costingData['packagingRows'],
@@ -148,23 +152,6 @@ class RecipeVersionViewDataBuilder
                 )->content($version->manufacturing_instructions),
             )
             ->toHtml();
-    }
-
-    /**
-     * @return array<int, array<string, mixed>>
-     */
-    private function packagingPlanRows(RecipeVersion $version): array
-    {
-        return $version->packagingItems
-            ->map(fn (RecipeVersionPackagingItem $item): array => [
-                'name' => $item->name,
-                'components_per_unit' => (float) $item->components_per_unit,
-                'notes' => $item->notes,
-                'catalog_price' => $item->packagingItem?->unit_cost === null ? null : (float) $item->packagingItem->unit_cost,
-                'currency' => $item->packagingItem?->currency,
-            ])
-            ->values()
-            ->all();
     }
 
     /**
@@ -564,7 +551,7 @@ class RecipeVersionViewDataBuilder
     /**
      * @param  array{draft: array<string, mixed>, calculation: array<string, mixed>|null, labeling: array<string, mixed>, restrictions: array<string, mixed>}  $savedSnapshot
      * @return array{
-     *     summary: array<int, array{label: string, value: string}>,
+     *     summary: array<int, array{key: string, label: string, value: string}>,
      *     ingredientRows: array<int, array<string, mixed>>,
      *     packagingRows: array<int, array<string, mixed>>,
      *     currency: string,
@@ -655,10 +642,10 @@ class RecipeVersionViewDataBuilder
 
         return [
             'summary' => [
-                ['label' => __('formula_documents.exports.ingredient_total'), 'value' => $this->money($preview['ingredient_total'], $preview['currency'])],
-                ['label' => __('formula_documents.exports.packaging_total'), 'value' => $packagingTotal !== null ? $this->money($packagingTotal, $preview['currency']) : __('formula_documents.exports.units_required')],
-                ['label' => __('formula_documents.exports.total_cost'), 'value' => $summaryCost !== null ? $this->money($summaryCost, $preview['currency']) : __('formula_documents.exports.packaging_total_incomplete')],
-                ['label' => __('formula_documents.exports.cost_per_unit'), 'value' => $preview['cost_per_unit'] !== null ? $this->money($preview['cost_per_unit'], $preview['currency']) : __('formula_documents.exports.units_required')],
+                ['key' => 'ingredient_total', 'label' => __('formula_documents.exports.ingredient_total'), 'value' => $this->money($preview['ingredient_total'], $preview['currency'])],
+                ['key' => 'packaging_total', 'label' => __('formula_documents.exports.packaging_total'), 'value' => $packagingTotal !== null ? $this->money($packagingTotal, $preview['currency']) : __('formula_documents.exports.units_required')],
+                ['key' => 'total_cost', 'label' => __('formula_documents.exports.total_cost'), 'value' => $summaryCost !== null ? $this->money($summaryCost, $preview['currency']) : __('formula_documents.exports.packaging_total_incomplete')],
+                ['key' => 'cost_per_unit', 'label' => __('formula_documents.exports.cost_per_unit'), 'value' => $preview['cost_per_unit'] !== null ? $this->money($preview['cost_per_unit'], $preview['currency']) : __('formula_documents.exports.units_required')],
             ],
             'ingredientRows' => $ingredientRows,
             'packagingRows' => $packagingRows,

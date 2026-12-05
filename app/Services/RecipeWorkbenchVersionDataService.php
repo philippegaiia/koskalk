@@ -153,9 +153,11 @@ class RecipeWorkbenchVersionDataService
      * @param  Collection<int, ProductSize>|null  $versionSizes
      * @return array{draft: array<string, mixed>, calculation: array<string, mixed>|null, labeling: array<string, mixed>, restrictions: array<string, mixed>}
      */
-    public function snapshotFromVersion(RecipeVersion $version, bool $includeProductSizeUsage = true, ?Collection $versionSizes = null): array
+    public function snapshotFromVersion(RecipeVersion $version, bool $includeProductSizeUsage = true, ?Collection $versionSizes = null, bool $includeRestrictions = true): array
     {
-        return $this->snapshotForVersion($version->loadMissing($this->versionWorkbenchRelations()), $includeProductSizeUsage, $versionSizes);
+        $version->loadMissing($this->versionWorkbenchRelations());
+
+        return $this->snapshotForDraft($version, $this->payloadForVersion($version, $includeProductSizeUsage, $versionSizes), $includeRestrictions);
     }
 
     private function currentOrLatestVersion(?Recipe $recipe): ?RecipeVersion
@@ -265,6 +267,15 @@ class RecipeWorkbenchVersionDataService
      */
     private function snapshotForVersion(RecipeVersion $version, bool $includeProductSizeUsage = true, ?Collection $versionSizes = null): array
     {
+        return $this->snapshotForDraft($version, $this->payloadForVersion($version, $includeProductSizeUsage, $versionSizes));
+    }
+
+    /**
+     * @param  array<string, mixed>  $draft
+     * @return array{draft: array<string, mixed>, calculation: array<string, mixed>|null, labeling: array<string, mixed>, restrictions: array<string, mixed>}
+     */
+    public function snapshotForDraft(RecipeVersion $version, array $draft, bool $includeRestrictions = true): array
+    {
         $ingredientsById = $version->phases
             ->flatMap(fn (RecipePhase $phase) => $phase->items)
             ->pluck('ingredient')
@@ -272,8 +283,9 @@ class RecipeWorkbenchVersionDataService
             ->keyBy('id');
 
         return $this->recipeWorkbenchPreviewService->snapshotFromPersistedWorkbenchDraft(
-            $this->payloadForVersion($version, $includeProductSizeUsage, $versionSizes),
+            $draft,
             $ingredientsById,
+            $includeRestrictions,
         );
     }
 

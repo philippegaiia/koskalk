@@ -973,7 +973,7 @@ it('batches ingredient graph loading for composite aromatics', function () {
         app(RecipeWorkbenchService::class),
     );
 
-    expect($ingredientQueries)->toHaveCount(5);
+    expect($ingredientQueries)->toHaveCount(2);
 });
 
 it('splits each saponified oil into soap and theoretical superfat rows', function () {

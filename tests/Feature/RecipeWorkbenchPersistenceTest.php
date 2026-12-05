@@ -1449,7 +1449,10 @@ it('returns backend soap calculation preview data for the workbench', function (
     $payload = workbenchSoapDraftPayload($ingredient, oilWeight: 1000);
     $payload['lye_type'] = 'koh';
 
+    DB::enableQueryLog();
     $result = $component->previewCalculation($payload, app(RecipeWorkbenchService::class));
+    $ingredientQueries = collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], 'from "ingredients"'));
+    DB::disableQueryLog();
 
     expect($result['ok'])->toBeTrue()
         ->and($result['calculation'])->not->toBeNull()
@@ -1458,7 +1461,8 @@ it('returns backend soap calculation preview data for the workbench', function (
         ->and($result['calculation']['properties']['qualities'])->toHaveKeys(['unmolding_firmness', 'shrinkage_risk'])
         ->and($result['calculation']['properties']['quality_applicability']['shrinkage_risk']['applies'])->toBeFalse()
         ->and($result['calculation']['properties']['quality_applicability']['bubble_volume']['display'])->toBe('tendency')
-        ->and($result['calculation']['properties']['warnings'])->toContain('high_koh_context_process_dependent');
+        ->and($result['calculation']['properties']['warnings'])->toContain('high_koh_context_process_dependent')
+        ->and($ingredientQueries)->toHaveCount(1);
 });
 
 it('reuses one preview bundle when calculation and labeling refresh together', function () {
@@ -1468,18 +1472,10 @@ it('reuses one preview bundle when calculation and labeling refresh together', f
     $restrictions = ['warnings' => []];
 
     $service = mock(RecipeWorkbenchService::class);
-    $service->shouldReceive('previewSoapCalculation')
+    $service->shouldReceive('preview')
         ->once()
-        ->with($draft, null)
-        ->andReturn($calculation);
-    $service->shouldReceive('previewInci')
-        ->once()
-        ->with($draft, $calculation)
-        ->andReturn($labeling);
-    $service->shouldReceive('previewRestrictions')
-        ->once()
-        ->with($draft, $calculation)
-        ->andReturn($restrictions);
+        ->with($draft, null, null)
+        ->andReturn(['calculation' => $calculation, 'labeling' => $labeling, 'restrictions' => $restrictions]);
 
     $component = app(RecipeWorkbench::class);
 

@@ -101,7 +101,7 @@ class RecipeWorkbenchPreviewService
             return null;
         }
 
-        $additionContexts = $this->additionContexts($payload);
+        $additionContexts = $this->additionContexts($payload, $ingredientsById);
         $postReactionOils = $includePostReactionOils ? $this->postReactionOils($additionContexts) : [];
 
         $calculation = $this->soapCalculationService->calculate($oils, [
@@ -344,9 +344,9 @@ class RecipeWorkbenchPreviewService
      * @param  Collection<int, Ingredient>|null  $ingredientsById
      * @return array{draft: array<string, mixed>, calculation: array<string, mixed>|null, labeling: array<string, mixed>, restrictions: array<string, mixed>}
      */
-    public function snapshotFromPersistedWorkbenchDraft(array $draft, ?Collection $ingredientsById = null): array
+    public function snapshotFromPersistedWorkbenchDraft(array $draft, ?Collection $ingredientsById = null, bool $includeRestrictions = true): array
     {
-        return $this->snapshot($draft, false, $ingredientsById);
+        return $this->snapshot($draft, false, $ingredientsById, $includeRestrictions);
     }
 
     /**
@@ -354,31 +354,64 @@ class RecipeWorkbenchPreviewService
      * @param  Collection<int, Ingredient>|null  $ingredientsById
      * @return array{draft: array<string, mixed>, calculation: array<string, mixed>|null, labeling: array<string, mixed>, restrictions: array<string, mixed>}
      */
-    private function snapshot(array $draft, bool $validateLyeIngredients, ?Collection $ingredientsById = null): array
+    private function snapshot(array $draft, bool $validateLyeIngredients, ?Collection $ingredientsById = null, bool $includeRestrictions = true): array
     {
         $previewPayload = $this->recipeWorkbenchDraftPayloadMapper->toPreviewPayload($draft);
-        // Saved versions are read with the rules they were saved under, so
-        // tighter authoring floors never make an existing formula unreadable.
-        // Only liquid soap paste versions are saved with liquid settings.
-        $calculation = is_array($previewPayload['liquid_process'] ?? null)
-            ? $this->previewLiquidSoapCalculation(
-                $previewPayload,
-                validateLyeIngredients: $validateLyeIngredients,
-                enforceSuperfatFloors: $validateLyeIngredients,
-                ingredientsById: $ingredientsById,
-            )
-            : $this->previewSoapCalculation(
-                $previewPayload,
-                validateLyeIngredients: $validateLyeIngredients,
-                enforceSuperfatFloors: $validateLyeIngredients,
-                ingredientsById: $ingredientsById,
-            );
 
         return [
             'draft' => $draft,
+            ...$this->preview(
+                $previewPayload,
+                isLiquidSoap: is_array($previewPayload['liquid_process'] ?? null),
+                validateLyeIngredients: $validateLyeIngredients,
+                loadedIngredients: $ingredientsById,
+                includeRestrictions: $includeRestrictions,
+            ),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  Collection<int, Ingredient>|null  $loadedIngredients
+     * @return array{calculation: array<string, mixed>|null, labeling: array<string, mixed>, restrictions: array<string, mixed>}
+     */
+    public function preview(
+        array $payload,
+        ?User $user = null,
+        bool $isLiquidSoap = false,
+        bool $validateLyeIngredients = true,
+        ?Collection $loadedIngredients = null,
+        bool $includeRestrictions = true,
+    ): array {
+        $relations = InciGenerationService::INGREDIENT_RELATIONS;
+        if (($payload['manufacturing_mode'] ?? 'saponify_in_formula') === 'saponify_in_formula') {
+            $relations[] = 'fattyAcidEntries.fattyAcid';
+        }
+        $ingredients = $this->ingredientFormulaContextResolver->loadIngredients($payload, $relations, $loadedIngredients);
+
+        // Saved versions are read with the rules they were saved under, so
+        // tighter authoring floors never make an existing formula unreadable.
+        $calculation = $isLiquidSoap
+            ? $this->previewLiquidSoapCalculation(
+                $payload,
+                $user,
+                validateLyeIngredients: $validateLyeIngredients,
+                enforceSuperfatFloors: $validateLyeIngredients,
+                ingredientsById: $ingredients,
+            )
+            : $this->previewSoapCalculation(
+                $payload,
+                $user,
+                validateLyeIngredients: $validateLyeIngredients,
+                enforceSuperfatFloors: $validateLyeIngredients,
+                ingredientsById: $ingredients,
+            );
+        $labelPayload = $this->withLiquidAdditionWeights($payload, $calculation);
+
+        return [
             'calculation' => $calculation,
-            'labeling' => $this->previewInci($previewPayload, $calculation),
-            'restrictions' => $this->previewRestrictions($previewPayload, $calculation),
+            'labeling' => $this->inciGenerationService->generate($labelPayload, $calculation, $ingredients),
+            'restrictions' => $includeRestrictions ? $this->substanceComplianceService->evaluate($labelPayload, $calculation, $ingredients) : [],
         ];
     }
 
@@ -408,16 +441,17 @@ class RecipeWorkbenchPreviewService
      * Additions phase rows, expanded through compound ingredients.
      *
      * @param  array<string, mixed>  $payload
+     * @param  Collection<int, Ingredient>|null  $ingredients
      * @return array<int, array{phase_key: string, weight: float, ingredient: Ingredient|null}>
      */
-    private function additionContexts(array $payload): array
+    private function additionContexts(array $payload, ?Collection $ingredients): array
     {
         return $this->ingredientFormulaContextResolver->resolve([
             'oil_weight' => $payload['oil_weight'] ?? 0,
             'phase_items' => collect(RecipeWorkbenchPhaseBlueprints::ADDITION_PHASES)
                 ->mapWithKeys(fn (string $phase): array => [$phase => $payload['phase_items'][$phase] ?? []])
                 ->all(),
-        ], ['sapProfile']);
+        ], ['sapProfile'], $ingredients);
     }
 
     /**

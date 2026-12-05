@@ -2656,6 +2656,6 @@ it('stripes composition and product sheet tables without row dividers on screen'
     }
 
     expect(file_get_contents(resource_path('views/recipes/version.blade.php')))
-        ->toContain("<tr @class(['sk-row-stripe' => \$loop->even])>")
-        ->not->toContain('<tbody class="divide-y divide-[var(--color-line)] bg-white">');
+        ->toContain("'sk-row-stripe' => \$loop->even")
+        ->not->toMatch('/<(table|tbody)\b[^>]*divide-y/');
 });

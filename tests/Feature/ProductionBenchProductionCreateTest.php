@@ -564,3 +564,23 @@ it('refuses to open the index scheduling modal for another workspace production'
 
     expect($foreign->fresh()->status)->toBe(ProductionRunStatus::Draft);
 });
+
+it('starts a new production on the formula linked from its saved formula page', function (): void {
+    $fixture = productionCreateFixture();
+    $foreignRecipe = Recipe::factory()->create();
+
+    Livewire::withQueryParams(['recipe' => $fixture['recipe']->public_id])
+        ->actingAs($fixture['owner'])
+        ->test(ProductionCreate::class)
+        ->assertSet('recipeId', (string) $fixture['recipe']->id);
+
+    Livewire::withQueryParams(['recipe' => $foreignRecipe->public_id])
+        ->actingAs($fixture['owner'])
+        ->test(ProductionCreate::class)
+        ->assertSet('recipeId', '');
+
+    Livewire::withQueryParams(['recipe' => 'not-a-uuid'])
+        ->actingAs($fixture['owner'])
+        ->test(ProductionCreate::class)
+        ->assertSet('recipeId', '');
+});

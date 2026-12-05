@@ -6,6 +6,7 @@ return [
         'formulas' => 'Products',
         'ingredients' => 'Ingredients',
         'packaging' => 'Packaging',
+        'batches' => 'Batches',
         'media_library' => 'Media Library',
         'compliance' => 'Compliance',
         'account' => 'Account',

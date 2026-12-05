@@ -15,6 +15,7 @@ use App\Models\ProductFamily;
 use App\Models\ProductionBatch;
 use App\Models\ProductionBatchIngredient;
 use App\Models\ProductionBatchPackagingItem;
+use App\Models\ProductionRun;
 use App\Models\ProductSize;
 use App\Models\ProductType;
 use App\Models\Recipe;
@@ -28,6 +29,7 @@ use App\Models\User;
 use App\Models\UserEntitlement;
 use App\Models\Workspace;
 use App\Models\WorkspaceMember;
+use App\Models\WorkspaceProductionEntitlement;
 use App\Services\PackagingItemAuthoringService;
 use App\Services\ProductionSnapshotService;
 use App\Services\RecipeVersionCostPreviewBuilder;
@@ -730,7 +732,7 @@ it('hides production recording controls when the plan production batch limit is 
     $this->actingAs($user)
         ->get(route('recipes.saved', $recipe))
         ->assertSuccessful()
-        ->assertDontSee('Record production')
+        ->assertDontSee('Record a batch')
         ->assertDontSee('Production batch number');
 });
 
@@ -750,8 +752,8 @@ it('tells the owner their plan does not include production batches instead of bl
     $this->actingAs($user)
         ->get(route('recipes.saved', $recipe))
         ->assertSuccessful()
-        ->assertSee('Your current plan does not include production batch records.')
-        ->assertDontSee('only the owner can record production batches');
+        ->assertSee('Your current plan does not include batch records.')
+        ->assertDontSee('only editors can record batches');
 });
 
 it('renders the saved formula batch log and production snapshot pages in the interface locale', function (): void {
@@ -776,10 +778,9 @@ it('renders the saved formula batch log and production snapshot pages in the int
         ->assertSuccessful()
         ->assertSee(__('batch_log.record.title'))
         ->assertSee(__('batch_log.history.title'))
-        ->assertSee(__('formula_documents.packaging_plan.title'))
-        ->assertDontSee('Record production')
-        ->assertDontSee('Production history')
-        ->assertDontSee('Packaging plan');
+        ->assertSee(__('formula_documents.tabs.batches'))
+        ->assertDontSee('Record a batch')
+        ->assertDontSee('Batch records');
 
     $this->actingAs($user)
         ->get(route('production-batches.show', $batch))
@@ -795,7 +796,7 @@ it('renders the saved formula batch log and production snapshot pages in the int
         ->assertSee(__('batch_log.costs.summary'))
         ->assertDontSee('Cost summary');
 
-    expect(__('batch_log.record.title'))->not->toBe('Record production');
+    expect(__('batch_log.record.title'))->not->toBe('Record a batch');
 });
 
 it('keeps existing production history visible when the plan production batch limit is reached', function (): void {
@@ -824,11 +825,11 @@ it('keeps existing production history visible when the plan production batch lim
     $this->actingAs($user)
         ->get(route('recipes.saved', $recipe))
         ->assertSuccessful()
-        ->assertSee('Production history')
+        ->assertSee('Batch records')
         ->assertSee('B-2026-DOWNGRADE')
         ->assertSee('View')
         ->assertSee('Print')
-        ->assertDontSee('Record production');
+        ->assertDontSee('Record a batch');
 });
 
 it('keeps production snapshots frozen after live price propagation', function (): void {
@@ -926,7 +927,7 @@ it('shows record production controls on the saved formula page', function (): vo
     $this->actingAs($user)
         ->get(route('recipes.saved', ['recipe' => $recipe]))
         ->assertSuccessful()
-        ->assertSee('Record production')
+        ->assertSee('Record a batch')
         ->assertSee('Production batch number')
         ->assertSee('Manufacture date')
         ->assertSee('Oil quantity')
@@ -938,7 +939,7 @@ it('shows record production controls on the saved formula page', function (): vo
         ->assertSee('Ingredient cost')
         ->assertSee('Packaging cost')
         ->assertSee('Cost per finished unit')
-        ->assertSee('Record production')
+        ->assertSee('Record a batch')
         ->assertDontSee('Prepare batch');
 });
 
@@ -955,7 +956,7 @@ it('shows record production controls after opening a legacy version link', funct
         ->followingRedirects()
         ->get(route('recipes.version', ['recipe' => $recipe, 'version' => $savedVersion]))
         ->assertSuccessful()
-        ->assertSee('Record production')
+        ->assertSee('Record a batch')
         ->assertSee('Production batch number')
         ->assertSee('Oil quantity')
         ->assertSee('Ingredient cost')
@@ -975,7 +976,7 @@ it('shows production history only for the production batch owner', function (): 
     $this->actingAs($user)
         ->get(route('recipes.saved', $recipe))
         ->assertSuccessful()
-        ->assertSee('Production history')
+        ->assertSee('Batch records')
         ->assertSee('B-2026-040')
         ->assertSee(route('production-batches.show', $batch), false);
 
@@ -1005,7 +1006,7 @@ it('keeps newly recorded production batches visible in the saved formula history
     $this->actingAs($user)
         ->get(route('recipes.saved', $recipe))
         ->assertSuccessful()
-        ->assertSee('Production history')
+        ->assertSee('Batch records')
         ->assertSee('B-2026-yesterday')
         ->assertSee('B-2026-today')
         ->assertSee(route('production-batches.show', $yesterday), false)
@@ -1070,7 +1071,7 @@ it('lets a workspace editor delete their own mistaken batch and retry', function
         ->assertDontSee('action="'.route('production-batches.destroy', $otherBatch).'"', false);
 
     $this->delete(route('production-batches.destroy', $otherBatch))->assertForbidden();
-    $this->delete(route('production-batches.destroy', $ownBatch))->assertRedirect(route('recipes.saved', $recipe));
+    $this->delete(route('production-batches.destroy', $ownBatch))->assertRedirect(route('recipes.saved', ['recipe' => $recipe, 'tab' => 'batches']));
     $this->assertModelMissing($ownBatch);
     $this->assertModelExists($otherBatch);
 
@@ -1094,7 +1095,7 @@ it('allows the owner to delete a production snapshot and its rows', function ():
 
     $this->actingAs($user)
         ->delete(route('production-batches.destroy', $batch))
-        ->assertRedirect(route('recipes.saved', $recipe));
+        ->assertRedirect(route('recipes.saved', ['recipe' => $recipe, 'tab' => 'batches']));
 
     expect(ProductionBatch::query()->count())->toBe(0)
         ->and(ProductionBatchIngredient::query()->count())->toBe(0)
@@ -2027,4 +2028,113 @@ it('records shared batch provenance and enforces the company allowance inside th
         ->and($batch->user_id)->toBe($editor->id);
     expect(fn () => $service->record($recipe, $version, $owner, $input))->toThrow(ValidationException::class, '1 saved production batches');
     expect(ProductionBatch::query()->where('workspace_id', $recipe->workspace_id)->count())->toBe(1);
+});
+
+it('opens the batches tab from the address and keeps it on every batch page', function (): void {
+    [$user, $recipe, $version, $ingredient] = productionSnapshotSoapRecipe();
+    productionSnapshotAttachCosting($user, $version, $ingredient, ingredientPrice: 8.5, packagingPrice: 0.25);
+    ProductionBatch::factory()->count(9)->create([
+        'workspace_id' => $recipe->workspace_id,
+        'user_id' => $user->id,
+        'recipe_id' => $recipe->id,
+        'recipe_version_id' => $version->id,
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('recipes.saved', $recipe))
+        ->assertSuccessful()
+        ->assertViewHas('activeTab', 'sheet')
+        ->assertSee('<span class="numeric ms-1.5 rounded-full bg-[var(--color-panel-strong)] px-2 py-0.5 text-xs font-medium text-[var(--color-ink-soft)]">9</span>', false);
+
+    $response = $this->get(route('recipes.saved', ['recipe' => $recipe, 'tab' => 'batches']))
+        ->assertSuccessful()
+        ->assertViewHas('activeTab', 'batches');
+    $document = HTMLDocument::createFromString($response->getContent(), LIBXML_NOERROR);
+
+    expect($document->getElementById('formula-page-panel-sheet')->getAttribute('style'))->toBe('display: none')
+        ->and($document->getElementById('formula-page-panel-batches')->hasAttribute('style'))->toBeFalse()
+        ->and($document->getElementById('formula-page-tab-batches')->getAttribute('aria-selected'))->toBe('true')
+        ->and($response->viewData('productionBatches')->nextPageUrl())->toContain('tab=batches');
+});
+
+it('reopens the batches tab after a rejected batch and returns there after a delete', function (): void {
+    [$user, $recipe, $version] = productionSnapshotSoapRecipe();
+    $batch = ProductionBatch::factory()->create([
+        'workspace_id' => $recipe->workspace_id,
+        'user_id' => $user->id,
+        'recipe_id' => $recipe->id,
+        'recipe_version_id' => $version->id,
+    ]);
+
+    $this->actingAs($user)
+        ->withSession(['_old_input' => ['recipe_version_id' => (string) $version->id]])
+        ->get(route('recipes.saved', $recipe))
+        ->assertViewHas('activeTab', 'batches');
+
+    $this->delete(route('production-batches.destroy', $batch))
+        ->assertRedirect(route('recipes.saved', ['recipe' => $recipe, 'tab' => 'batches']));
+});
+
+it('keeps the formula batch records independent of Production Bench runs', function (): void {
+    [$user, $recipe, $version] = productionSnapshotSoapRecipe();
+    $otherRecipe = Recipe::factory()->create(['workspace_id' => $recipe->workspace_id, 'owner_type' => OwnerType::Workspace, 'owner_id' => $recipe->workspace_id]);
+    ProductionRun::factory()->create(['workspace_id' => $recipe->workspace_id, 'recipe_id' => $recipe->id, 'recipe_version_id' => $version->id, 'planning_batch_number' => 'PR-OWN-1']);
+    ProductionRun::factory()->create(['workspace_id' => $recipe->workspace_id, 'recipe_id' => $otherRecipe->id, 'planning_batch_number' => 'PR-OTHER-1']);
+
+    $this->actingAs($user)
+        ->get(route('recipes.saved', ['recipe' => $recipe, 'tab' => 'batches']))
+        ->assertSuccessful()
+        ->assertDontSee('data-formula-production-runs', false)
+        ->assertDontSee('PR-OWN-1')
+        ->assertDontSee(__('batch_log.record.bench_note'));
+
+    WorkspaceProductionEntitlement::factory()->for(Workspace::query()->findOrFail($recipe->workspace_id))->create();
+
+    DB::enableQueryLog();
+    $this->get(route('recipes.saved', ['recipe' => $recipe, 'tab' => 'batches']))
+        ->assertSuccessful()
+        ->assertDontSee('data-formula-production-runs', false)
+        ->assertDontSee('PR-OWN-1')
+        ->assertDontSee('PR-OTHER-1')
+        ->assertSee('id="record-production"', false)
+        ->assertDontSee(route('production-bench.production.create', ['recipe' => $recipe->public_id]), false);
+
+    $productionRunQueries = collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], 'from "production_runs"'));
+    DB::disableQueryLog();
+    expect($productionRunQueries)->toBeEmpty();
+});
+
+it('keeps the batch record form and Production Bench runs out of the viewer formula sheet', function (): void {
+    [$owner, $recipe, $version] = productionSnapshotSoapRecipe();
+    UserEntitlement::factory()->create(['user_id' => $owner->id, 'plan_id' => Plan::factory()->create(['allows_collaboration' => true])->id]);
+    $viewer = User::factory()->create(['active_workspace_id' => $recipe->workspace_id]);
+    WorkspaceMember::factory()->create(['user_id' => $viewer->id, 'workspace_id' => $recipe->workspace_id, 'role' => WorkspaceMemberRole::Viewer]);
+    WorkspaceProductionEntitlement::factory()->for(Workspace::withoutGlobalScopes()->findOrFail($recipe->workspace_id))->create();
+    ProductionRun::factory()->create(['workspace_id' => $recipe->workspace_id, 'recipe_id' => $recipe->id, 'recipe_version_id' => $version->id, 'planning_batch_number' => 'PR-VIEW-1']);
+
+    $this->actingAs($viewer)
+        ->get(route('recipes.saved', ['recipe' => $recipe, 'tab' => 'batches']))
+        ->assertSuccessful()
+        ->assertDontSee('PR-VIEW-1')
+        ->assertDontSee(route('production-bench.production.create', ['recipe' => $recipe->public_id]), false)
+        ->assertDontSee('id="record-production"', false)
+        ->assertDontSee('action="'.route('recipes.production-batches.store', $recipe).'"', false);
+});
+
+it('shows the cost per unit for the chosen size and links to the workbench costing tab', function (): void {
+    [$user, $recipe, $version, $ingredient] = productionSnapshotSoapRecipe();
+    productionSnapshotAttachCosting($user, $version, $ingredient, ingredientPrice: 8.5, packagingPrice: 0.25);
+    $size = ProductSize::factory()->for($recipe)->create(['name' => 'Gift bar']);
+    $version->productSizes()->attach($size->id);
+    $version->packagingItems()->update(['product_size_id' => $size->id]);
+
+    $response = $this->actingAs($user)
+        ->get(route('recipes.saved', ['recipe' => $recipe, 'product_size' => $size->public_id]))
+        ->assertSuccessful()
+        ->assertDontSee('Packaging plan')
+        ->assertSee('data-sheet-cost-per-unit', false)
+        ->assertSee(route('recipes.edit', $recipe).'#costing', false)
+        ->assertSee(__('formula_documents.exports.cost_per_unit'));
+
+    expect($response->viewData('costingSize')?->is($size))->toBeTrue();
 });

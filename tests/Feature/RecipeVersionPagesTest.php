@@ -1675,7 +1675,7 @@ it('renders shared formulas as read only for viewers without acquiring an editin
         ->assertSet('editingToken', null);
 
     $this->get(route('recipes.saved', $recipe))->assertSuccessful()
-        ->assertDontSee('Record production')
+        ->assertDontSee('Record a batch')
         ->assertDontSeeHtml('action="'.route('recipes.duplicate', $recipe).'"');
     $this->get(route('recipes.print.technical', $recipe))->assertSuccessful();
 });

@@ -100,9 +100,9 @@
                         <thead wire:ignore.self data-sticky-table-header class="relative z-20 whitespace-nowrap shadow-[0_1px_0_0_var(--color-line)]">
                             <tr>
                                 <th scope="col"><span class="sr-only">{{ __('packaging.table.image') }}</span></th>
-                                <th scope="col"><button type="button" wire:click="sortBy('name')" class="sk-table-sort-button">{{ __('packaging.table.name') }}</button></th>
-                                <th scope="col"><button type="button" wire:click="sortBy('material_code')" class="sk-table-sort-button">{{ __('packaging.table.material_code') }}</button></th>
-                                <th scope="col"><button type="button" wire:click="sortBy('unit_cost')" class="sk-table-sort-button">{{ $unitPriceLabel }}</button></th>
+                                <x-table-sort-header field="name" :label="__('packaging.table.name')" :sort-field="$sortField" :sort-direction="$sortDirection" />
+                                <x-table-sort-header field="material_code" :label="__('packaging.table.material_code')" :sort-field="$sortField" :sort-direction="$sortDirection" />
+                                <x-table-sort-header field="unit_cost" :label="$unitPriceLabel" :sort-field="$sortField" :sort-direction="$sortDirection" />
                                 <th scope="col">{{ __('packaging.table.notes') }}</th>
                                 <th scope="col" class="text-right">{{ __('packaging.table.actions') }}</th>
                             </tr>

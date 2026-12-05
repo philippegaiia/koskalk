@@ -85,7 +85,32 @@ class ProductionCreate extends Component implements HasActions, HasForms
     {
         $this->basisInputUnit = $this->workspace()->mass_display_system->priceUnit()->value;
         $this->idempotencyKey = (string) Str::uuid();
+        $this->preselectRecipe(request()->query('recipe'));
+    }
 
+    /**
+     * The saved formula page links here with `?recipe=<public id>` so a new
+     * production starts on that formula; anything this form could not offer is ignored.
+     */
+    private function preselectRecipe(mixed $recipePublicId): void
+    {
+        if (! is_string($recipePublicId) || ! Str::isUuid($recipePublicId)) {
+            return;
+        }
+
+        $recipeId = Recipe::withoutGlobalScopes()
+            ->where('workspace_id', $this->workspace()->id)
+            ->whereNull('archived_at')
+            ->whereHas('publishedVersions')
+            ->where('public_id', $recipePublicId)
+            ->value('id');
+
+        if ($recipeId === null) {
+            return;
+        }
+
+        $this->recipeId = (string) $recipeId;
+        $this->updatedRecipeId();
     }
 
     public function updatedBrandFilter(): void

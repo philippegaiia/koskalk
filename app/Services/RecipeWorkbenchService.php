@@ -50,6 +50,15 @@ class RecipeWorkbenchService
     }
 
     /**
+     * @param  array<string, mixed>  $payload
+     * @return array{calculation: array<string, mixed>|null, labeling: array<string, mixed>, restrictions: array<string, mixed>}
+     */
+    public function preview(array $payload, ?User $user, ?ProductFamily $productFamily = null): array
+    {
+        return $this->recipeWorkbenchPreviewService->preview($payload, $user, $productFamily?->usesLiquidSoapPasteBench() ?? false);
+    }
+
+    /**
      * @return array<int, array<string, mixed>>
      */
     public function phaseBlueprints(?ProductFamily $productFamily = null): array

@@ -12,10 +12,13 @@ use App\Models\RegulatoryRegimeAllergen;
 use App\SoapSap;
 use App\Support\InciName;
 use App\Support\NumberLocale;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 class InciGenerationService
 {
+    public const array INGREDIENT_RELATIONS = ['allergenEntries.allergen', 'marketLabels', 'sapProfile', 'translations'];
+
     private const DEFAULT_LIST_VARIANT_KEY = 'saponified_with_superfat';
 
     private const INCORPORATED_LIST_VARIANT_KEY = 'incorporated_ingredients';
@@ -108,16 +111,12 @@ class InciGenerationService
      *     warnings: array<int, string>
      * }
      */
-    public function generate(array $payload, ?array $soapCalculation = null): array
+    public function generate(array $payload, ?array $soapCalculation = null, ?Collection $ingredients = null): array
     {
         $rowContexts = $this->ingredientFormulaContextResolver->resolve(
             $this->withResolvedLyeLiquidWeights($payload, $soapCalculation),
-            [
-                'allergenEntries.allergen',
-                'marketLabels',
-                'sapProfile',
-                'translations',
-            ],
+            self::INGREDIENT_RELATIONS,
+            $ingredients,
         );
         $declarationRuleState = $this->declarationRuleState($payload);
         $usesUsDeclaration = $declarationRuleState['market_code'] === IngredientLabelMarket::Us->value;

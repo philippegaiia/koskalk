@@ -6,6 +6,7 @@ use App\Models\Ingredient;
 use App\Models\IngredientSubstanceEntry;
 use App\Models\RegulatoryRegime;
 use App\Models\RegulatoryRegimeSubstanceRule;
+use Illuminate\Database\Eloquent\Collection;
 
 class SubstanceComplianceService
 {
@@ -16,9 +17,10 @@ class SubstanceComplianceService
     /**
      * @param  array<string, mixed>  $payload
      * @param  array<string, mixed>|null  $soapCalculation
+     * @param  Collection<int, Ingredient>|null  $ingredients
      * @return array<string, mixed>
      */
-    public function evaluate(array $payload, ?array $soapCalculation = null): array
+    public function evaluate(array $payload, ?array $soapCalculation = null, ?Collection $ingredients = null): array
     {
         $ruleState = $this->ruleState($payload);
 
@@ -46,9 +48,8 @@ class SubstanceComplianceService
             ];
         }
 
-        $contexts = $this->ingredientFormulaContextResolver->resolve($payload, [
-            'substanceEntries.substance',
-        ]);
+        $relations = ['substanceEntries.substance'];
+        $contexts = $this->ingredientFormulaContextResolver->resolve($payload, $relations, $ingredients?->loadMissing($relations));
         $basis = $this->basisState($payload, $contexts, $soapCalculation);
         $rows = $this->restrictionRows($contexts, $basis['formula_weight'], $ruleState);
 
@@ -160,21 +161,16 @@ class SubstanceComplianceService
      */
     private function ruleState(array $payload): array
     {
-        $requestedCode = strtolower(trim((string) ($payload['regulatory_regime'] ?? RegulatoryRegime::NONE_CODE)));
-        $regimeCode = RegulatoryRegime::normalizeCode($requestedCode);
+        $regimeCode = strtolower(trim((string) ($payload['regulatory_regime'] ?? RegulatoryRegime::NONE_CODE)));
         $exposureMode = (string) ($payload['exposure_mode'] ?? 'rinse_off');
         $today = now()->toDateString();
 
-        if ($regimeCode === RegulatoryRegime::NONE_CODE) {
-            $marketSelected = $requestedCode !== '' && $requestedCode !== RegulatoryRegime::NONE_CODE;
-
+        if ($regimeCode === '' || $regimeCode === RegulatoryRegime::NONE_CODE) {
             return [
-                'market_check' => $marketSelected ? 'unavailable' : 'not_selected',
+                'market_check' => 'not_selected',
                 'uses_regime_rules' => false,
-                'regime_code' => $marketSelected ? $requestedCode : RegulatoryRegime::NONE_CODE,
-                'regime_label' => $marketSelected
-                    ? strtoupper($requestedCode)
-                    : __('workbench.output.market_check.none_label'),
+                'regime_code' => RegulatoryRegime::NONE_CODE,
+                'regime_label' => __('workbench.output.market_check.none_label'),
                 'exposure_mode' => $exposureMode,
                 'rules_by_substance_id' => [],
             ];

@@ -1010,24 +1010,24 @@
       "group": "batch_log",
       "key": "access.owner_only",
       "text": {
-        "de": "Sie können diese gespeicherte Rezeptur ansehen, aber nur der Eigentümer kann Produktionschargen dafür erfassen.",
-        "es": "Puedes ver esta fórmula guardada, pero solo el propietario puede registrar lotes de producción para ella.",
-        "fr": "Vous pouvez consulter cette formule enregistrée, mais seul son propriétaire peut y enregistrer des lots de production.",
-        "it": "Puoi visualizzare questa formula salvata, ma solo il proprietario può registrarne i lotti di produzione.",
-        "nl": "Je kunt deze opgeslagen formule bekijken, maar alleen de eigenaar kan er productiebatches voor vastleggen.",
-        "pt_BR": "Você pode ver esta fórmula salva, mas somente o proprietário pode registrar lotes de produção para ela."
+        "de": "Sie können diese gespeicherte Rezeptur ansehen, aber nur Bearbeiter können Chargen dafür erfassen.",
+        "es": "Puedes ver esta fórmula guardada, pero solo los editores pueden registrar lotes para ella.",
+        "fr": "Vous pouvez consulter cette formule enregistrée, mais seuls les éditeurs peuvent y enregistrer des lots.",
+        "it": "Puoi visualizzare questa formula salvata, ma solo gli editor possono registrarne i lotti.",
+        "nl": "Je kunt deze opgeslagen formule bekijken, maar alleen bewerkers kunnen er batches voor vastleggen.",
+        "pt_BR": "Você pode ver esta fórmula salva, mas somente editores podem registrar lotes para ela."
       }
     },
     {
       "group": "batch_log",
       "key": "access.plan_excludes",
       "text": {
-        "de": "Ihr aktueller Tarif umfasst keine Erfassung von Produktionschargen.",
-        "es": "Tu plan actual no incluye el registro de lotes de producción.",
-        "fr": "Votre offre actuelle n’inclut pas l’enregistrement des lots de production.",
-        "it": "Il tuo piano attuale non include la registrazione dei lotti di produzione.",
-        "nl": "Je huidige abonnement omvat geen vastlegging van productiebatches.",
-        "pt_BR": "Seu plano atual não inclui o registro de lotes de produção."
+        "de": "Ihr aktueller Tarif umfasst keine Chargenprotokolle.",
+        "es": "Tu plan actual no incluye registros de lote.",
+        "fr": "Votre offre actuelle n’inclut pas l’enregistrement des lots.",
+        "it": "Il tuo piano attuale non include i lotti registrati.",
+        "nl": "Je huidige abonnement bevat geen batchregistraties.",
+        "pt_BR": "Seu plano atual não inclui registros de lote."
       }
     },
     {
@@ -1118,12 +1118,12 @@
       "group": "batch_log",
       "key": "actions.record",
       "text": {
-        "de": "Produktion erfassen",
-        "es": "Registrar producción",
-        "fr": "Enregistrer la production",
-        "it": "Registra produzione",
-        "nl": "Productie vastleggen",
-        "pt_BR": "Registrar produção"
+        "de": "Charge erfassen",
+        "es": "Registrar lote",
+        "fr": "Enregistrer le lot",
+        "it": "Registra lotto",
+        "nl": "Batch vastleggen",
+        "pt_BR": "Registrar lote"
       }
     },
     {
@@ -1550,12 +1550,12 @@
       "group": "batch_log",
       "key": "history.empty",
       "text": {
-        "de": "Noch keine Produktionschargen erfasst.",
-        "es": "Aún no se ha registrado ningún lote de producción.",
-        "fr": "Aucun lot de production enregistré pour l’instant.",
-        "it": "Nessun lotto di produzione registrato finora.",
-        "nl": "Nog geen productiebatches vastgelegd.",
-        "pt_BR": "Nenhum lote de produção registrado ainda."
+        "de": "Noch keine Chargen erfasst.",
+        "es": "Aún no hay lotes registrados.",
+        "fr": "Aucun lot enregistré pour l’instant.",
+        "it": "Nessun lotto registrato finora.",
+        "nl": "Nog geen batches vastgelegd.",
+        "pt_BR": "Nenhum lote registrado ainda."
       }
     },
     {
@@ -1574,12 +1574,12 @@
       "group": "batch_log",
       "key": "history.no_matches",
       "text": {
-        "de": "Keine Produktionschargen entsprechen Ihrer Suche.",
-        "es": "Ningún lote de producción coincide con la búsqueda.",
-        "fr": "Aucun lot de production ne correspond à votre recherche.",
-        "it": "Nessun lotto di produzione corrisponde alla ricerca.",
-        "nl": "Geen productiebatches komen overeen met je zoekopdracht.",
-        "pt_BR": "Nenhum lote de produção corresponde à sua busca."
+        "de": "Keine erfassten Chargen entsprechen Ihrer Suche.",
+        "es": "Ningún lote registrado coincide con tu búsqueda.",
+        "fr": "Aucun lot enregistré ne correspond à votre recherche.",
+        "it": "Nessun lotto registrato corrisponde alla ricerca.",
+        "nl": "Geen vastgelegde batches komen overeen met je zoekopdracht.",
+        "pt_BR": "Nenhum lote registrado corresponde à sua busca."
       }
     },
     {
@@ -1610,12 +1610,204 @@
       "group": "batch_log",
       "key": "history.title",
       "text": {
-        "de": "Produktionsverlauf",
-        "es": "Historial de producción",
-        "fr": "Historique de production",
-        "it": "Cronologia della produzione",
-        "nl": "Productiegeschiedenis",
-        "pt_BR": "Histórico de produção"
+        "de": "Erfasste Chargen",
+        "es": "Lotes registrados",
+        "fr": "Lots enregistrés",
+        "it": "Lotti registrati",
+        "nl": "Vastgelegde batches",
+        "pt_BR": "Lotes registrados"
+      }
+    },
+    {
+      "group": "batch_log",
+      "key": "index.actions",
+      "text": {
+        "de": "Aktionen",
+        "es": "Acciones",
+        "fr": "Actions",
+        "it": "Azioni",
+        "nl": "Acties",
+        "pt_BR": "Ações"
+      }
+    },
+    {
+      "group": "batch_log",
+      "key": "index.delete_batch",
+      "text": {
+        "de": "Charge :batch löschen",
+        "es": "Eliminar el lote :batch",
+        "fr": "Supprimer le lot :batch",
+        "it": "Elimina il lotto :batch",
+        "nl": "Batch :batch verwijderen",
+        "pt_BR": "Excluir o lote :batch"
+      }
+    },
+    {
+      "group": "batch_log",
+      "key": "index.delete_description",
+      "text": {
+        "de": "Das Chargenprotokoll und seine festgehaltenen Zutaten-, Verpackungs- und Chargenzeilen werden entfernt. Dies kann nicht rückgängig gemacht werden.",
+        "es": "Se eliminan el registro de lote y sus filas congeladas de ingredientes, envasado y lotes. Esta acción no se puede deshacer.",
+        "fr": "Le lot enregistré et ses lignes figées d’ingrédients, de conditionnement et de numéros de lot sont supprimés. Cette action est irréversible.",
+        "it": "Il lotto registrato e le sue righe fissate di ingredienti, confezionamento e numeri di lotto vengono rimossi. L’operazione non può essere annullata.",
+        "nl": "De batchregistratie en de vastgelegde ingrediënt-, verpakkings- en lotregels worden verwijderd. Dit kan niet ongedaan worden gemaakt.",
+        "pt_BR": "O registro de lote e suas linhas congeladas de ingredientes, embalagens e lotes são removidos. Isso não pode ser desfeito."
+      }
+    },
+    {
+      "group": "batch_log",
+      "key": "index.delete_heading",
+      "text": {
+        "de": "Charge :batch löschen?",
+        "es": "¿Eliminar el lote :batch?",
+        "fr": "Supprimer le lot :batch ?",
+        "it": "Eliminare il lotto :batch?",
+        "nl": "Batch :batch verwijderen?",
+        "pt_BR": "Excluir o lote :batch?"
+      }
+    },
+    {
+      "group": "batch_log",
+      "key": "index.empty_help",
+      "text": {
+        "de": "Öffnen Sie eine gespeicherte Rezeptur und erfassen Sie im Tab „Chargen“ eine Charge.",
+        "es": "Abre una fórmula guardada y usa su pestaña Lotes para registrar un lote.",
+        "fr": "Ouvrez une formule enregistrée et utilisez son onglet Lots pour enregistrer un lot.",
+        "it": "Apri una formula salvata e usa la scheda Lotti per registrare un lotto.",
+        "nl": "Open een opgeslagen formule en gebruik het tabblad Batches om een batch vast te leggen.",
+        "pt_BR": "Abra uma fórmula salva e use a aba Lotes para registrar um lote."
+      }
+    },
+    {
+      "group": "batch_log",
+      "key": "index.filters_label",
+      "text": {
+        "de": "Erfasste Chargen filtern",
+        "es": "Filtrar lotes registrados",
+        "fr": "Filtrer les lots enregistrés",
+        "it": "Filtra i lotti registrati",
+        "nl": "Vastgelegde batches filteren",
+        "pt_BR": "Filtrar lotes registrados"
+      }
+    },
+    {
+      "group": "batch_log",
+      "key": "index.formula",
+      "text": {
+        "de": "Produkt",
+        "es": "Producto",
+        "fr": "Produit",
+        "it": "Prodotto",
+        "nl": "Product",
+        "pt_BR": "Produto"
+      }
+    },
+    {
+      "group": "batch_log",
+      "key": "index.from",
+      "text": {
+        "de": "Von",
+        "es": "Desde",
+        "fr": "Du",
+        "it": "Dal",
+        "nl": "Van",
+        "pt_BR": "De"
+      }
+    },
+    {
+      "group": "batch_log",
+      "key": "index.from_label",
+      "text": {
+        "de": "Hergestellt am oder nach",
+        "es": "Elaborado el o después del",
+        "fr": "Fabriqué le ou après le",
+        "it": "Prodotto il o dopo il",
+        "nl": "Gemaakt op of na",
+        "pt_BR": "Fabricado em ou após"
+      }
+    },
+    {
+      "group": "batch_log",
+      "key": "index.intro",
+      "text": {
+        "de": "Erfasste Chargen aller Rezepturen dieses Arbeitsbereichs. Eine neue Charge erfassen Sie im Tab „Chargen“ einer gespeicherten Rezeptur.",
+        "es": "Lotes registrados de todas las fórmulas de este espacio de trabajo. Registra un lote nuevo desde la pestaña Lotes de una fórmula guardada.",
+        "fr": "Lots enregistrés de toutes les formules de cet espace de travail. Enregistrez un nouveau lot depuis l’onglet Lots d’une formule enregistrée.",
+        "it": "Lotti registrati di tutte le formule di questo spazio di lavoro. Registra un nuovo lotto dalla scheda Lotti di una formula salvata.",
+        "nl": "Vastgelegde batches van alle formules in deze werkruimte. Leg een nieuwe batch vast via het tabblad Batches van een opgeslagen formule.",
+        "pt_BR": "Lotes registrados de todas as fórmulas deste espaço de trabalho. Registre um novo lote na aba Lotes de uma fórmula salva."
+      }
+    },
+    {
+      "group": "batch_log",
+      "key": "index.per_page",
+      "text": {
+        "de": "Chargen pro Seite",
+        "es": "Lotes por página",
+        "fr": "Lots par page",
+        "it": "Lotti per pagina",
+        "nl": "Batches per pagina",
+        "pt_BR": "Lotes por página"
+      }
+    },
+    {
+      "group": "batch_log",
+      "key": "index.print_batch",
+      "text": {
+        "de": "Charge :batch drucken",
+        "es": "Imprimir el lote :batch",
+        "fr": "Imprimer le lot :batch",
+        "it": "Stampa il lotto :batch",
+        "nl": "Batch :batch afdrukken",
+        "pt_BR": "Imprimir o lote :batch"
+      }
+    },
+    {
+      "group": "batch_log",
+      "key": "index.title",
+      "text": {
+        "de": "Chargen",
+        "es": "Lotes",
+        "fr": "Lots",
+        "it": "Lotti",
+        "nl": "Batches",
+        "pt_BR": "Lotes"
+      }
+    },
+    {
+      "group": "batch_log",
+      "key": "index.to",
+      "text": {
+        "de": "Bis",
+        "es": "Hasta",
+        "fr": "Au",
+        "it": "Al",
+        "nl": "Tot",
+        "pt_BR": "Até"
+      }
+    },
+    {
+      "group": "batch_log",
+      "key": "index.to_label",
+      "text": {
+        "de": "Hergestellt am oder vor",
+        "es": "Elaborado el o antes del",
+        "fr": "Fabriqué le ou avant le",
+        "it": "Prodotto il o prima del",
+        "nl": "Gemaakt op of voor",
+        "pt_BR": "Fabricado em ou antes de"
+      }
+    },
+    {
+      "group": "batch_log",
+      "key": "record.bench_note",
+      "text": {
+        "de": "Chargenprotokolle eignen sich für Versuche und Chargen außerhalb der Produktion. Sie verbrauchen keinen Bestand und erscheinen nicht in der Planung des Produktionsbereichs.",
+        "es": "Los registros de lote sirven para pruebas y lotes que quedan fuera de la producción. No consumen existencias ni aparecen en la planificación del área de producción.",
+        "fr": "Les lots enregistrés conviennent aux essais et aux lots hors production. Ils ne consomment pas de stock et n’apparaissent pas dans la planification de l’espace de production.",
+        "it": "I lotti registrati sono adatti a prove e lotti fuori produzione. Non consumano scorte e non compaiono nella pianificazione dell’area produzione.",
+        "nl": "Batchregistraties zijn bedoeld voor proeven en batches buiten de productie. Ze verbruiken geen voorraad en verschijnen niet in de planning van de productieomgeving.",
+        "pt_BR": "Os registros de lote servem para testes e lotes fora da produção. Eles não consomem estoque nem aparecem no planejamento da bancada de produção."
       }
     },
     {
@@ -1658,12 +1850,12 @@
       "group": "batch_log",
       "key": "record.intro",
       "text": {
-        "de": "Hält die gespeicherte Rezeptur, die aktuellen Preise, den Verpackungsplan und die Chargenangaben in einer Produktionscharge fest.",
-        "es": "Congela la fórmula guardada, los precios actuales, el plan de envasado y las anotaciones de lote en un lote de producción.",
-        "fr": "Fige la formule enregistrée, les prix actuels, le plan de conditionnement et les numéros de lot dans un lot de production.",
-        "it": "Fissa la formula salvata, i prezzi attuali, il piano di confezionamento e le annotazioni di lotto in un lotto di produzione.",
-        "nl": "Legt de opgeslagen formule, de huidige prijzen, het verpakkingsplan en de lotgegevens vast in een productiebatch.",
-        "pt_BR": "Congela a fórmula salva, os preços atuais, o plano de embalagens e as anotações de lote em um lote de produção."
+        "de": "Hält die gespeicherte Rezeptur, die aktuellen Preise, die Verpackung und die Chargennummern der Zutaten in einem Chargenprotokoll fest.",
+        "es": "Congela la fórmula guardada, los precios actuales, el envasado y los números de lote en un registro de lote.",
+        "fr": "Fige la formule enregistrée, les prix actuels, le conditionnement et les numéros de lot dans un lot enregistré.",
+        "it": "Fissa la formula salvata, i prezzi attuali, il confezionamento e i numeri di lotto in un lotto registrato.",
+        "nl": "Legt de opgeslagen formule, de huidige prijzen, de verpakking en de lotnummers vast in een batchregistratie.",
+        "pt_BR": "Congela a fórmula salva, os preços atuais, as embalagens e os números de lote em um registro de lote."
       }
     },
     {
@@ -1682,12 +1874,12 @@
       "group": "batch_log",
       "key": "record.title",
       "text": {
-        "de": "Produktion erfassen",
-        "es": "Registrar producción",
-        "fr": "Enregistrer la production",
-        "it": "Registra produzione",
-        "nl": "Productie vastleggen",
-        "pt_BR": "Registrar produção"
+        "de": "Charge erfassen",
+        "es": "Registrar un lote",
+        "fr": "Enregistrer un lot",
+        "it": "Registra un lotto",
+        "nl": "Batch vastleggen",
+        "pt_BR": "Registrar um lote"
       }
     },
     {
@@ -1700,6 +1892,42 @@
         "it": "Alcune righe non hanno un prezzo. Puoi comunque registrare il lotto; il suo costo sarà segnato come incompleto.",
         "nl": "Sommige regels hebben geen prijs. Je kunt de batch toch vastleggen; de kosten worden als onvolledig gemarkeerd.",
         "pt_BR": "Algumas linhas estão sem preço. Você ainda pode registrar o lote; o custo será marcado como incompleto."
+      }
+    },
+    {
+      "group": "batch_log",
+      "key": "runs.empty",
+      "text": {
+        "de": "Noch keine Produktionen für diese Rezeptur.",
+        "es": "Aún no hay producciones para esta fórmula.",
+        "fr": "Aucune production pour cette formule pour l’instant.",
+        "it": "Nessuna produzione per questa formula finora.",
+        "nl": "Nog geen producties voor deze formule.",
+        "pt_BR": "Nenhuma produção para esta fórmula ainda."
+      }
+    },
+    {
+      "group": "batch_log",
+      "key": "runs.intro",
+      "text": {
+        "de": "Im Produktionsbereich geplante Produktionen dieser Rezeptur.",
+        "es": "Producciones de esta fórmula planificadas en el área de producción.",
+        "fr": "Productions de cette formule planifiées dans l’espace de production.",
+        "it": "Produzioni di questa formula pianificate nell’area produzione.",
+        "nl": "Producties van deze formule die in de productieomgeving zijn gepland.",
+        "pt_BR": "Produções desta fórmula planejadas na bancada de produção."
+      }
+    },
+    {
+      "group": "batch_log",
+      "key": "runs.view_all",
+      "text": {
+        "de": "Alle :count Produktionen anzeigen",
+        "es": "Ver las :count producciones",
+        "fr": "Voir les :count productions",
+        "it": "Vedi tutte le :count produzioni",
+        "nl": "Alle :count producties bekijken",
+        "pt_BR": "Ver as :count produções"
       }
     },
     {
@@ -1922,12 +2150,12 @@
       "group": "batch_log",
       "key": "status.deleted",
       "text": {
-        "de": "Produktionscharge :batch gelöscht.",
-        "es": "Lote de producción :batch eliminado.",
-        "fr": "Lot de production :batch supprimé.",
-        "it": "Lotto di produzione :batch eliminato.",
-        "nl": "Productiebatch :batch verwijderd.",
-        "pt_BR": "Lote de produção :batch excluído."
+        "de": "Charge :batch gelöscht.",
+        "es": "Lote :batch eliminado.",
+        "fr": "Lot :batch supprimé.",
+        "it": "Lotto :batch eliminato.",
+        "nl": "Batch :batch verwijderd.",
+        "pt_BR": "Lote :batch excluído."
       }
     },
     {
@@ -1946,12 +2174,12 @@
       "group": "batch_log",
       "key": "status.recorded",
       "text": {
-        "de": "Produktion erfasst.",
-        "es": "Producción registrada.",
-        "fr": "Production enregistrée.",
-        "it": "Produzione registrata.",
-        "nl": "Productie vastgelegd.",
-        "pt_BR": "Produção registrada."
+        "de": "Charge erfasst.",
+        "es": "Lote registrado.",
+        "fr": "Lot enregistré.",
+        "it": "Lotto registrato.",
+        "nl": "Batch vastgelegd.",
+        "pt_BR": "Lote registrado."
       }
     },
     {
@@ -3692,6 +3920,18 @@
         "it": "Apri formula",
         "nl": "Formule openen",
         "pt_BR": "Abrir fórmula"
+      }
+    },
+    {
+      "group": "formula_documents",
+      "key": "actions.open_costing",
+      "text": {
+        "de": "Kosten öffnen",
+        "es": "Abrir costes",
+        "fr": "Ouvrir les coûts",
+        "it": "Apri i costi",
+        "nl": "Kosten openen",
+        "pt_BR": "Abrir custos"
       }
     },
     {
@@ -5906,12 +6146,12 @@
       "group": "formula_documents",
       "key": "intro",
       "text": {
-        "de": "Prüfen Sie die Rezeptur, passen Sie die Menge an, drucken Sie ein Herstellungsblatt oder exportieren Sie die Zutatendaten.",
-        "es": "Revisa la fórmula, ajusta la cantidad, imprime una hoja de elaboración o exporta los datos de los ingredientes.",
-        "fr": "Vérifiez la formule, ajustez la quantité, imprimez une fiche de fabrication ou exportez les données des ingrédients.",
-        "it": "Controlla la formula, adatta la quantità, stampa una scheda di lavorazione o esporta i dati degli ingredienti.",
-        "nl": "Controleer de formule, pas de hoeveelheid aan, druk een bereidingsblad af of exporteer de ingrediëntgegevens.",
-        "pt_BR": "Revise a fórmula, ajuste a quantidade, imprima uma cópia para a bancada ou exporte os dados dos ingredientes."
+        "de": "Prüfen Sie die Rezeptur, passen Sie die Menge an, drucken Sie ein Herstellungsblatt, exportieren Sie die Zutatendaten oder erfassen Sie eine Charge.",
+        "es": "Revisa la fórmula, ajusta la cantidad, imprime una hoja de elaboración, exporta los datos de los ingredientes o registra un lote.",
+        "fr": "Vérifiez la formule, ajustez la quantité, imprimez une fiche de fabrication, exportez les données des ingrédients ou enregistrez un lot.",
+        "it": "Controlla la formula, adatta la quantità, stampa una scheda di lavorazione, esporta i dati degli ingredienti o registra un lotto.",
+        "nl": "Controleer de formule, pas de hoeveelheid aan, druk een bereidingsblad af, exporteer de ingrediëntgegevens of leg een batch vast.",
+        "pt_BR": "Revise a fórmula, ajuste a quantidade, imprima uma cópia para a bancada, exporte os dados dos ingredientes ou registre um lote."
       }
     },
     {
@@ -6404,126 +6644,6 @@
         "it": "Lo spazio di lavoro attivo è cambiato. Ricarica il workbench e riprova.",
         "nl": "De actieve werkruimte is gewijzigd. Laad de werkbank opnieuw en probeer het nog eens.",
         "pt_BR": "O espaço de trabalho ativo mudou. Recarregue a bancada e tente novamente."
-      }
-    },
-    {
-      "group": "formula_documents",
-      "key": "packaging_plan.add",
-      "text": {
-        "de": "Verpackung im Workbench hinzufügen",
-        "es": "Añadir envasado en el área de trabajo",
-        "fr": "Ajouter le conditionnement dans l’atelier",
-        "it": "Aggiungi il confezionamento nel banco di lavoro",
-        "nl": "Verpakking toevoegen in de werkbank",
-        "pt_BR": "Adicionar embalagens na bancada"
-      }
-    },
-    {
-      "group": "formula_documents",
-      "key": "packaging_plan.empty",
-      "text": {
-        "de": "Der Plan dieser Rezeptur enthält noch keine Verpackungsartikel.",
-        "es": "El plan de esta fórmula aún no tiene artículos de envasado.",
-        "fr": "Le plan de cette formule ne contient encore aucun article de conditionnement.",
-        "it": "Il piano di questa formula non contiene ancora articoli di confezionamento.",
-        "nl": "Het plan van deze formule bevat nog geen verpakkingsartikelen.",
-        "pt_BR": "O plano desta fórmula ainda não tem itens de embalagem."
-      }
-    },
-    {
-      "group": "formula_documents",
-      "key": "packaging_plan.intro",
-      "text": {
-        "de": "Ausgewählte Verpackungsartikel für eine fertige Einheit. Bearbeiten Sie die Verpackung im Workbench und speichern Sie dann eine neue Version, um diese Liste zu aktualisieren.",
-        "es": "Artículos de envasado seleccionados para una unidad terminada. Edita el envasado en el área de trabajo y guarda una nueva versión para actualizar esta lista.",
-        "fr": "Articles de conditionnement sélectionnés pour une unité finie. Modifiez le conditionnement dans l’atelier, puis enregistrez une nouvelle version pour actualiser cette liste.",
-        "it": "Articoli di confezionamento selezionati per un’unità finita. Modifica il confezionamento nel banco di lavoro, poi salva una nuova versione per aggiornare questo elenco.",
-        "nl": "Geselecteerde verpakkingsartikelen voor één eindproduct. Bewerk de verpakking in de werkbank en sla daarna een nieuwe versie op om deze lijst bij te werken.",
-        "pt_BR": "Itens de embalagem selecionados para uma unidade acabada. Edite as embalagens na bancada e salve uma nova versão para atualizar esta lista."
-      }
-    },
-    {
-      "group": "formula_documents",
-      "key": "packaging_plan.item",
-      "text": {
-        "de": "Artikel",
-        "es": "Artículo",
-        "fr": "Article",
-        "it": "Articolo",
-        "nl": "Artikel",
-        "pt_BR": "Item"
-      }
-    },
-    {
-      "group": "formula_documents",
-      "key": "packaging_plan.not_priced",
-      "text": {
-        "de": "Ohne Preis",
-        "es": "Sin precio",
-        "fr": "Sans prix",
-        "it": "Senza prezzo",
-        "nl": "Geen prijs",
-        "pt_BR": "Sem preço"
-      }
-    },
-    {
-      "group": "formula_documents",
-      "key": "packaging_plan.notes",
-      "text": {
-        "de": "Notizen",
-        "es": "Notas",
-        "fr": "Notes",
-        "it": "Note",
-        "nl": "Notities",
-        "pt_BR": "Notas"
-      }
-    },
-    {
-      "group": "formula_documents",
-      "key": "packaging_plan.per_unit",
-      "text": {
-        "de": "Pro Einheit",
-        "es": "Por unidad",
-        "fr": "Par unité",
-        "it": "Per unità",
-        "nl": "Per eenheid",
-        "pt_BR": "Por unidade"
-      }
-    },
-    {
-      "group": "formula_documents",
-      "key": "packaging_plan.per_unit_value",
-      "text": {
-        "de": ":count pro Einheit",
-        "es": ":count por unidad",
-        "fr": ":count par unité",
-        "it": ":count per unità",
-        "nl": ":count per eenheid",
-        "pt_BR": ":count por unidade"
-      }
-    },
-    {
-      "group": "formula_documents",
-      "key": "packaging_plan.title",
-      "text": {
-        "de": "Verpackungsplan",
-        "es": "Plan de envasado",
-        "fr": "Plan de conditionnement",
-        "it": "Piano di confezionamento",
-        "nl": "Verpakkingsplan",
-        "pt_BR": "Plano de embalagens"
-      }
-    },
-    {
-      "group": "formula_documents",
-      "key": "packaging_plan.unit_cost",
-      "text": {
-        "de": "Stückkosten",
-        "es": "Coste unitario",
-        "fr": "Coût unitaire",
-        "it": "Costo unitario",
-        "nl": "Kosten per stuk",
-        "pt_BR": "Custo unitário"
       }
     },
     {
@@ -7388,6 +7508,42 @@
         "it": "Formula salvata",
         "nl": "Opgeslagen formule",
         "pt_BR": "Fórmula salva"
+      }
+    },
+    {
+      "group": "formula_documents",
+      "key": "tabs.batches",
+      "text": {
+        "de": "Chargen",
+        "es": "Lotes",
+        "fr": "Lots",
+        "it": "Lotti",
+        "nl": "Batches",
+        "pt_BR": "Lotes"
+      }
+    },
+    {
+      "group": "formula_documents",
+      "key": "tabs.label",
+      "text": {
+        "de": "Rezepturseite",
+        "es": "Página de la fórmula",
+        "fr": "Page de la formule",
+        "it": "Pagina della formula",
+        "nl": "Formulepagina",
+        "pt_BR": "Página da fórmula"
+      }
+    },
+    {
+      "group": "formula_documents",
+      "key": "tabs.sheet",
+      "text": {
+        "de": "Formelblatt",
+        "es": "Ficha de fórmula",
+        "fr": "Fiche de formule",
+        "it": "Scheda formula",
+        "nl": "Formuleblad",
+        "pt_BR": "Ficha de fórmula"
       }
     },
     {
@@ -24440,6 +24596,18 @@
         "it": "Admin",
         "nl": "Admin",
         "pt_BR": "Admin"
+      }
+    },
+    {
+      "group": "navigation",
+      "key": "items.batches",
+      "text": {
+        "de": "Chargen",
+        "es": "Lotes",
+        "fr": "Lots",
+        "it": "Lotti",
+        "nl": "Batches",
+        "pt_BR": "Lotes"
       }
     },
     {

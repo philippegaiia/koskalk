@@ -180,6 +180,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         ->name('production-batches.')
         ->whereUuid('productionBatch')
         ->group(function (): void {
+            Route::view('/', 'production-batches.index')->name('index');
             Route::get('/{productionBatch}', 'show')->name('show');
             Route::patch('/{productionBatch}', 'update')->name('update');
             Route::get('/{productionBatch}/print', 'print')->middleware('throttle:workspace-prints')->name('print');

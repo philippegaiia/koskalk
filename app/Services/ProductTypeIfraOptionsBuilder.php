@@ -23,7 +23,7 @@ final class ProductTypeIfraOptionsBuilder
      *     milestones: array<int, array{standard_kind:string, creation_track:string, effective_on:string}>
      * }
      */
-    public function build(?ProductType $productType, ?IfraProductCategory $selected = null): array
+    public function build(?ProductType $productType, IfraProductCategory|int|null $selected = null): array
     {
         $notifiedAmendments = IfraAmendment::query()
             ->where('status', IfraAmendmentStatus::Notified)
@@ -43,7 +43,14 @@ final class ProductTypeIfraOptionsBuilder
                 ->first()
             : null;
         $amendment = $mappedAmendment ?? $notifiedAmendments->first();
-        $mappings = $this->mappings($productType, $amendment);
+        $categories = IfraProductCategory::query()->where('is_active', true)->get()->keyBy('id');
+        $mappings = $this->mappings($productType, $amendment, $categories);
+        if (is_int($selected) && ! $categories->has($selected)) {
+            $selected = IfraProductCategory::query()->find($selected);
+        }
+        if ($selected instanceof IfraProductCategory && ! $categories->has($selected->id)) {
+            $categories->put($selected->id, $selected);
+        }
         $defaultMapping = $mappings->first(fn (ProductTypeIfraCategory $mapping): bool => $mapping->is_default);
 
         return [
@@ -64,53 +71,37 @@ final class ProductTypeIfraOptionsBuilder
                     'is_default' => $mapping->is_default,
                 ])
                 ->all(),
-            'all_categories' => $this->allCategories($selected),
+            'all_categories' => $categories->sortBy(fn (IfraProductCategory $category): array => $this->sortKey($category->code))
+                ->values()
+                ->map(fn (IfraProductCategory $category): array => $this->categoryData($category))
+                ->all(),
             'milestones' => $this->milestones($amendment),
         ];
     }
 
     /**
+     * @param  Collection<int, IfraProductCategory>  $categories
      * @return Collection<int, ProductTypeIfraCategory>
      */
-    private function mappings(?ProductType $productType, ?IfraAmendment $amendment): Collection
+    private function mappings(?ProductType $productType, ?IfraAmendment $amendment, Collection $categories): Collection
     {
         if (! $productType instanceof ProductType || ! $amendment instanceof IfraAmendment) {
             return collect();
         }
 
         return ProductTypeIfraCategory::query()
-            ->with('ifraProductCategory')
             ->where('product_type_id', $productType->id)
             ->where('ifra_amendment_id', $amendment->id)
             ->where('is_active', true)
-            ->whereHas(
-                'ifraProductCategory',
-                fn (Builder $query): Builder => $query->where('is_active', true),
-            )
+            ->whereIn('ifra_product_category_id', $categories->keys())
             ->orderBy('sort_order')
             ->orderByDesc('is_default')
             ->orderBy('id')
-            ->get();
-    }
-
-    /**
-     * @return array<int, array{id:int, code:string, name:string, short_name:?string, description:?string}>
-     */
-    private function allCategories(?IfraProductCategory $selected): array
-    {
-        $categories = IfraProductCategory::query()
-            ->where('is_active', true)
-            ->get();
-
-        if ($selected instanceof IfraProductCategory && ! $categories->contains('id', $selected->id)) {
-            $categories->push($selected);
-        }
-
-        return $categories
-            ->sortBy(fn (IfraProductCategory $category): array => $this->sortKey($category->code))
-            ->values()
-            ->map(fn (IfraProductCategory $category): array => $this->categoryData($category))
-            ->all();
+            ->get()
+            ->each(fn (ProductTypeIfraCategory $mapping): ProductTypeIfraCategory => $mapping->setRelation(
+                'ifraProductCategory',
+                $categories->get($mapping->ifra_product_category_id),
+            ));
     }
 
     /**

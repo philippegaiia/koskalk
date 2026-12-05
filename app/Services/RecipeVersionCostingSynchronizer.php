@@ -502,14 +502,20 @@ class RecipeVersionCostingSynchronizer
     }
 
     /** Build current costing defaults and rows without persisting them. */
-    public function projectCosting(RecipeVersion $recipeVersion, ?RecipeVersionCosting $existingCosting = null): RecipeVersionCosting
+    public function projectCosting(RecipeVersion $recipeVersion, ?RecipeVersionCosting $existingCosting = null, bool $reuseLoadedFormula = false): RecipeVersionCosting
     {
         $recipeVersion = clone $recipeVersion;
-        $recipeVersion->load([
+        $relations = [
             'phases' => fn ($query) => $query->withoutGlobalScopes()->orderBy('sort_order'),
-            'phases.items' => fn ($query) => $query->withoutGlobalScopes()->with('ingredient')->orderBy('position'),
+            'phases.items' => fn ($query) => $query->withoutGlobalScopes()->orderBy('position'),
+            'phases.items.ingredient',
             'packagingItems.packagingItem',
-        ]);
+        ];
+        if ($reuseLoadedFormula) {
+            $recipeVersion->loadMissing($relations);
+        } else {
+            $recipeVersion->load($relations);
+        }
         $existingCosting?->loadMissing(['items', 'packagingItems.packagingItem']);
         $unit = $this->normalizeOilUnit($recipeVersion->batch_unit);
         $canonicalMass = $this->formulaCanonicalMass($recipeVersion, $unit);

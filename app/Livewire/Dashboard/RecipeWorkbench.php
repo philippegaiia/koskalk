@@ -1006,15 +1006,13 @@ class RecipeWorkbench extends Component implements HasActions, HasForms
         }
 
         try {
-            $calculation = array_key_exists('liquid_process', $draft)
-                ? $recipeWorkbenchService->previewSoapCalculation($draft, $this->currentUser(), $this->productFamily())
-                : $recipeWorkbenchService->previewSoapCalculation($draft, $this->currentUser());
-
             return $this->previewResponses[$draftHash] = [
                 'ok' => true,
-                'calculation' => $calculation,
-                'labeling' => $recipeWorkbenchService->previewInci($draft, $calculation),
-                'restrictions' => $recipeWorkbenchService->previewRestrictions($draft, $calculation),
+                ...$recipeWorkbenchService->preview(
+                    $draft,
+                    $this->currentUser(),
+                    array_key_exists('liquid_process', $draft) ? $this->productFamily() : null,
+                ),
             ];
         } catch (ValidationException|InvalidArgumentException $exception) {
             return $this->previewResponses[$draftHash] = [

@@ -29,3 +29,6 @@ The costing document (`components/formula-document/costing`) prints percentages,
 
 ## Print pages never paint unstyled
 Print popups receive their sheet through document.write, which can paint before the stylesheet loads. layouts/print.blade.php keeps body[data-print-page] hidden (with a 3s CSS fallback) until app.css reveals it, and tints the screen background so the gap before the body parses is not white. The waiting popup uses showPrintPreparing (resources/js/print-popup.js) for a centred, styled status message. Keep both when adding a print flow.
+
+## Sortable table headers show arrows
+Sortable list columns render through `<x-table-sort-header field="…" :label="…" :sort-field="$sortField" :sort-direction="$sortDirection" />`, which calls the component's `sortBy($field)`, sets `aria-sort` on the th, and shows a heroicon arrow up or down on the active column and a faint up-down chevron on the others. Do not print Asc/Desc words next to the label (owner request 2026-12-04: it did not look polished). Used by the ingredients, packaging and batches lists.

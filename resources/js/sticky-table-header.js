@@ -1,4 +1,4 @@
-export function createStickyTableHeader() {
+export function createStickyTableHeader({ MutationObserver = globalThis.MutationObserver } = {}) {
     return {
         animationFrame: null,
         geometryDirty: true,
@@ -8,6 +8,7 @@ export function createStickyTableHeader() {
         overlayHeader: null,
         overlayTable: null,
         resizeObserver: null,
+        sortObserver: null,
 
         init() {
             if (typeof ResizeObserver !== 'undefined') {
@@ -16,6 +17,18 @@ export function createStickyTableHeader() {
                     this.scheduleUpdate();
                 });
                 this.resizeObserver.observe(this.$el);
+            }
+
+            if (typeof MutationObserver === 'function') {
+                this.sortObserver = new MutationObserver(() => {
+                    this.removeOverlay();
+                    this.scheduleUpdate();
+                });
+                this.sortObserver.observe(this.$el, {
+                    attributes: true,
+                    attributeFilter: ['aria-sort'],
+                    subtree: true,
+                });
             }
 
             this.scheduleUpdate();
@@ -216,6 +229,7 @@ export function createStickyTableHeader() {
             }
 
             this.resizeObserver?.disconnect();
+            this.sortObserver?.disconnect();
             this.removeOverlay();
         },
     };

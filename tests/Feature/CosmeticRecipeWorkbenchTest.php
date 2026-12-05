@@ -851,8 +851,8 @@ it('renders saved cosmetic formula sheet with selected ingredients only', functi
         ->assertDontSee('% of oils')
         ->assertDontSee('How this recipe was calculated')
         ->assertSee('Label text')
-        ->assertSee('Packaging plan')
-        ->assertSee('Record production');
+        ->assertDontSee('Packaging plan')
+        ->assertSee('Record a batch');
 
     expect(array_column($response->viewData('phaseSections'), 'total_weight'))->toBe([700.0, 300.0]);
 

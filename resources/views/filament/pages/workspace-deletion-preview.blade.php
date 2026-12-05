@@ -40,9 +40,9 @@
             <div class="flex justify-between gap-4"><dt>Ingredients with a legacy ownership link only</dt><dd>{{ $legacy_ingredients }}</dd></div>
         </dl>
         @if ($records['production_batches'] > 0)
-            <p class="mt-3 text-sm">Recorded recipe batches block a direct workspace deletion.</p>
+            <p class="mt-3 text-sm">Recorded recipe batches are included in permanent deletion.</p>
         @endif
-        <p class="mt-3 text-sm">Resolve any outstanding export requests and retention holds before approving deletion.</p>
+        <p class="mt-3 text-sm">Resolve outstanding export requests and retention holds before deletion.</p>
     </x-filament::section>
 
     <x-filament::section heading="Workspace records">

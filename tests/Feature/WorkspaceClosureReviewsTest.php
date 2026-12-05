@@ -210,7 +210,7 @@ it('previews only the lapsed workspace and shows unfinished work and accepted co
         ->assertMountedActionModalSee('Workspace records')
         ->assertMountedActionModalSee('Support review pending')
         ->assertMountedActionModalSee('Open export jobs')
-        ->assertMountedActionModalSee('Recorded recipe batches block a direct workspace deletion.')
+        ->assertMountedActionModalSee('Recorded recipe batches are included in permanent deletion.')
         ->assertMountedActionModalSee('Accepted copies in other workspaces')
         ->callMountedAction();
 

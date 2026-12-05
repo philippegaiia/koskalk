@@ -29,7 +29,7 @@ final class WorkspaceFileDeletionQueue
         $disks = [
             'local', 'public', 'r2_private', 'r2_public',
             config('media.asset_disk'), config('media.recipe_disk'), config('media.user_disk'),
-            config('media-library.conversions_disk_name'), config('exports.disk'),
+            config('media.asset_pending_disk'), config('media-library.conversions_disk_name'), config('exports.disk'),
         ];
 
         foreach ($files as ['disk' => $disk, 'path' => $path]) {
@@ -94,7 +94,7 @@ final class WorkspaceFileDeletionQueue
             }
 
             if ($removed) {
-                $deleted += $lease->delete();
+                $deleted += $this->completeFileDeletion($lease, $file->workspace_id);
 
                 continue;
             }
@@ -114,6 +114,21 @@ final class WorkspaceFileDeletionQueue
         }
 
         return ['deleted' => $deleted, 'retried' => $retried];
+    }
+
+    private function completeFileDeletion(Builder $lease, int $workspaceId): int
+    {
+        return DB::transaction(function () use ($lease, $workspaceId): int {
+            $audit = DB::table('workspace_purges')->where('workspace_id', $workspaceId);
+            $purge = (clone $audit)->lockForUpdate()->first(['id']);
+            $deleted = $lease->delete();
+
+            if ($deleted && $purge !== null && ! DB::table(self::TABLE)->where('workspace_id', $workspaceId)->exists()) {
+                $audit->whereNull('file_cleanup_completed_at')->update(['file_cleanup_completed_at' => now()]);
+            }
+
+            return $deleted;
+        }, attempts: 5);
     }
 
     private function due(): Builder

@@ -8,6 +8,7 @@ use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
+use Illuminate\Support\Facades\DB;
 use Spatie\MediaLibrary\Conversions\FileManipulator;
 
 class RegenerateMediaAssetConversionsJob implements ShouldBeUnique, ShouldQueue
@@ -24,18 +25,20 @@ class RegenerateMediaAssetConversionsJob implements ShouldBeUnique, ShouldQueue
 
     public function handle(FileManipulator $fileManipulator): void
     {
-        $asset = MediaAsset::query()->find($this->mediaAssetId);
-        $media = $asset?->getFirstMedia('master');
+        DB::transaction(function () use ($fileManipulator): void {
+            $asset = MediaAsset::query()->lockForUpdate()->find($this->mediaAssetId);
+            $media = $asset?->getFirstMedia('master');
 
-        if (! $asset instanceof MediaAsset || $asset->status !== MediaAssetStatus::Ready || $media === null) {
-            return;
-        }
+            if (! $asset instanceof MediaAsset || $asset->status !== MediaAssetStatus::Ready || $media === null) {
+                return;
+            }
 
-        $fileManipulator->createDerivedFiles(
-            $media,
-            ['catalog', 'thumbnail', 'icon'],
-            onlyMissing: false,
-        );
+            $fileManipulator->createDerivedFiles(
+                $media,
+                ['catalog', 'thumbnail', 'icon'],
+                onlyMissing: false,
+            );
+        });
     }
 
     public function uniqueId(): string

@@ -8,8 +8,10 @@ use App\Models\Workspace;
 use App\Models\WorkspaceClosureReview;
 use App\Services\WorkspaceClosureReviewQueue;
 use App\Services\WorkspaceDeletionPreview;
+use App\Services\WorkspacePurge;
 use App\Services\WorkspaceRetrieval;
 use BackedEnum;
+use DomainException;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Checkbox;
@@ -47,6 +49,10 @@ class WorkspaceClosureReviews extends Page implements HasTable
     /** @var array{workspace_id: int, owner_user_id: int, paid_access_ended_at: string}|null */
     #[Locked]
     public ?array $approvalPeriod = null;
+
+    /** @var array{workspace_id: int, owner_user_id: int, paid_access_ended_at: string}|null */
+    #[Locked]
+    public ?array $purgePeriod = null;
 
     public static function getNavigationGroup(): ?string
     {
@@ -111,6 +117,7 @@ class WorkspaceClosureReviews extends Page implements HasTable
                 $this->previewDeletionAction(),
                 ActionGroup::make([
                     $this->approveDeletionAction($retrieval),
+                    $this->permanentlyDeleteAction($retrieval),
                     $this->editRetentionHoldAction(),
                     $this->releaseRetentionHoldAction(),
                 ]),
@@ -163,6 +170,55 @@ class WorkspaceClosureReviews extends Page implements HasTable
                     }
 
                     throw ValidationException::withMessages($errors);
+                }
+
+                $action->success();
+            });
+    }
+
+    private function permanentlyDeleteAction(WorkspaceRetrieval $retrieval): Action
+    {
+        return Action::make('permanentlyDelete')
+            ->label('Permanently delete')
+            ->color('danger')
+            ->modalHeading('Permanently delete workspace')
+            ->modalDescription('This permanently deletes the workspace records and queues their files for removal.')
+            ->modalSubmitActionLabel('Permanently delete')
+            ->successNotificationTitle('Workspace permanently deleted')
+            ->visible(fn (Workspace $record, WorkspacePurge $purge): bool => $purge->isEnabled()
+                && $record->review_outcome === WorkspaceClosureReviewOutcome::RecommendClosure->value
+                && blank($record->retention_hold_reason)
+                && filled($record->deletion_approved_at)
+                && $retrieval->closureReviewCutoff()->gte($record->paid_access_ended_at))
+            ->fillForm(function (Workspace $record): array {
+                $this->purgePeriod = [
+                    'workspace_id' => $record->id,
+                    'owner_user_id' => $record->owner_user_id,
+                    'paid_access_ended_at' => $record->paid_access_ended_at,
+                ];
+
+                return [];
+            })
+            ->modalContent($this->deletionPreview(...))
+            ->schema([
+                TextInput::make('confirmation')
+                    ->label('Workspace ID')
+                    ->helperText(fn (Workspace $record): string => 'Type '.$record->public_id.' to confirm.')
+                    ->required()
+                    ->rule('uuid'),
+            ])
+            ->action(function (array $data, Workspace $record, Action $action, WorkspacePurge $purge): void {
+                $operator = auth()->user();
+                abort_unless($operator instanceof User, 403);
+                $period = $this->purgePeriod;
+                abort_unless($period !== null && $period['workspace_id'] === $record->id, 409);
+
+                try {
+                    $purge->permanentlyDelete($operator, $period, $data['confirmation']);
+                } catch (DomainException $exception) {
+                    throw ValidationException::withMessages([
+                        $this->getMountedActionSchema(mountedAction: $action)->getStatePath().'.confirmation' => $exception->getMessage(),
+                    ]);
                 }
 
                 $action->success();
@@ -262,11 +318,14 @@ class WorkspaceClosureReviews extends Page implements HasTable
             ->modalHeading('Workspace deletion preview')
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Close')
-            ->modalContent(function (Workspace $record, WorkspaceDeletionPreview $preview): View {
-                $reviewer = auth()->user();
-                abort_unless($reviewer instanceof User, 403);
+            ->modalContent($this->deletionPreview(...));
+    }
 
-                return view('filament.pages.workspace-deletion-preview', $preview->for($reviewer, $record->id));
-            });
+    private function deletionPreview(Workspace $record, WorkspaceDeletionPreview $preview): View
+    {
+        $reviewer = auth()->user();
+        abort_unless($reviewer instanceof User, 403);
+
+        return view('filament.pages.workspace-deletion-preview', $preview->for($reviewer, $record->id));
     }
 }
